@@ -13,6 +13,7 @@ function toMe(u: typeof schema.user.$inferSelect): Me {
     role: u.role,
     units: u.units,
     timezone: u.timezone,
+    bio: u.bio,
   };
 }
 
@@ -29,10 +30,11 @@ export const meRoutes = new Hono<AuthedEnv>()
     return c.json(toMe(me));
   })
   .patch('/', zValidator('json', updateMeSchema), (c) => {
+    const { bio, ...rest } = c.req.valid('json');
     const [me] = c
       .get('db')
       .update(schema.user)
-      .set(c.req.valid('json'))
+      .set({ ...rest, ...(bio === undefined ? {} : { bio: bio || null }) })
       .where(eq(schema.user.id, c.get('user').id))
       .returning()
       .all();

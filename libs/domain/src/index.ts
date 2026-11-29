@@ -8,3 +8,4 @@ export * from './timers.js';
 export * from './shopping.js';
 export * from './planning.js';
 export * from './recipe-kind.js';
+export * from './social.js';

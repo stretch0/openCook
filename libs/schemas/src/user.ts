@@ -13,11 +13,16 @@ export const meSchema = z.object({
   role: roleSchema,
   units: unitsSchema,
   timezone: z.string(),
+  /** A short line about them, shown on their profile. */
+  bio: z.string().nullable(),
 });
 export type Me = z.infer<typeof meSchema>;
 
+export const BIO_MAX = 200;
+
 export const updateMeSchema = meSchema
   .pick({ name: true, units: true, timezone: true })
+  .extend({ bio: z.string().trim().max(BIO_MAX).nullable() })
   .partial();
 export type UpdateMe = z.infer<typeof updateMeSchema>;
 

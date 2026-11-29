@@ -6,6 +6,7 @@ import { useMe } from '../lib/queries';
 import { AdminPage } from '../pages/admin';
 import { ConnectPage } from '../pages/connect';
 import { CookPage } from '../pages/cook';
+import { CookProfilePage } from '../pages/cook-profile';
 import { DiscoverPage } from '../pages/discover';
 import { JoinPage } from '../pages/join';
 import { ListPage } from '../pages/list';
@@ -59,6 +60,7 @@ export function App() {
           <Route element={<Layout />}>
             <Route index element={<RecipesPage />} />
             <Route path="discover" element={<DiscoverPage />} />
+            <Route path="cooks/:id" element={<CookProfilePage />} />
             <Route path="plan" element={<PlanPage />} />
             <Route path="pantry" element={<PantryPage />} />
             <Route path="list" element={<ListPage />} />

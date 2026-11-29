@@ -1,0 +1,239 @@
+import { type SQL, and, count, desc, eq, lt, or } from 'drizzle-orm';
+import { type Db, schema } from '@opencook/db';
+import { feedCursor, parseCookRef, parseFeedCursor } from '@opencook/domain';
+import {
+  type Cook,
+  type CookProfile,
+  type FeedPage,
+  type FeedQuery,
+  type FollowState,
+  type RecipeSummary,
+  feedQuerySchema,
+} from '@opencook/schemas';
+import { HttpError, notFound } from './errors.js';
+import { imageUrl } from './images.js';
+import { type Viewer, lastCooked } from './recipes.js';
+
+// Only public recipes ever appear on profiles and in feeds; unlisted and
+// private ones never do, whoever is asking.
+const isPublic = eq(schema.recipe.visibility, 'public');
+
+/** Accepted follows between people here. Remote follows come with federation. */
+const accepted = eq(schema.follow.status, 'accepted');
+
+const recipeColumns = {
+  recipe: schema.recipe,
+  ownerName: schema.user.name,
+};
+
+type RecipeRow = {
+  recipe: typeof schema.recipe.$inferSelect;
+  ownerName: string;
+};
+
+function summaries(db: Db, viewer: Viewer, rows: RecipeRow[]): RecipeSummary[] {
+  const cooked = lastCooked(
+    db,
+    viewer.userId,
+    rows.map((r) => r.recipe.id),
+  );
+  return rows.map(({ recipe: r, ownerName }) => ({
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    servings: r.servings,
+    totalMinutes:
+      r.prepMinutes == null && r.cookMinutes == null
+        ? null
+        : (r.prepMinutes ?? 0) + (r.cookMinutes ?? 0),
+    tags: r.tags,
+    visibility: r.visibility,
+    imageUrl: imageUrl(r.imageId),
+    owner: { id: r.ownerId, name: ownerName },
+    lastCookedAt: cooked.get(r.id)?.toISOString() ?? null,
+    updatedAt: r.updatedAt.toISOString(),
+  }));
+}
+
+/** A cook on this instance, by id ("me" for the viewer). */
+function findCook(db: Db, viewer: Viewer, ref: string) {
+  const id = ref === 'me' ? viewer.userId : ref;
+  const target = parseCookRef(id);
+  if (target.kind !== 'local') {
+    throw new HttpError(
+      422,
+      "Following cooks on other servers isn't possible yet.",
+    );
+  }
+  const row = db
+    .select({
+      id: schema.user.id,
+      name: schema.user.name,
+      bio: schema.user.bio,
+    })
+    .from(schema.user)
+    .where(eq(schema.user.id, target.id))
+    .get();
+  if (!row) throw notFound('Cook not found');
+  return row;
+}
+
+function isFollowing(db: Db, followerId: string, followeeId: string) {
+  return !!db
+    .select({ id: schema.follow.id })
+    .from(schema.follow)
+    .where(
+      and(
+        eq(schema.follow.followerId, followerId),
+        eq(schema.follow.followeeId, followeeId),
+        accepted,
+      ),
+    )
+    .get();
+}
+
+function followerCount(db: Db, userId: string) {
+  const [row] = db
+    .select({ n: count() })
+    .from(schema.follow)
+    .where(and(eq(schema.follow.followeeId, userId), accepted))
+    .all();
+  return row?.n ?? 0;
+}
+
+function followingCount(db: Db, userId: string) {
+  const [row] = db
+    .select({ n: count() })
+    .from(schema.follow)
+    .where(and(eq(schema.follow.followerId, userId), accepted))
+    .all();
+  return row?.n ?? 0;
+}
+
+/** A cook's profile: who they are, follow counts and their public recipes. */
+export function getCookProfile(
+  db: Db,
+  viewer: Viewer,
+  ref: string,
+): CookProfile {
+  const cook = findCook(db, viewer, ref);
+  const rows = db
+    .select(recipeColumns)
+    .from(schema.recipe)
+    .innerJoin(schema.user, eq(schema.user.id, schema.recipe.ownerId))
+    .where(and(eq(schema.recipe.ownerId, cook.id), isPublic))
+    .orderBy(desc(schema.recipe.createdAt), desc(schema.recipe.id))
+    .limit(100)
+    .all();
+  const isMe = cook.id === viewer.userId;
+  return {
+    ...cook,
+    followers: followerCount(db, cook.id),
+    following: followingCount(db, cook.id),
+    isMe,
+    followedByMe: !isMe && isFollowing(db, viewer.userId, cook.id),
+    followsMe: !isMe && isFollowing(db, cook.id, viewer.userId),
+    recipes: summaries(db, viewer, rows),
+  };
+}
+
+export function followCook(db: Db, viewer: Viewer, ref: string): FollowState {
+  const cook = findCook(db, viewer, ref);
+  if (cook.id === viewer.userId) {
+    throw new HttpError(422, "You can't follow yourself.");
+  }
+  db.insert(schema.follow)
+    .values({ followerId: viewer.userId, followeeId: cook.id })
+    .onConflictDoNothing()
+    .run();
+  return { followedByMe: true, followers: followerCount(db, cook.id) };
+}
+
+export function unfollowCook(db: Db, viewer: Viewer, ref: string): FollowState {
+  const cook = findCook(db, viewer, ref);
+  db.delete(schema.follow)
+    .where(
+      and(
+        eq(schema.follow.followerId, viewer.userId),
+        eq(schema.follow.followeeId, cook.id),
+      ),
+    )
+    .run();
+  return { followedByMe: false, followers: followerCount(db, cook.id) };
+}
+
+/** Who follows the viewer, newest first. Only ever the viewer's own. */
+export function listFollowers(db: Db, viewer: Viewer): Cook[] {
+  return db
+    .select({
+      id: schema.user.id,
+      name: schema.user.name,
+      bio: schema.user.bio,
+    })
+    .from(schema.follow)
+    .innerJoin(schema.user, eq(schema.user.id, schema.follow.followerId))
+    .where(and(eq(schema.follow.followeeId, viewer.userId), accepted))
+    .orderBy(desc(schema.follow.createdAt))
+    .all();
+}
+
+/** Who the viewer follows, newest first. */
+export function listFollowing(db: Db, viewer: Viewer): Cook[] {
+  return db
+    .select({
+      id: schema.user.id,
+      name: schema.user.name,
+      bio: schema.user.bio,
+    })
+    .from(schema.follow)
+    .innerJoin(schema.user, eq(schema.user.id, schema.follow.followeeId))
+    .where(and(eq(schema.follow.followerId, viewer.userId), accepted))
+    .orderBy(desc(schema.follow.createdAt))
+    .all();
+}
+
+/** Public recipes from the cooks the viewer follows, newest first. */
+export function getFeed(
+  db: Db,
+  viewer: Viewer,
+  query: FeedQuery = {},
+): FeedPage {
+  const q = feedQuerySchema.parse(query);
+  const conditions: (SQL | undefined)[] = [
+    eq(schema.follow.followerId, viewer.userId),
+    accepted,
+    isPublic,
+  ];
+  if (q.before !== undefined) {
+    const cursor = parseFeedCursor(q.before);
+    if (!cursor) throw new HttpError(422, 'That page of the feed is unknown.');
+    const at = new Date(cursor.at);
+    conditions.push(
+      or(
+        lt(schema.recipe.createdAt, at),
+        and(eq(schema.recipe.createdAt, at), lt(schema.recipe.id, cursor.id)),
+      ),
+    );
+  }
+  const rows = db
+    .select(recipeColumns)
+    .from(schema.follow)
+    .innerJoin(
+      schema.recipe,
+      eq(schema.recipe.ownerId, schema.follow.followeeId),
+    )
+    .innerJoin(schema.user, eq(schema.user.id, schema.recipe.ownerId))
+    .where(and(...conditions))
+    .orderBy(desc(schema.recipe.createdAt), desc(schema.recipe.id))
+    .limit(q.limit + 1)
+    .all();
+  const page = rows.slice(0, q.limit);
+  const last = page.at(-1);
+  return {
+    recipes: summaries(db, viewer, page),
+    next:
+      rows.length > q.limit && last
+        ? feedCursor(last.recipe.createdAt, last.recipe.id)
+        : null,
+  };
+}

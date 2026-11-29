@@ -26,6 +26,8 @@ export const user = sqliteTable('user', {
     .notNull()
     .default('metric'),
   timezone: text('timezone').notNull().default('UTC'),
+  /** A short line about them, shown on their profile. */
+  bio: text('bio'),
   ...timestamps,
 });
 

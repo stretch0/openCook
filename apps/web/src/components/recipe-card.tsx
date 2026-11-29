@@ -19,6 +19,8 @@ export function RecipeCard({
   /** In picking mode the card ticks the recipe instead of opening it. */
   picking?: Picking;
 }) {
+  // The cook's name links to their profile (not while picking).
+  const ownerLink = showOwner && !picking;
   const content = (
     <>
       <RecipeThumb
@@ -28,18 +30,41 @@ export function RecipeCard({
         className="h-20 w-20 shrink-0 rounded-xl"
       />
       <div className="min-w-0 flex-1 py-1 text-left">
-        <h3 className="truncate font-semibold">{recipe.title}</h3>
+        <h3 className="truncate font-semibold">
+          {ownerLink ? (
+            // Covers the whole card, so the cook's name can be a link too.
+            <Link
+              to={`/recipes/${recipe.id}`}
+              className="after:absolute after:inset-0 after:rounded-2xl"
+            >
+              {recipe.title}
+            </Link>
+          ) : (
+            recipe.title
+          )}
+        </h3>
         <p className="mt-0.5 text-sm text-stone-500">
           {[
             recipe.totalMinutes ? formatMinutes(recipe.totalMinutes) : null,
             `serves ${recipe.servings}`,
-            showOwner ? `by ${recipe.owner.name}` : null,
+            showOwner && !ownerLink ? `by ${recipe.owner.name}` : null,
             recipe.lastCookedAt
               ? `cooked ${formatAgo(recipe.lastCookedAt)}`
               : null,
           ]
             .filter(Boolean)
             .join(' · ')}
+          {ownerLink && (
+            <>
+              {' · by '}
+              <Link
+                to={`/cooks/${recipe.owner.id}`}
+                className="relative z-10 text-brand-600 hover:underline"
+              >
+                {recipe.owner.name}
+              </Link>
+            </>
+          )}
         </p>
         {recipe.tags.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">
@@ -80,6 +105,14 @@ export function RecipeCard({
           {picking.picked ? '✓' : ''}
         </span>
       </button>
+    );
+  }
+
+  if (ownerLink) {
+    return (
+      <div className="card relative flex gap-3 p-2 transition hover:border-brand-500">
+        {content}
+      </div>
     );
   }
 

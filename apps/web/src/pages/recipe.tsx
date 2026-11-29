@@ -122,7 +122,6 @@ export function RecipePage() {
               ? `Cook ${formatMinutes(recipe.cookMinutes)}`
               : null,
             recipe.cuisine,
-            !recipe.mine ? `by ${recipe.owner.name}` : null,
             recipe.visibility === 'unlisted'
               ? 'shared by link'
               : recipe.visibility === 'public'
@@ -132,6 +131,14 @@ export function RecipePage() {
             .filter(Boolean)
             .join(' · ')}
         </p>
+        {!recipe.mine && (
+          <p className="text-sm text-stone-500">
+            By{' '}
+            <Link className="text-brand-600" to={`/cooks/${recipe.owner.id}`}>
+              {recipe.owner.name}
+            </Link>
+          </p>
+        )}
         {recipe.forkedFrom && (
           <p className="text-sm text-stone-500">
             Adapted from{' '}
@@ -141,7 +148,13 @@ export function RecipePage() {
             >
               {recipe.forkedFrom.title}
             </Link>{' '}
-            by {recipe.forkedFrom.owner.name}
+            by{' '}
+            <Link
+              className="text-brand-600"
+              to={`/cooks/${recipe.forkedFrom.owner.id}`}
+            >
+              {recipe.forkedFrom.owner.name}
+            </Link>
           </p>
         )}
         {recipe.sourceUrl && (

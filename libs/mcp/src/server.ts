@@ -23,6 +23,7 @@ import {
 } from '@opencook/schemas';
 import { type ListServices, registerListTools } from './list-tools.js';
 import { type PlanServices, registerPlanTools } from './plan-tools.js';
+import { type SocialServices, registerSocialTools } from './social-tools.js';
 
 /**
  * What the MCP tools need from the app. The API implements this with the
@@ -49,7 +50,8 @@ export type OpenCookServices = {
     useForRecipe(recipeId: string, photoId: string): Promise<Recipe>;
   };
 } & ListServices &
-  PlanServices;
+  PlanServices &
+  SocialServices;
 
 export type McpContext = {
   services: OpenCookServices;
@@ -510,5 +512,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
 
   registerListTools(server, ctx, run);
   registerPlanTools(server, ctx, run);
+  registerSocialTools(server, ctx, run);
   return server;
 }

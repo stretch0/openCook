@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { meSchema, type UpdateMe } from '@opencook/schemas';
+import { BIO_MAX, meSchema, type UpdateMe } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
 import { InstallButton } from '../components/install-button';
 import { ApiTokens } from '../components/api-tokens';
@@ -28,6 +28,7 @@ export function SettingsPage() {
     const form = new FormData(e.currentTarget);
     updateMe.mutate({
       name: String(form.get('name')),
+      bio: String(form.get('bio') ?? ''),
       units: form.get('units') as UpdateMe['units'],
       timezone: String(form.get('timezone')),
     });
@@ -75,6 +76,27 @@ export function SettingsPage() {
             defaultValue={me.name}
             required
           />
+        </div>
+        <div>
+          <label className="label" htmlFor="bio">
+            About you
+          </label>
+          <textarea
+            className="input"
+            id="bio"
+            name="bio"
+            rows={2}
+            maxLength={BIO_MAX}
+            placeholder="What do you like to cook?"
+            defaultValue={me.bio ?? ''}
+          />
+          <p className="mt-1 text-sm text-stone-500">
+            Shown on{' '}
+            <Link className="text-brand-600" to={`/cooks/${me.id}`}>
+              your profile
+            </Link>
+            , with your public recipes.
+          </p>
         </div>
         <div>
           <label className="label" htmlFor="units">

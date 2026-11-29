@@ -48,6 +48,12 @@ import {
   shoppingNeeds,
   updatePlanEntry,
 } from '../services/planner.js';
+import {
+  followCook,
+  getCookProfile,
+  getFeed,
+  unfollowCook,
+} from '../services/social.js';
 import { verifyToken } from '../services/tokens.js';
 import { version } from '../version.js';
 
@@ -135,6 +141,10 @@ function servicesFor(
     restockSuggestions: () => restockSuggestions(db, viewer),
     importFromUrl: (url) =>
       importRecipeFromUrl(url, { allowPrivate: config.allowPrivateImports }),
+    getFeed: (query) => getFeed(db, viewer, query),
+    getCook: (id) => getCookProfile(db, viewer, id),
+    followCook: (id) => followCook(db, viewer, id),
+    unfollowCook: (id) => unfollowCook(db, viewer, id),
   };
 }
 

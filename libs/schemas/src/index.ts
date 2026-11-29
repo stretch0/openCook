@@ -8,3 +8,4 @@ export * from './household.js';
 export * from './shopping.js';
 export * from './planner.js';
 export * from './photos.js';
+export * from './social.js';
