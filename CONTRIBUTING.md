@@ -44,6 +44,7 @@ The API runs on http://localhost:3000 and the web app on http://localhost:4200. 
 - Relative imports in the Node libraries use `.js` extensions.
 - Privacy first: recipes are private by default. If a change touches what other people can see, say so in the pull request.
 - Interface text is plain and short, in British English.
+- The look: sage green (`brand-*`) on warm parchment neutrals (`stone-*`, redefined in `apps/web/src/styles.css`), Fraunces for headings and the system font for everything else. Use those classes rather than new colours. The app icon is `apps/web/public/favicon.svg`; if you change it, regenerate the PNG sizes next to it.
 
 ## Before you open a pull request
 

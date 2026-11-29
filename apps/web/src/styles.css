@@ -9,11 +9,26 @@
 
 @theme {
   --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
-  --color-brand-50: #fff7ed;
-  --color-brand-100: #ffedd5;
-  --color-brand-500: #f97316;
-  --color-brand-600: #ea580c;
-  --color-brand-700: #c2410c;
+  /*
+   * "Herb garden": sage green on warm parchment. The neutrals replace
+   * Tailwind's stone scale, so every stone-* class picks them up.
+   */
+  --color-stone-50: #f5f0e6;
+  --color-stone-100: #ece5d6;
+  --color-stone-200: #ded5c2;
+  --color-stone-300: #c7bda7;
+  --color-stone-400: #a39a85;
+  --color-stone-500: #7e7766;
+  --color-stone-600: #615b4d;
+  --color-stone-700: #4a463b;
+  --color-stone-800: #2e332d;
+  --color-stone-900: #232a24;
+  --color-stone-950: #1a1f1b;
+  --color-brand-50: #eaf2ec;
+  --color-brand-100: #d3e5d8;
+  --color-brand-500: #6fa383;
+  --color-brand-600: #3e6b4e;
+  --color-brand-700: #2f5440;
 }
 
 @layer base {
@@ -55,4 +70,13 @@
   .label {
     @apply mb-1 block text-sm font-medium text-stone-600 dark:text-stone-400;
   }
+}
+
+/*
+ * Deep green text is hard to read on the dark background, so in dark mode
+ * links and active tabs use the lighter green. Unlayered, so it wins over the
+ * utilities.
+ */
+:where([data-theme='dark']) :is(.text-brand-600, .text-brand-700) {
+  color: var(--color-brand-500);
 }

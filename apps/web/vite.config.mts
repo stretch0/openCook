@@ -32,8 +32,8 @@ export default defineConfig(() => ({
         short_name: 'openCook',
         description:
           'Your self-hosted recipe book: scale, cook and share recipes, with an AI assistant if you like.',
-        theme_color: '#ea580c',
-        background_color: '#0c0a09',
+        theme_color: '#3e6b4e',
+        background_color: '#1a1f1b',
         display: 'standalone',
         start_url: '/',
         scope: '/',
