@@ -16,4 +16,10 @@ describe('suggestUsername', () => {
     const taken = new Set(['ada', 'ada2']);
     expect(suggestUsername('Ada', (c) => taken.has(c))).toBe('ada3');
   });
+
+  it('answers quickly for hostile names', () => {
+    const start = Date.now();
+    expect(suggestUsername('_'.repeat(50_000) + '!', () => false)).toBe('cook');
+    expect(Date.now() - start).toBeLessThan(500);
+  });
 });

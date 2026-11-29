@@ -12,8 +12,11 @@ export function suggestUsername(
       .replace(/[̀-ͯ]/g, '')
       .toLowerCase()
       .replace(/['’]/g, '')
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
+      // Words joined by underscores, none at either end; trim() keeps this
+      // linear on long runs.
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+      .replaceAll(' ', '_')
       .slice(0, 24) || 'cook';
   if (!taken(base)) return base;
   for (let n = 2; n < 10_000; n++) {
