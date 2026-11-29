@@ -27,6 +27,7 @@ import { mcpRoutes } from './routes/mcp.js';
 import { consentRoutes, oauthRoutes, wellKnownRoutes } from './routes/oauth.js';
 import { meRoutes } from './routes/me.js';
 import { recipeRoutes } from './routes/recipes.js';
+import { sectionRoutes, shopRoutes } from './routes/shops.js';
 import { tokenRoutes } from './routes/tokens.js';
 
 export function createApp({
@@ -91,6 +92,8 @@ export function createApp({
   app.route('/api/items', itemRoutes);
   app.route('/api/household', householdRoutes);
   app.route('/api/lists', listRoutes);
+  app.route('/api/sections', sectionRoutes);
+  app.route('/api/shops', shopRoutes);
   app.route('/api/purchases', purchaseRoutes);
   app.route('/api/plan', planRoutes);
   app.route('/api/pantry', pantryRoutes);

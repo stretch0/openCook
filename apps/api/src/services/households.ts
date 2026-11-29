@@ -8,6 +8,7 @@ import type {
   InvitePreview,
 } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
+import { customSections, sectionsChanged } from './shops.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const INVITE_DAYS = 7;
@@ -251,25 +252,33 @@ export function householdRecipeIds(db: Db, householdId: string): string[] {
     .map((r) => r.id);
 }
 
-/** The household's section order, complete (see aisleOrder). */
+/**
+ * The household's usual section order, complete (see aisleOrder), with its
+ * own sections. Each shop can have its own order (services/shops.ts).
+ */
 export function getAisleOrder(db: Db, householdId: string): string[] {
   const h = db
     .select({ order: schema.household.aisleOrder })
     .from(schema.household)
     .where(eq(schema.household.id, householdId))
     .get();
-  return aisleOrder(h?.order);
+  return aisleOrder(h?.order, customSectionKeys(db, householdId));
 }
 
 export function setAisleOrder(
   db: Db,
   householdId: string,
   order: string[],
+  by: string | null = null,
 ): string[] {
-  const full = aisleOrder(order);
+  const full = aisleOrder(order, customSectionKeys(db, householdId));
   db.update(schema.household)
     .set({ aisleOrder: full })
     .where(eq(schema.household.id, householdId))
     .run();
+  sectionsChanged(db, householdId, by);
   return full;
 }
+
+const customSectionKeys = (db: Db, householdId: string) =>
+  customSections(db, householdId).map((s) => s.key);

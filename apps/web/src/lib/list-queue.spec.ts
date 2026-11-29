@@ -75,6 +75,9 @@ const list = (
   name: 'Shopping list',
   kind: 'ongoing',
   aisleOrder: [],
+  sections: [],
+  shop: null,
+  shops: [],
   items,
   recentlyBought,
 });

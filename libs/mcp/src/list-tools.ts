@@ -44,22 +44,32 @@ const listArg = z
     'A list id from get_shopping_lists. Leave out for the ongoing list.',
   );
 
-function line(i: ListItem) {
+/** Section names by key, the household's own sections included. */
+type SectionNames = Record<string, string>;
+
+function sectionNames(sections: { key: string; name: string }[] = []) {
+  return Object.fromEntries([
+    ...sections.map((s) => [s.key, s.name]),
+    ...Object.entries(AISLE_NAMES),
+  ]) as SectionNames;
+}
+
+function line(i: ListItem, names: SectionNames = AISLE_NAMES) {
   return {
     id: i.id,
     item_id: i.itemId,
     name: i.name,
     amount: formatQuantity(i.quantity, i.unit) || null,
     note: i.note,
-    aisle: AISLE_NAMES[i.category] ?? 'Other',
+    aisle: names[i.category] ?? 'Other',
     for_recipes: i.sources.length ? i.sources.map((s) => s.title) : undefined,
   };
 }
 
-function added(a: AddedListItem) {
+function added(a: AddedListItem, names?: SectionNames) {
   return {
     you_asked_for: a.entry,
-    line: line(a.listItem),
+    line: line(a.listItem, names),
     match: a.match,
     added_to_existing_line: a.combined,
     did_you_mean: a.suggestions.length
@@ -75,6 +85,11 @@ export function registerListTools(
 ) {
   const can = (scope: string) => ctx.scopes.includes(scope);
   const s = ctx.services;
+  // Lines can be in the household's own sections, which lists name.
+  const namesFor = (listId: string | undefined, lines: ListItem[]) =>
+    lines.every((i) => AISLE_NAMES[i.category])
+      ? AISLE_NAMES
+      : sectionNames(s.getList(listId ?? 'ongoing').sections);
 
   if (can('lists:read')) {
     server.registerTool(
@@ -93,7 +108,7 @@ export function registerListTools(
       {
         title: 'Read the shopping list',
         description:
-          "What is still to buy, section by section in the order of the household's shop. The household shares it.",
+          "What is still to buy, section by section in the order of the shop the user is shopping at (or the household's usual order). The household shares the list. Also lists the sections, including the household's own, with the keys update_shopping_item takes.",
         inputSchema: {
           list: listArg,
           include_recently_bought: z
@@ -106,15 +121,20 @@ export function registerListTools(
       (args) =>
         run(() => {
           const l = s.getList(args.list ?? 'ongoing');
+          const names = sectionNames(l.sections);
+          const own = l.sections.filter((x) => x.custom);
           return {
             id: l.id,
             name: l.name,
-            // In the order of the household's shop, section by section.
-            to_buy: groupByAisle(l.items, l.aisleOrder).flatMap((g) =>
-              g.items.map(line),
+            // The shop the user picked; null means the household's usual order.
+            shop: l.shop?.name ?? null,
+            // In the order of that shop, section by section.
+            to_buy: groupByAisle(l.items, l.aisleOrder, own).flatMap((g) =>
+              g.items.map((i) => line(i, names)),
             ),
+            sections: l.sections.map((x) => ({ key: x.key, name: x.name })),
             recently_bought: args.include_recently_bought
-              ? l.recentlyBought.map(line)
+              ? l.recentlyBought.map((i) => line(i, names))
               : undefined,
           };
         }),
@@ -152,7 +172,14 @@ export function registerListTools(
         },
       },
       (args) =>
-        run(() => s.addToList(args.list ?? 'ongoing', args.items).map(added)),
+        run(() => {
+          const result = s.addToList(args.list ?? 'ongoing', args.items);
+          const names = namesFor(
+            args.list,
+            result.map((a) => a.listItem),
+          );
+          return result.map((a) => added(a, names));
+        }),
     );
 
     server.registerTool(
@@ -169,27 +196,29 @@ export function registerListTools(
           unit: z.string().max(20).nullable().optional(),
           note: z.string().max(300).nullable().optional(),
           aisle: z
-            .enum(Object.keys(AISLE_NAMES) as [string, ...string[]])
+            .string()
+            .max(40)
             .optional()
             .describe(
-              Object.entries(AISLE_NAMES)
+              `A section key: ${Object.entries(AISLE_NAMES)
                 .map(([k, v]) => `${k} (${v})`)
-                .join(', '),
+                .join(
+                  ', ',
+                )}, or the key of one of the household's own sections from get_shopping_list.`,
             ),
         },
       },
       (args) =>
-        run(() =>
-          line(
-            s.updateListItem(args.list ?? 'ongoing', args.id, {
-              name: args.name,
-              quantity: args.quantity,
-              unit: args.unit,
-              note: args.note,
-              category: args.aisle,
-            }),
-          ),
-        ),
+        run(() => {
+          const updated = s.updateListItem(args.list ?? 'ongoing', args.id, {
+            name: args.name,
+            quantity: args.quantity,
+            unit: args.unit,
+            note: args.note,
+            category: args.aisle,
+          });
+          return line(updated, namesFor(args.list, [updated]));
+        }),
     );
 
     server.registerTool(
@@ -247,15 +276,18 @@ export function registerListTools(
         },
       },
       (args) =>
-        run(() =>
-          s
-            .addRecipeToList(args.recipe_id, {
-              servings: args.servings,
-              ingredientIds: args.ingredient_ids,
-              listId: args.list,
-            })
-            .map(added),
-        ),
+        run(() => {
+          const result = s.addRecipeToList(args.recipe_id, {
+            servings: args.servings,
+            ingredientIds: args.ingredient_ids,
+            listId: args.list,
+          });
+          const names = namesFor(
+            args.list,
+            result.map((a) => a.listItem),
+          );
+          return result.map((a) => added(a, names));
+        }),
     );
 
     server.registerTool(

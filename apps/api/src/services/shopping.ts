@@ -28,7 +28,7 @@ import type {
   UpdateListItem,
 } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
-import { getAisleOrder } from './households.js';
+import { sectionKind, shopView } from './shops.js';
 import { listChanged } from './events.js';
 import { categoriesFor, resolveItems, setItemCategory } from './items.js';
 import { type Viewer, getRecipe } from './recipes.js';
@@ -202,7 +202,7 @@ export function getList(db: Db, viewer: Viewer, listId: string): ShoppingList {
     id: list.id,
     name: list.name,
     kind: list.kind,
-    aisleOrder: getAisleOrder(db, viewer.householdId),
+    ...shopView(db, viewer),
     items: toListItems(db, viewer.householdId, open),
     recentlyBought: toListItems(db, viewer.householdId, recent),
   };
@@ -431,14 +431,27 @@ export function updateListItem(
     unit = parseIngredientLine(`1 ${rawUnit} x`).unit;
     if (!unit) throw new HttpError(422, `Unknown unit "${rawUnit}".`);
   }
-  db.update(schema.shoppingListItem)
-    .set({ ...rest, ...(unit !== undefined ? { unit } : {}) })
-    .where(eq(schema.shoppingListItem.id, line.id))
-    .run();
+  const kind = category ? sectionKind(db, viewer.householdId, category) : null;
+  if (category && !kind)
+    throw new HttpError(422, `Unknown section "${category}".`);
+  const changes = { ...rest, ...(unit !== undefined ? { unit } : {}) };
+  // Only moving it to another section changes nothing on the line itself.
+  if (Object.values(changes).some((v) => v !== undefined)) {
+    db.update(schema.shoppingListItem)
+      .set(changes)
+      .where(eq(schema.shoppingListItem.id, line.id))
+      .run();
+  }
   if (category) {
     if (!line.itemId)
       throw new HttpError(422, 'This line has no item to move.');
-    setItemCategory(db, viewer.householdId, line.itemId, category);
+    setItemCategory(
+      db,
+      viewer.householdId,
+      line.itemId,
+      category,
+      kind === 'custom',
+    );
   }
   listChanged(list.id, viewer.userId);
   const [updated] = db

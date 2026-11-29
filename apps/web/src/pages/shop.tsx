@@ -7,6 +7,7 @@ import {
   groupByAisle,
 } from '@opencook/domain';
 import type { ListItem } from '@opencook/schemas';
+import { ShopPicker } from '../components/shops';
 import { SyncStatus } from '../components/sync-status';
 import { useListChanges } from '../lib/list-sync';
 import { useLiveList, useShoppingList } from '../lib/shopping';
@@ -27,12 +28,20 @@ export function ShopPage() {
   const [lastTicked, setLastTicked] = useState<ListItem | null>(null);
 
   const groups = useMemo(
-    () => groupByAisle(list.data?.items ?? [], list.data?.aisleOrder),
+    () =>
+      groupByAisle(
+        list.data?.items ?? [],
+        list.data?.aisleOrder,
+        list.data?.sections.filter((s) => s.custom),
+      ),
     [list.data],
   );
   // Stay on a section until it's empty; then the next one in the shop's
   // order comes up (not the first, in case earlier ones were skipped).
-  const order = aisleOrder(list.data?.aisleOrder);
+  const order = aisleOrder(
+    list.data?.aisleOrder,
+    list.data?.sections.filter((s) => s.custom).map((s) => s.key),
+  );
   const section =
     groups.find((g) => g.category === current) ??
     (current
@@ -69,6 +78,13 @@ export function ShopPage() {
           {list.data?.items.length ?? 0} left
         </span>
       </header>
+
+      {list.data && list.data.shops.length > 0 && (
+        <ShopPicker
+          list={list.data}
+          className="border-b border-stone-200 px-4 py-2 dark:border-stone-800"
+        />
+      )}
 
       {groups.length > 0 && (
         <nav

@@ -39,13 +39,25 @@ export const AISLE_ORDER = Object.keys(AISLE_NAMES);
 
 /**
  * A household's own aisle order made complete: unknown names dropped, and
- * any aisle it hasn't placed added at the end in the usual order.
+ * any aisle it hasn't placed added at the end in the usual order. `extra`
+ * are the keys of the household's own sections: one it hasn't placed goes
+ * just before Other when Other comes last, otherwise at the end.
  */
-export function aisleOrder(custom?: string[] | null): string[] {
+export function aisleOrder(
+  custom?: string[] | null,
+  extra: readonly string[] = [],
+): string[] {
+  const valid = new Set([...AISLE_ORDER, ...extra]);
   const known = (custom ?? []).filter(
-    (a, i, all) => AISLE_ORDER.includes(a) && all.indexOf(a) === i,
+    (a, i, all) => valid.has(a) && all.indexOf(a) === i,
   );
-  return [...known, ...AISLE_ORDER.filter((a) => !known.includes(a))];
+  const full = [...known, ...AISLE_ORDER.filter((a) => !known.includes(a))];
+  const unplaced = extra.filter(
+    (a, i) => !full.includes(a) && extra.indexOf(a) === i,
+  );
+  if (!unplaced.length) return full;
+  const at = full[full.length - 1] === 'other' ? full.length - 1 : full.length;
+  return [...full.slice(0, at), ...unplaced, ...full.slice(at)];
 }
 
 export function aisleRank(
@@ -58,23 +70,30 @@ export function aisleRank(
 
 /**
  * Groups list lines by aisle, in the household's order (or the usual one),
- * keeping each group's order.
+ * keeping each group's order. `sections` are the household's own sections;
+ * a line in a section that isn't known goes under Other.
  */
 export function groupByAisle<T extends { category: string }>(
   items: T[],
   order?: string[] | null,
+  sections: readonly { key: string; name: string }[] = [],
 ): { category: string; name: string; items: T[] }[] {
-  const full = aisleOrder(order);
+  const names: Record<string, string> = { ...AISLE_NAMES };
+  for (const s of sections) names[s.key] ??= s.name;
+  const full = aisleOrder(
+    order,
+    sections.map((s) => s.key),
+  );
   const groups = new Map<string, T[]>();
   for (const item of items) {
-    const key = AISLE_NAMES[item.category] ? item.category : 'other';
+    const key = names[item.category] ? item.category : 'other';
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   return [...groups.entries()]
     .sort((x, y) => aisleRank(x[0], full) - aisleRank(y[0], full))
     .map(([category, list]) => ({
       category,
-      name: AISLE_NAMES[category],
+      name: names[category],
       items: list,
     }));
 }
