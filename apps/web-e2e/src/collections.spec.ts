@@ -1,11 +1,12 @@
 import { type Page, expect, test } from '@playwright/test';
+import { signUpRequest } from './support';
 
 // One cook of its own, so it doesn't depend on the smoke test's account.
 test.describe.configure({ mode: 'serial' });
 
 async function signUp(page: Page) {
   const email = `collections-${Date.now()}@example.com`;
-  const res = await page.request.post('/api/auth/sign-up/email', {
+  const res = await signUpRequest(page.request, {
     headers: { origin: new URL(page.url()).origin },
     data: { name: 'Col Lector', email, password: 'correct horse battery' },
   });

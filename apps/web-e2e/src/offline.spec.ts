@@ -1,4 +1,5 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
+import { signUpRequest } from './support';
 
 type Line = { name: string; quantity: number | null };
 type List = { items: Line[]; recentlyBought: Line[] };
@@ -17,7 +18,7 @@ test('changes made offline survive a reload and reach the server once', async ({
 }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const signUp = await page.request.post('/api/auth/sign-up/email', {
+  const signUp = await signUpRequest(page.request, {
     headers: { origin: baseURL as string },
     data: {
       name: 'Olive',

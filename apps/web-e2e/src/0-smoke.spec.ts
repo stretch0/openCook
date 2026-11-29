@@ -135,9 +135,13 @@ test.describe('signed in', () => {
     await expect(
       shared.getByRole('heading', { name: 'Weeknight red lentil dal' }),
     ).toBeVisible();
-    await expect(shared.getByText('200 g', { exact: true }).first()).toBeVisible();
+    await expect(
+      shared.getByText('200 g', { exact: true }).first(),
+    ).toBeVisible();
     await shared.getByRole('link', { name: 'More servings' }).click();
-    await expect(shared.getByText('300 g', { exact: true }).first()).toBeVisible();
+    await expect(
+      shared.getByText('300 g', { exact: true }).first(),
+    ).toBeVisible();
 
     await page.getByRole('button', { name: /Stop sharing/ }).click();
     await shared.goto(link);

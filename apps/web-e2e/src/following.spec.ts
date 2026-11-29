@@ -1,4 +1,5 @@
 import { type Browser, expect, test } from '@playwright/test';
+import { signUpRequest } from './support';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -8,7 +9,7 @@ const run = Date.now().toString(36);
 async function newCook(browser: Browser, name: string) {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const res = await context.request.post('/api/auth/sign-up/email', {
+  const res = await signUpRequest(context.request, {
     headers: { origin: new URL(test.info().project.use.baseURL ?? '').origin },
     data: {
       name,

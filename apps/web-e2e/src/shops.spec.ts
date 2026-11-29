@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { signUpRequest } from './support';
 import { type Locator, expect, test } from '@playwright/test';
 
 /** Clicks a move button until it can't go any further. */
@@ -11,7 +12,7 @@ async function moveAllTheWay(button: Locator) {
 test('your own sections, and a section order per shop', async ({ page }) => {
   await page.goto('/');
   const origin = new URL(page.url()).origin;
-  const signedUp = await page.request.post('/api/auth/sign-up/email', {
+  const signedUp = await signUpRequest(page.request, {
     headers: { origin },
     data: {
       name: 'Sam Shopper',
