@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useRecipes, useTags } from '../lib/recipes';
+import { useAddPlanEntry, usePlan, useRemovePlanEntry } from '../lib/planner';
+import { today, weekStart } from '@opencook/domain';
 
 /** The signed-in cook's own recipes: search and filter by tag. */
 export function RecipesPage() {
@@ -25,6 +27,7 @@ export function RecipesPage() {
 
   return (
     <>
+      <ThisWeekBar />
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Recipes</h1>
         <Link to="/recipes/new" className="btn-primary">
@@ -63,7 +66,11 @@ export function RecipesPage() {
       ) : list.length ? (
         <div className="space-y-2">
           {list.map((r) => (
-            <RecipeCard key={r.id} recipe={r} />
+            <RecipeCard
+              key={r.id}
+              recipe={r}
+              action={<ThisWeekButton recipeId={r.id} title={r.title} />}
+            />
           ))}
         </div>
       ) : q || tag ? (
@@ -90,5 +97,68 @@ function EmptyState() {
         Add your first recipe
       </Link>
     </div>
+  );
+}
+
+/** This week's meals, from wherever the recipes list needs them. */
+function useThisWeek() {
+  const { data: me } = useMe();
+  const week = weekStart(today(me?.timezone));
+  return { week, plan: usePlan(week) };
+}
+
+/** "+ This week" on a recipe card: plans it for this week, or takes it off. */
+function ThisWeekButton({
+  recipeId,
+  title,
+}: {
+  recipeId: string;
+  title: string;
+}) {
+  const { week, plan } = useThisWeek();
+  const add = useAddPlanEntry();
+  const remove = useRemovePlanEntry();
+  const entry = plan.data?.entries.find(
+    (e) => e.recipeId === recipeId && !e.cookedAt,
+  );
+  const busy = add.isPending || remove.isPending;
+  return (
+    <button
+      type="button"
+      aria-pressed={!!entry}
+      aria-label={
+        entry ? `Take ${title} off this week` : `Add ${title} to this week`
+      }
+      disabled={busy || plan.isPending}
+      onClick={() =>
+        entry ? remove.mutate(entry.id) : add.mutate({ week, recipeId })
+      }
+      className={`rounded-full border px-3 py-1.5 text-sm font-medium ${
+        entry
+          ? 'border-brand-600 bg-brand-600 text-white'
+          : 'border-stone-300 bg-white text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200'
+      }`}
+    >
+      {entry ? '✓ This week' : '+ This week'}
+    </button>
+  );
+}
+
+/** How many meals are planned this week, with the way to shop for them. */
+function ThisWeekBar() {
+  const { plan } = useThisWeek();
+  const toCook = (plan.data?.entries ?? []).filter((e) => !e.cookedAt);
+  if (!toCook.length) return null;
+  return (
+    <Link
+      to="/plan"
+      className="sticky top-16 z-20 flex items-center justify-between gap-2 rounded-2xl bg-brand-600 px-4 py-3 text-white shadow-sm"
+    >
+      <span>
+        <strong>{toCook.length}</strong>{' '}
+        {toCook.length === 1 ? 'meal' : 'meals'} this week
+      </span>
+      <span className="text-sm font-medium">See the week & shop ›</span>
+    </Link>
   );
 }

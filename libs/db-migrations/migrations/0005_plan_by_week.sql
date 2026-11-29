@@ -1,0 +1,1 @@
+ALTER TABLE `meal_plan_entry` ADD `on_day` integer DEFAULT false NOT NULL;

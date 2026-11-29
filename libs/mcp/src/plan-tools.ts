@@ -14,7 +14,6 @@ import {
   type ShoppingSelection,
   type UpdatePantry,
   type UpdatePlanEntry,
-  mealSlotSchema,
 } from '@opencook/schemas';
 
 /** The planner and pantry operations the tools need; see OpenCookServices. */
@@ -40,7 +39,8 @@ const date = z
 function entry(e: PlanEntry) {
   return {
     id: e.id,
-    date: e.date,
+    week_of: e.week,
+    day: e.day ?? 'any day that week',
     meal: e.slot,
     title: e.title,
     recipe_id: e.recipeId,
@@ -143,16 +143,20 @@ export function registerPlanTools(
       {
         title: 'Plan a meal',
         description:
-          'Puts a recipe (or a note like "Leftovers") on a day of the plan.',
+          'Adds a recipe (or a note like "Leftovers") to the meals for a week: this week unless week is given. Only pass day when the user wants it on a particular day.',
         inputSchema: {
-          date,
-          meal: mealSlotSchema.optional().describe('Defaults to dinner.'),
           recipe_id: z.string().optional(),
           title: z
             .string()
             .max(200)
             .optional()
             .describe('For meals without a recipe.'),
+          week: date
+            .optional()
+            .describe('Any date in the week; this week when left out.'),
+          day: date
+            .optional()
+            .describe('A particular day, only if the user asked for one.'),
           servings: z.number().int().min(1).max(500).optional(),
           note: z.string().max(500).optional(),
         },
@@ -161,8 +165,8 @@ export function registerPlanTools(
         run(() =>
           entry(
             s.addPlanEntry({
-              date: args.date,
-              slot: args.meal,
+              week: args.week,
+              day: args.day,
               recipeId: args.recipe_id,
               title: args.title,
               servings: args.servings,
@@ -177,11 +181,11 @@ export function registerPlanTools(
       {
         title: 'Change a planned meal',
         description:
-          'Moves a planned meal, changes its servings or note, or marks it cooked (which logs it on the recipe).',
+          'Moves a planned meal to another week or day (day: null for any day that week), changes its servings or note, or marks it cooked (which logs it on the recipe).',
         inputSchema: {
           id: z.string(),
-          date: date.optional(),
-          meal: mealSlotSchema.optional(),
+          week: date.optional(),
+          day: date.nullable().optional(),
           servings: z.number().int().min(1).max(500).nullable().optional(),
           note: z.string().max(500).nullable().optional(),
           cooked: z.boolean().optional(),
@@ -191,8 +195,8 @@ export function registerPlanTools(
         run(() =>
           entry(
             s.updatePlanEntry(args.id, {
-              date: args.date,
-              slot: args.meal,
+              week: args.week,
+              day: args.day,
               servings: args.servings,
               note: args.note,
               cooked: args.cooked,

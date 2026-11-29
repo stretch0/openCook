@@ -53,7 +53,8 @@ function toEntries(db: Db, rows: EntryRow[]): PlanEntry[] {
     const recipe = r.recipeId ? recipes.get(r.recipeId) : undefined;
     return {
       id: r.id,
-      date: r.date,
+      week: r.onDay ? weekStart(r.date) : r.date,
+      day: r.onDay ? r.date : null,
       slot: r.slot,
       recipeId: r.recipeId,
       title: r.title,
@@ -85,14 +86,15 @@ export function getPlan(
         lte(schema.mealPlanEntry.date, end),
       ),
     )
-    .orderBy(
-      asc(schema.mealPlanEntry.date),
-      asc(schema.mealPlanEntry.createdAt),
-    )
+    .orderBy(asc(schema.mealPlanEntry.createdAt))
     .all()
+    // Still to cook first; meals on a day in day order, the rest as added.
     .sort(
       (a, b) =>
-        a.date.localeCompare(b.date) || SLOT_ORDER[a.slot] - SLOT_ORDER[b.slot],
+        Number(!!a.cookedAt) - Number(!!b.cookedAt) ||
+        Number(b.onDay) - Number(a.onDay) ||
+        (a.onDay && b.onDay ? a.date.localeCompare(b.date) : 0) ||
+        SLOT_ORDER[a.slot] - SLOT_ORDER[b.slot],
     );
   return { from: start, to: end, entries: toEntries(db, rows) };
 }
@@ -101,6 +103,7 @@ export function addPlanEntry(
   db: Db,
   viewer: Viewer,
   raw: AddPlanEntry,
+  today: string,
 ): PlanEntry {
   const input = addPlanEntrySchema.parse(raw);
   const recipe = input.recipeId ? getRecipe(db, viewer, input.recipeId) : null;
@@ -108,7 +111,9 @@ export function addPlanEntry(
     .insert(schema.mealPlanEntry)
     .values({
       householdId: viewer.householdId,
-      date: input.date,
+      ...(input.day
+        ? { date: input.day, onDay: true }
+        : { date: weekStart(input.week ?? today), onDay: false }),
       slot: input.slot,
       recipeId: recipe?.id ?? null,
       title: input.title ?? recipe?.title ?? 'Meal',
@@ -139,8 +144,16 @@ export function updatePlanEntry(
   patch: UpdatePlanEntry,
 ): PlanEntry {
   const row = loadEntry(db, viewer, id);
-  const { cooked, ...rest } = patch;
+  const { cooked, week, day, ...rest } = patch;
   const set: Partial<EntryRow> = { ...rest };
+  if (day) {
+    set.date = day;
+    set.onDay = true;
+  } else if (day === null || week) {
+    // Any day in its week (or the week it's moved to).
+    set.date = weekStart(week ?? row.date);
+    set.onDay = false;
+  }
   if (cooked === true && !row.cookedAt) {
     set.cookedAt = new Date();
     if (row.recipeId) {

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { RecipeSummary } from '@opencook/schemas';
 import { formatAgo, formatMinutes } from '../lib/format';
@@ -5,14 +6,17 @@ import { formatAgo, formatMinutes } from '../lib/format';
 export function RecipeCard({
   recipe,
   showOwner = false,
+  action,
 }: {
   recipe: RecipeSummary;
   showOwner?: boolean;
+  /** A button shown on the card, beside the link (not inside it). */
+  action?: ReactNode;
 }) {
-  return (
+  const card = (
     <Link
       to={`/recipes/${recipe.id}`}
-      className="card flex gap-3 p-2 transition hover:border-brand-500"
+      className={`card flex gap-3 p-2 transition hover:border-brand-500 ${action ? 'pr-32' : ''}`}
     >
       <RecipeThumb
         url={recipe.imageUrl}
@@ -46,6 +50,13 @@ export function RecipeCard({
         )}
       </div>
     </Link>
+  );
+  if (!action) return card;
+  return (
+    <div className="relative">
+      {card}
+      <div className="absolute right-2 top-1/2 -translate-y-1/2">{action}</div>
+    </div>
   );
 }
 
