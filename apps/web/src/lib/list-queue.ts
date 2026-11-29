@@ -1,52 +1,32 @@
-import { z } from 'zod';
 import { parseIngredientLine } from '@opencook/domain';
-import {
-  type ListItem,
-  type ShoppingList,
-  type UpdateListItem,
-  updateListItemSchema,
-} from '@opencook/schemas';
+import type { ListItem, ShoppingList, UpdateListItem } from '@opencook/schemas';
 
 /**
- * Shopping-list changes waiting to reach the server, oldest first. They are
- * kept on the phone (see list-sync.ts) so they survive closing the app, and
- * shown on top of the last list we fetched until the server has them.
+ * A shopping-list change, as the variables of a TanStack Query mutation (see
+ * list-sync.ts). It is persisted with the mutation, so it is plain JSON and
+ * never changes once made.
  *
- * Everything here is pure: the queue in, a new queue (or list) out.
+ * Everything here is pure: changes in, a decision or a list out.
  */
-
-const base = {
+type Base = {
   /** Unique per change. Sent as the Idempotency-Key for adds. */
-  key: z.string(),
+  key: string;
   /** As the app addressed it: a list id, or "ongoing". */
-  listId: z.string(),
-  at: z.iso.datetime(),
+  listId: string;
+  at: string;
 };
-
-export const listChangeSchema = z.discriminatedUnion('kind', [
-  z.object({
-    ...base,
-    kind: z.literal('add'),
-    entry: z.string(),
-    /** The line's id on screen until the server gives it a real one. */
-    lineId: z.string(),
-  }),
-  z.object({
-    ...base,
-    kind: z.literal('check'),
-    lineId: z.string(),
-    checked: z.boolean(),
-  }),
-  z.object({
-    ...base,
-    kind: z.literal('update'),
-    lineId: z.string(),
-    patch: updateListItemSchema,
-  }),
-  z.object({ ...base, kind: z.literal('remove'), lineId: z.string() }),
-]);
-export type ListChange = z.infer<typeof listChangeSchema>;
-type LineChange = Exclude<ListChange, { kind: 'add' }>;
+export type ListChange = Base &
+  (
+    | {
+        kind: 'add';
+        entry: string;
+        /** The line's id on screen until the server gives it a real one. */
+        lineId: string;
+      }
+    | { kind: 'check'; lineId: string; checked: boolean }
+    | { kind: 'update'; lineId: string; patch: UpdateListItem }
+    | { kind: 'remove'; lineId: string }
+  );
 
 const LOCAL = 'local:';
 
@@ -54,97 +34,33 @@ const LOCAL = 'local:';
 export const localLineId = (key: string) => `${LOCAL}${key}`;
 export const isLocalLine = (id: string) => id.startsWith(LOCAL);
 
-/**
- * Reads a stored queue, keeping every change that still makes sense, so
- * one bad entry (say, from an older version of the app) doesn't lose the rest.
- */
-export function parseQueue(raw: string | null): ListChange[] {
-  if (!raw) return [];
-  let data: unknown;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    return [];
-  }
-  if (!Array.isArray(data)) return [];
-  return data.flatMap((c) => {
-    const parsed = listChangeSchema.safeParse(c);
-    return parsed.success ? [parsed.data] : [];
-  });
+/** A random key; works where crypto.randomUUID doesn't (plain http). */
+export function newKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**
- * Adds a change to the queue, folding it into earlier ones where that keeps
- * the same meaning: ticking and unticking cancel out, edits merge, and
- * removing a line that was only ever added offline forgets it entirely.
- * `sending` is the change already on its way to the server, which is never
- * touched.
+ * A tick and an untick of the same line, neither sent yet, mean nothing:
+ * the earlier one to forget, so the second isn't sent either. Sending the
+ * untick alone could undo a partner's tick. `unsent` are changes that have
+ * never been tried, so none of them can have reached the server.
  */
-export function queueChange(
-  queue: ListChange[],
-  change: ListChange,
-  sending?: string,
-): ListChange[] {
-  if (change.kind === 'add') return [...queue, change];
-  const waiting = (c: ListChange): c is LineChange =>
-    c.key !== sending && c.kind !== 'add' && c.lineId === change.lineId;
-
-  if (change.kind === 'check') {
-    const earlier = queue.find(
-      (c): c is Extract<ListChange, { kind: 'check' }> =>
-        waiting(c) && c.kind === 'check',
-    );
-    if (!earlier) return [...queue, change];
-    // Ticked then unticked (or the other way): nothing to send at all.
-    // Sending the second alone could undo a partner's tick.
-    if (earlier.checked !== change.checked)
-      return queue.filter((c) => c !== earlier);
-    return queue;
-  }
-
-  if (change.kind === 'update') {
-    const earlier = queue.find(
-      (c): c is Extract<ListChange, { kind: 'update' }> =>
-        waiting(c) && c.kind === 'update',
-    );
-    if (!earlier) return [...queue, change];
-    return [
-      ...queue.filter((c) => c !== earlier),
-      { ...change, patch: { ...earlier.patch, ...change.patch } },
-    ];
-  }
-
-  // Removing a line added offline whose add hasn't gone yet: never send it.
-  const add = queue.find((c) => c.kind === 'add' && c.lineId === change.lineId);
-  if (add && add.key !== sending) {
-    return queue.filter((c) => c !== add && !waiting(c));
-  }
-  // Edits to a line about to go are pointless. Ticks stay: they record a
-  // purchase, as they would have online.
-  return [...queue.filter((c) => !(waiting(c) && c.kind === 'update')), change];
-}
-
-/** Once the server has an offline line, later changes point at its real id. */
-export function resolveLine(
-  queue: ListChange[],
-  localId: string,
-  realId: string,
-): ListChange[] {
-  return queue.map((c) =>
-    c.kind !== 'add' && c.lineId === localId ? { ...c, lineId: realId } : c,
+export function cancels(unsent: ListChange[], change: ListChange) {
+  if (change.kind !== 'check') return undefined;
+  return unsent.find(
+    (c) =>
+      c.kind === 'check' &&
+      c.lineId === change.lineId &&
+      c.checked !== change.checked,
   );
-}
-
-/** A change for a line added offline that never made it: drop with it. */
-export function forgetLine(queue: ListChange[], localId: string) {
-  return queue.filter((c) => c.lineId !== localId);
 }
 
 /**
  * What to do when the server refuses a change. A line or list someone else
  * deleted (404), or something the server will never accept (400, 422), is
  * dropped. Anything else (no connection, the server restarting, signed out)
- * is kept for later.
+ * is tried again later.
  */
 export function afterFailure(status: number | undefined): 'drop' | 'retry' {
   return status !== undefined && [400, 403, 404, 409, 410, 422].includes(status)
@@ -194,13 +110,14 @@ function patchLine(line: ListItem, patch: UpdateListItem): ListItem {
  * The list as the server will have it once these changes arrive: the
  * optimistic view. Changes for lines that are no longer there (a partner
  * deleted them) do nothing. `added` maps offline lines to their real ids
- * once sent, so a line isn't shown twice while the list is refetched.
+ * once sent, so a line isn't shown twice, and later changes to it still
+ * show, while the list is refetched.
  */
 export function applyChanges(
   list: ShoppingList,
   changes: ListChange[],
   listId: string,
-  added: ReadonlyMap<string, string> = new Map(),
+  added: Readonly<Record<string, string>> = {},
 ): ShoppingList {
   let items = list.items;
   let bought = list.recentlyBought;
@@ -208,12 +125,13 @@ export function applyChanges(
   for (const c of changes) {
     if (c.listId !== listId && c.listId !== list.id) continue;
     if (c.kind === 'add') {
-      const real = added.get(c.lineId);
+      const real = added[c.lineId];
       if (real && known.has(real)) continue;
       items = [...items, pendingLine(c)];
       continue;
     }
-    const id = c.lineId;
+    const real = added[c.lineId];
+    const id = real && known.has(real) ? real : c.lineId;
     if (c.kind === 'remove') {
       items = items.filter((i) => i.id !== id);
       bought = bought.filter((i) => i.id !== id);

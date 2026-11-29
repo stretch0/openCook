@@ -25,8 +25,9 @@ import { SettingsPage } from '../pages/settings';
 function RequireUser({ admin = false }: { admin?: boolean }) {
   const { data: me, isPending } = useMe();
   const location = useLocation();
-  // Sends shopping-list changes made offline, from any page.
-  useListSync(me?.id);
+  // Keeps and sends shopping-list changes made offline, from any page
+  // (once: the admin pages sit inside another RequireUser).
+  useListSync(admin ? undefined : me?.id);
   if (isPending) return <Splash />;
   if (!me) {
     // Come back here after signing in, e.g. to accept a household invite.

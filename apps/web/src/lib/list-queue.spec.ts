@@ -3,11 +3,8 @@ import {
   type ListChange,
   afterFailure,
   applyChanges,
-  forgetLine,
+  cancels,
   localLineId,
-  parseQueue,
-  queueChange,
-  resolveLine,
   retryDelay,
 } from './list-queue';
 
@@ -15,9 +12,16 @@ const at = '2026-11-29T10:00:00.000Z';
 let n = 0;
 const key = () => `k${++n}`;
 
-const add = (entry: string, listId = 'ongoing'): ListChange => {
+const add = (entry: string, listId = 'ongoing') => {
   const k = key();
-  return { kind: 'add', key: k, listId, at, entry, lineId: localLineId(k) };
+  return {
+    kind: 'add',
+    key: k,
+    listId,
+    at,
+    entry,
+    lineId: localLineId(k),
+  } satisfies ListChange;
 };
 const check = (lineId: string, checked = true): ListChange => ({
   kind: 'check',
@@ -45,9 +49,6 @@ const remove = (lineId: string): ListChange => ({
   at,
   lineId,
 });
-
-const queued = (...changes: ListChange[]) =>
-  changes.reduce<ListChange[]>((q, c) => queueChange(q, c), []);
 
 function line(id: string, name: string, extra: Partial<ListItem> = {}) {
   return {
@@ -82,64 +83,19 @@ const list = (
   recentlyBought,
 });
 
-describe('queueChange', () => {
-  it('cancels a tick and an untick of the same line', () => {
-    expect(queued(check('a'), check('a', false))).toEqual([]);
-  });
-
-  it('sends a repeated tick once', () => {
-    const first = check('a');
-    expect(queued(first, check('a'))).toEqual([first]);
-  });
-
-  it('merges edits to a line into one, newest last', () => {
-    const q = queued(
-      update('a', { quantity: 2, note: 'semi' }),
-      check('b'),
-      update('a', { quantity: 3 }),
-    );
-    expect(q.map((c) => c.kind)).toEqual(['check', 'update']);
-    expect(q[1]).toMatchObject({ patch: { quantity: 3, note: 'semi' } });
-  });
-
-  it('forgets a line added and removed before it was sent', () => {
-    const milk = add('milk');
-    const eggs = add('eggs');
-    const q = queued(
-      milk,
-      eggs,
-      check(milk.lineId),
-      update(milk.lineId, { note: 'oat' }),
-      remove(milk.lineId),
-    );
-    expect(q).toEqual([eggs]);
-  });
-
-  it('never touches the change that is on its way', () => {
-    const milk = add('milk');
-    const q = queueChange([milk], remove(milk.lineId), milk.key);
-    expect(q.map((c) => c.kind)).toEqual(['add', 'remove']);
-
+describe('cancels', () => {
+  it('pairs a tick and an untick of the same line', () => {
     const tick = check('a');
-    expect(queueChange([tick], check('a', false), tick.key)).toHaveLength(2);
+    expect(cancels([check('b'), tick], check('a', false))).toBe(tick);
+    const untick = check('a', false);
+    expect(cancels([untick], check('a'))).toBe(untick);
   });
 
-  it('drops edits to a line being removed, but keeps its tick', () => {
-    const q = queued(check('a'), update('a', { quantity: 1 }), remove('a'));
-    expect(q.map((c) => c.kind)).toEqual(['check', 'remove']);
-  });
-});
-
-describe('resolveLine and forgetLine', () => {
-  it('points later changes at the real line once the server has it', () => {
-    const milk = add('milk');
-    const q = queued(milk, check(milk.lineId), check('other'));
-    const resolved = resolveLine(q.slice(1), milk.lineId, 'real-1');
-    expect(resolved.map((c) => 'lineId' in c && c.lineId)).toEqual([
-      'real-1',
-      'other',
-    ]);
-    expect(forgetLine(q, milk.lineId).map((c) => c.lineId)).toEqual(['other']);
+  it('leaves everything else alone', () => {
+    expect(cancels([check('a')], check('a'))).toBeUndefined();
+    expect(cancels([check('a')], check('b', false))).toBeUndefined();
+    expect(cancels([check('a')], remove('a'))).toBeUndefined();
+    expect(cancels([update('a', { quantity: 1 })], check('a'))).toBeUndefined();
   });
 });
 
@@ -161,12 +117,12 @@ describe('applyChanges', () => {
   it('ticks, unticks, edits and removes', () => {
     const shown = applyChanges(
       list([milk, bread], [eggs]),
-      queued(
+      [
         check('m'),
         check('e', false),
         update('b', { quantity: 2, note: 'wholemeal', category: 'bakery' }),
         remove('e'),
-      ),
+      ],
       'ongoing',
     );
     expect(shown.items).toEqual([
@@ -185,6 +141,24 @@ describe('applyChanges', () => {
     expect(shown.recentlyBought).toEqual([]);
   });
 
+  it('changes a line added offline, before and after it is sent', () => {
+    const oats = add('oats');
+    const changes = [oats, update(oats.lineId, { note: 'rolled' })];
+    expect(applyChanges(list([]), changes, 'ongoing').items).toMatchObject([
+      { id: oats.lineId, name: 'Oats', note: 'rolled' },
+    ]);
+    // Sent, and the list refetched: the real line, changed, shown once.
+    const real = line('r', 'Oats');
+    const lines = { [oats.lineId]: 'r' };
+    expect(applyChanges(list([real]), changes, 'ongoing', lines).items).toEqual(
+      [{ ...real, note: 'rolled' }],
+    );
+    // Until the refetch brings the real line, the offline one stays.
+    expect(
+      applyChanges(list([]), changes, 'ongoing', lines).items,
+    ).toHaveLength(1);
+  });
+
   it('ignores changes to lines a partner deleted, and to other lists', () => {
     const before = list([milk]);
     const other = { ...add('cake'), listId: 'party' };
@@ -192,37 +166,13 @@ describe('applyChanges', () => {
       applyChanges(before, [check('gone'), remove('gone'), other], 'ongoing'),
     ).toEqual(before);
   });
-
-  it('does not show an offline line twice once the server has it', () => {
-    const oats = add('oats');
-    const real = line('r', 'Oats');
-    const added = new Map([[oats.lineId, 'r']]);
-    expect(applyChanges(list([real]), [oats], 'ongoing', added).items).toEqual([
-      real,
-    ]);
-    // Until the refetch brings the real line, the offline one stays.
-    expect(applyChanges(list([]), [oats], 'ongoing', added).items).toHaveLength(
-      1,
-    );
-  });
-});
-
-describe('parseQueue', () => {
-  it('reads a saved queue and skips anything it does not understand', () => {
-    const good = add('milk');
-    expect(
-      parseQueue(JSON.stringify([good, { kind: 'teleport' }, check('a')])),
-    ).toHaveLength(2);
-    expect(parseQueue(null)).toEqual([]);
-    expect(parseQueue('not json')).toEqual([]);
-    expect(parseQueue('{"a":1}')).toEqual([]);
-  });
 });
 
 describe('afterFailure', () => {
   it('drops what can never work and keeps the rest for later', () => {
-    expect(afterFailure(404)).toBe('drop');
-    expect(afterFailure(422)).toBe('drop');
+    for (const status of [400, 403, 404, 409, 410, 422]) {
+      expect(afterFailure(status)).toBe('drop');
+    }
     expect(afterFailure(undefined)).toBe('retry');
     expect(afterFailure(500)).toBe('retry');
     expect(afterFailure(401)).toBe('retry');
