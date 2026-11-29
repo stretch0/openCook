@@ -121,7 +121,7 @@ export function listRecipes(
   }));
 }
 
-function lastCooked(db: Db, userId: string, recipeIds: string[]) {
+export function lastCooked(db: Db, userId: string, recipeIds: string[]) {
   if (!recipeIds.length) return new Map<string, Date>();
   const rows = db
     .select({

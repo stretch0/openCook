@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { z } from 'zod';
 import {
   type ListEntry,
@@ -16,6 +16,8 @@ import {
   shoppingListSummarySchema,
 } from '@opencook/schemas';
 import { api } from './api';
+import { applyChanges } from './list-queue';
+import { useSyncState } from './list-sync';
 
 const json = (body: unknown) => JSON.stringify(body);
 
@@ -26,11 +28,23 @@ export function useLists() {
   });
 }
 
+/**
+ * A list as it will be once changes waiting to sync arrive (see
+ * list-sync.ts), so changes made offline show at once and after a reload.
+ */
 export function useShoppingList(listId: string) {
-  return useQuery({
+  const query = useQuery({
     queryKey: ['list', listId],
     queryFn: () => api(`/lists/${listId}`, shoppingListSchema),
+    // Ask even when offline: the service worker has the last copy.
+    networkMode: 'offlineFirst',
   });
+  const { changes, added } = useSyncState();
+  const data = useMemo(
+    () => query.data && applyChanges(query.data, changes, listId, added),
+    [query.data, changes, listId, added],
+  );
+  return { ...query, data };
 }
 
 /**

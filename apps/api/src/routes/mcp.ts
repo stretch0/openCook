@@ -7,6 +7,13 @@ import { today } from '@opencook/domain';
 import { importRecipeFromUrl } from '@opencook/recipe-import';
 import type { Config } from '../config.js';
 import type { AppEnv } from '../context.js';
+import {
+  addToCollection,
+  createCollection,
+  getCollection,
+  listCollections,
+  removeFromCollection,
+} from '../services/collections.js';
 import { HttpError } from '../services/errors.js';
 import { downloadImage } from '../services/images.js';
 import { searchPhotos, usePhoto } from '../services/photos.js';
@@ -48,6 +55,12 @@ import {
   shoppingNeeds,
   updatePlanEntry,
 } from '../services/planner.js';
+import {
+  followCook,
+  getCookProfile,
+  getFeed,
+  unfollowCook,
+} from '../services/social.js';
 import { verifyToken } from '../services/tokens.js';
 import { version } from '../version.js';
 
@@ -133,8 +146,19 @@ function servicesFor(
     getPantry: () => getPantry(db, viewer),
     updatePantry: (input) => updatePantry(db, viewer, input),
     restockSuggestions: () => restockSuggestions(db, viewer),
+    listCollections: () => listCollections(db, viewer),
+    getCollection: (id) => getCollection(db, viewer, id),
+    createCollection: (input) => createCollection(db, viewer, input),
+    addToCollection: (id, recipeIds) =>
+      addToCollection(db, viewer, id, recipeIds),
+    removeFromCollection: (id, recipeIds) =>
+      removeFromCollection(db, viewer, id, recipeIds),
     importFromUrl: (url) =>
       importRecipeFromUrl(url, { allowPrivate: config.allowPrivateImports }),
+    getFeed: (query) => getFeed(db, viewer, query),
+    getCook: (id) => getCookProfile(db, viewer, id),
+    followCook: (id) => followCook(db, viewer, id),
+    unfollowCook: (id) => unfollowCook(db, viewer, id),
   };
 }
 

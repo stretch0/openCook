@@ -50,6 +50,34 @@
       "when": 1795957680289,
       "tag": "0006_image_credit",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1795979354803,
+      "tag": "0007_following",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1795979381074,
+      "tag": "0008_idempotency_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1795979582673,
+      "tag": "0009_collections",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795979725450,
+      "tag": "0010_shops_and_sections",
+      "breakpoints": true
     }
   ]
 }

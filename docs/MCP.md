@@ -69,12 +69,21 @@ Both kinds of connection use the same permissions (scopes): `recipes:read`, `rec
 | `fork_recipe`            | Copies someone's public recipe into yours so you can change it                                    | `recipes:write` |
 | `find_recipe_photos`     | Searches Pexels for pictures of a dish (only when the server has `PEXELS_API_KEY`)                | `recipes:read`  |
 | `set_recipe_photo`       | Makes one of those photos a recipe's picture, crediting the photographer                          | `recipes:write` |
+| `list_collections`       | Your collections and how many recipes each holds                                                  | `recipes:read`  |
+| `get_collection`         | A collection's recipes, in order                                                                  | `recipes:read`  |
+| `create_collection`      | Makes a collection, optionally with recipes                                                       | `recipes:write` |
+| `add_to_collection`      | Adds recipes to a collection (any recipe you can see)                                             | `recipes:write` |
+| `remove_from_collection` | Takes a recipe out of a collection; never deletes the recipe                                      | `recipes:write` |
+| `get_feed`               | New public recipes from cooks you follow, newest first                                            | `recipes:read`  |
+| `get_cook`               | A cook's bio, counts and public recipes                                                           | `recipes:read`  |
+| `follow_cook`            | Follows a cook (by id, or the writer of a recipe); the person followed can see it                 | `recipes:write` |
+| `unfollow_cook`          | Stops following a cook                                                                            | `recipes:write` |
 
 | `get_shopping_lists` | The household's lists and how much is left on each | `lists:read` |
-| `get_shopping_list` | What's still to buy, by aisle; optionally what was bought this week | `lists:read` |
+| `get_shopping_list` | What's still to buy, by section, in the order of the shop you're at; optionally what was bought this week | `lists:read` |
 | `get_purchase_history` | When things were bought, newest first, for one item or everything | `lists:read` |
 | `add_shopping_items` | Adds lines like "2 x milk"; reports how each name matched, and "did you mean" for new ones | `lists:write` |
-| `update_shopping_item` | Changes a line's name, amount, note or aisle | `lists:write` |
+| `update_shopping_item` | Changes a line's name, amount, note or section (built-in or your own) | `lists:write` |
 | `remove_shopping_items` | Takes lines off without recording a purchase | `lists:write` |
 | `check_off_items` | Ticks lines off (recording the purchase), or puts them back | `lists:write` |
 | `add_recipe_to_shopping_list` | A recipe's ingredients, scaled to the servings, noting which recipe wanted them | `lists:write` |

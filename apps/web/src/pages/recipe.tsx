@@ -12,6 +12,7 @@ import {
 import type { Ingredient, Recipe } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
 import { BackLink } from '../components/back-link';
+import { AddToCollectionSheet } from '../components/collection-sheet';
 import { RecipeThumb } from '../components/recipe-card';
 import { formatAgo, formatMinutes } from '../lib/format';
 import { useAddPlanEntry } from '../lib/planner';
@@ -122,7 +123,6 @@ export function RecipePage() {
               ? `Cook ${formatMinutes(recipe.cookMinutes)}`
               : null,
             recipe.cuisine,
-            !recipe.mine ? `by ${recipe.owner.name}` : null,
             recipe.visibility === 'unlisted'
               ? 'shared by link'
               : recipe.visibility === 'public'
@@ -132,6 +132,14 @@ export function RecipePage() {
             .filter(Boolean)
             .join(' · ')}
         </p>
+        {!recipe.mine && (
+          <p className="text-sm text-stone-500">
+            By{' '}
+            <Link className="text-brand-600" to={`/cooks/${recipe.owner.id}`}>
+              {recipe.owner.name}
+            </Link>
+          </p>
+        )}
         {recipe.forkedFrom && (
           <p className="text-sm text-stone-500">
             Adapted from{' '}
@@ -141,7 +149,13 @@ export function RecipePage() {
             >
               {recipe.forkedFrom.title}
             </Link>{' '}
-            by {recipe.forkedFrom.owner.name}
+            by{' '}
+            <Link
+              className="text-brand-600"
+              to={`/cooks/${recipe.forkedFrom.owner.id}`}
+            >
+              {recipe.forkedFrom.owner.name}
+            </Link>
           </p>
         )}
         {recipe.sourceUrl && (
@@ -382,6 +396,7 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
   const [shopping, setShopping] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [collecting, setCollecting] = useState(false);
 
   return (
     <div className="space-y-2">
@@ -433,6 +448,13 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
           : 'Not cooked yet'}
       </p>
       <div className="flex flex-wrap justify-center gap-4 text-sm">
+        <button
+          type="button"
+          className="text-brand-600"
+          onClick={() => setCollecting(true)}
+        >
+          Add to collection
+        </button>
         {recipe.mine ? (
           <>
             <Link className="text-brand-600" to={`/recipes/${recipe.id}/edit`}>
@@ -493,6 +515,12 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
       </div>
       {sharing && (
         <ShareSheet recipe={recipe} onClose={() => setSharing(false)} />
+      )}
+      {collecting && (
+        <AddToCollectionSheet
+          recipe={recipe}
+          onClose={() => setCollecting(false)}
+        />
       )}
     </div>
   );

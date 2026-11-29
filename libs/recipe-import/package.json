@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@opencook/domain": "*",
-    "@opencook/schemas": "*"
+    "@opencook/schemas": "*",
+    "zod": "*"
   }
 }

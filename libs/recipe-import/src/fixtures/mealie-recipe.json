@@ -1,0 +1,77 @@
+{
+  "id": "5d2a4b1e-6c1f-4f63-9d8a-1b2c3d4e5f60",
+  "name": "Chicken Tikka Masala",
+  "slug": "chicken-tikka-masala",
+  "image": "Kq3x",
+  "description": "A mild, creamy curry.",
+  "recipeYield": "4 servings",
+  "recipeServings": 4,
+  "totalTime": "1 hour",
+  "prepTime": "20 minutes",
+  "cookTime": null,
+  "performTime": "40 minutes",
+  "recipeCategory": [{ "id": "c1", "name": "Dinner", "slug": "dinner" }],
+  "tags": [{ "id": "t1", "name": "Curry", "slug": "curry" }],
+  "tools": [],
+  "rating": 4,
+  "orgURL": "https://example.com/tikka-masala",
+  "dateAdded": "2024-02-10",
+  "dateUpdated": "2024-02-11T09:30:00",
+  "recipeIngredient": [
+    {
+      "title": "For the marinade",
+      "note": "diced",
+      "unit": { "name": "gram", "abbreviation": "g" },
+      "food": { "name": "chicken thighs" },
+      "disableAmount": false,
+      "quantity": 500,
+      "originalText": "500g chicken thighs, diced",
+      "display": "500 g chicken thighs, diced",
+      "referenceId": "r1"
+    },
+    {
+      "title": "",
+      "note": "",
+      "unit": { "name": "tablespoon", "abbreviation": "tbsp" },
+      "food": { "name": "garam masala" },
+      "disableAmount": false,
+      "quantity": 2,
+      "originalText": null,
+      "display": "",
+      "referenceId": "r2"
+    },
+    {
+      "title": "For the sauce",
+      "note": "1 can chopped tomatoes",
+      "unit": null,
+      "food": null,
+      "disableAmount": true,
+      "quantity": 0,
+      "originalText": null,
+      "display": "",
+      "referenceId": "r3"
+    }
+  ],
+  "recipeInstructions": [
+    {
+      "id": "s1",
+      "title": "Marinate",
+      "summary": "",
+      "text": "Mix the chicken with the garam masala and leave for 30 minutes.",
+      "ingredientReferences": []
+    },
+    {
+      "id": "s2",
+      "title": "",
+      "summary": "",
+      "text": "Simmer in the tomatoes for 20 minutes.",
+      "ingredientReferences": []
+    }
+  ],
+  "nutrition": { "calories": "450" },
+  "settings": { "public": false },
+  "assets": [],
+  "notes": [{ "title": "Tip", "text": "Better the next day." }],
+  "extras": {},
+  "lastMade": "2024-03-01T19:00:00Z"
+}

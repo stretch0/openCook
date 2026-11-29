@@ -77,6 +77,8 @@ export default defineConfig(() => ({
               !url.pathname.startsWith('/api/auth/') &&
               // Live list updates are a stream, never something to cache.
               !url.pathname.endsWith('/events') &&
+              // Recipe downloads are large and must be fresh.
+              !url.pathname.startsWith('/api/transfer/') &&
               request.method === 'GET',
             handler: 'NetworkFirst',
             options: {

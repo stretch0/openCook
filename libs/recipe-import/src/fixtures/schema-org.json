@@ -1,0 +1,36 @@
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Recipe",
+      "name": "Lemon Drizzle Cake",
+      "url": "https://example.com/lemon-drizzle",
+      "author": { "@type": "Person", "name": "Mary" },
+      "recipeYield": "8 slices",
+      "prepTime": "PT15M",
+      "cookTime": "PT45M",
+      "recipeCategory": "Baking",
+      "keywords": "cake, lemon",
+      "recipeIngredient": [
+        "225 g butter, softened",
+        "225 g caster sugar",
+        "4 eggs",
+        "Zest of 1 lemon"
+      ],
+      "recipeInstructions": [
+        { "@type": "HowToStep", "text": "Heat the oven to 180C." },
+        {
+          "@type": "HowToStep",
+          "text": "Beat everything together and bake for 45 minutes."
+        }
+      ]
+    },
+    {
+      "@type": ["Recipe"],
+      "name": "Flapjacks",
+      "recipeYield": 12,
+      "recipeIngredient": ["250 g oats", "125 g butter", "125 g golden syrup"],
+      "recipeInstructions": "Melt the butter and syrup.\nStir in the oats and bake for 20 minutes."
+    }
+  ]
+}

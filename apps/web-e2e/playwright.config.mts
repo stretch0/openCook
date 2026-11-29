@@ -7,7 +7,8 @@ import { defineConfig, devices } from '@playwright/test';
 // Kept free of @nx/* imports: Nx's native module fails to load inside Playwright's config loader.
 const workspaceRoot = resolve(import.meta.dirname, '../..');
 
-const port = 3100;
+// E2E_PORT lets several checkouts run their e2e tests at once.
+const port = Number(process.env['E2E_PORT'] ?? 3100);
 const baseURL = process.env['BASE_URL'] || `http://localhost:${port}`;
 
 // Each run starts from an empty database.

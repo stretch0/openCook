@@ -5,3 +5,7 @@ export * from './recipes.js';
 export * from './shopping.js';
 export * from './planner.js';
 export * from './oauth.js';
+export * from './social.js';
+export * from './idempotency.js';
+export * from './collections.js';
+export * from './shops.js';

@@ -2,10 +2,13 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { FormHint } from '../components/form-hint';
 import { Layout } from '../components/layout';
 import { UpdatePrompt } from '../components/update-prompt';
+import { useListSync } from '../lib/list-sync';
 import { useMe } from '../lib/queries';
 import { AdminPage } from '../pages/admin';
+import { CollectionPage } from '../pages/collection';
 import { ConnectPage } from '../pages/connect';
 import { CookPage } from '../pages/cook';
+import { CookProfilePage } from '../pages/cook-profile';
 import { DiscoverPage } from '../pages/discover';
 import { JoinPage } from '../pages/join';
 import { ListPage } from '../pages/list';
@@ -22,6 +25,8 @@ import { SettingsPage } from '../pages/settings';
 function RequireUser({ admin = false }: { admin?: boolean }) {
   const { data: me, isPending } = useMe();
   const location = useLocation();
+  // Sends shopping-list changes made offline, from any page.
+  useListSync(me?.id);
   if (isPending) return <Splash />;
   if (!me) {
     // Come back here after signing in, e.g. to accept a household invite.
@@ -59,6 +64,7 @@ export function App() {
           <Route element={<Layout />}>
             <Route index element={<RecipesPage />} />
             <Route path="discover" element={<DiscoverPage />} />
+            <Route path="cooks/:id" element={<CookProfilePage />} />
             <Route path="plan" element={<PlanPage />} />
             <Route path="pantry" element={<PantryPage />} />
             <Route path="list" element={<ListPage />} />
@@ -67,6 +73,7 @@ export function App() {
             <Route path="recipes/new" element={<RecipeEditPage />} />
             <Route path="recipes/:id" element={<RecipePage />} />
             <Route path="recipes/:id/edit" element={<RecipeEditPage />} />
+            <Route path="collections/:id" element={<CollectionPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route element={<RequireUser admin />}>
               <Route path="admin" element={<AdminPage />} />

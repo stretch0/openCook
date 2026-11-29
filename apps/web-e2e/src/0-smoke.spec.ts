@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test } from '@playwright/test';
 
+// Runs first (files run in name order): it sets up the instance's admin.
 test.describe.configure({ mode: 'serial' });
 
 // Later tests reuse the first session: signing in every test trips the
@@ -134,9 +135,13 @@ test.describe('signed in', () => {
     await expect(
       shared.getByRole('heading', { name: 'Weeknight red lentil dal' }),
     ).toBeVisible();
-    await expect(shared.getByText('200 g', { exact: true }).first()).toBeVisible();
+    await expect(
+      shared.getByText('200 g', { exact: true }).first(),
+    ).toBeVisible();
     await shared.getByRole('link', { name: 'More servings' }).click();
-    await expect(shared.getByText('300 g', { exact: true }).first()).toBeVisible();
+    await expect(
+      shared.getByText('300 g', { exact: true }).first(),
+    ).toBeVisible();
 
     await page.getByRole('button', { name: /Stop sharing/ }).click();
     await shared.goto(link);

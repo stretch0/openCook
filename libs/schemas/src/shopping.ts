@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { itemSchema } from './item.js';
+import { sectionSchema, shopRefSchema } from './shops.js';
 
 export const listSourceSchema = z.object({
   recipeId: z.string(),
@@ -37,8 +38,17 @@ export const shoppingListSchema = z.object({
   id: z.string(),
   name: z.string(),
   kind: z.enum(['ongoing', 'named']),
-  /** The household's section order, every section included. */
+  /**
+   * The section order of the shop this person is shopping at (or the
+   * household's usual one), every section included.
+   */
   aisleOrder: z.array(z.string()),
+  /** Every section, built in and the household's own, in that order. */
+  sections: z.array(sectionSchema),
+  /** The shop this person is shopping at; null for the usual order. */
+  shop: shopRefSchema.nullable(),
+  /** The household's shops. */
+  shops: z.array(shopRefSchema),
   /** Still to buy. */
   items: z.array(listItemSchema),
   /** Ticked in the last week, newest first, for a quick re-add. */
@@ -89,7 +99,10 @@ export const updateListItemSchema = z.object({
   quantity: z.number().nonnegative().nullable().optional(),
   unit: z.string().max(20).nullable().optional(),
   note: z.string().trim().max(300).nullable().optional(),
-  /** Moves the item to another aisle; remembered for next time. */
+  /**
+   * Moves the item to another section (a built-in key or one of the
+   * household's own); remembered for next time.
+   */
   category: z.string().max(40).optional(),
 });
 export type UpdateListItem = z.infer<typeof updateListItemSchema>;

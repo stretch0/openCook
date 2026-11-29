@@ -272,12 +272,18 @@ export function categoriesFor(
   return out;
 }
 
-/** Moves an item to another aisle for this household (or for good, if it's theirs). */
+/**
+ * Moves an item to another aisle for this household (or for good, if it's
+ * theirs). A move into one of the household's own sections (`custom`) is
+ * always kept as a preference, so the item keeps its usual section to fall
+ * back to if that section is removed.
+ */
 export function setItemCategory(
   db: Db,
   householdId: string,
   itemId: string,
   category: string,
+  custom = false,
 ) {
   const row = db
     .select()
@@ -287,10 +293,19 @@ export function setItemCategory(
   if (!row || (row.householdId && row.householdId !== householdId)) {
     throw notFound('Item not found');
   }
-  if (row.householdId === householdId) {
+  if (row.householdId === householdId && !custom) {
     db.update(schema.item)
       .set({ category })
       .where(eq(schema.item.id, itemId))
+      .run();
+    // Out of any custom section it was in.
+    db.delete(schema.householdItemPreference)
+      .where(
+        and(
+          eq(schema.householdItemPreference.householdId, householdId),
+          eq(schema.householdItemPreference.itemId, itemId),
+        ),
+      )
       .run();
     return;
   }

@@ -37,7 +37,7 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 - ✅ Every tick-off writes a **purchase event** (item, amount, when, who); unticking removes it
 - ✅ Add a recipe's ingredients at the chosen servings, picking which ones (to-taste and optional ones start unticked); lines say which recipes wanted them
 - ✅ MCP: `get_shopping_lists`, `get_shopping_list`, `add_shopping_items`, `update_shopping_item`, `remove_shopping_items`, `check_off_items`, `add_recipe_to_shopping_list`, `merge_items`, `get_purchase_history`, behind new `lists:read` / `lists:write` scopes
-- Later: changes made with no signal are retried while the app stays open, but not yet kept across a restart of the app (a persistent offline queue)
+- ✅ Changes made with no signal are kept across restarts of the app (a persistent offline queue) and synced once, safely, when the connection is back
 
 ## M3 – Meal planner and pantry
 
@@ -60,7 +60,7 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 - ✅ The household's own section order (the order you walk round your shop), set from the list and shared
 - ✅ Shopping mode: one section at a time in big type, the screen kept on, tick to put in the trolley with Undo, sections that finish move you on, live with a partner's changes
 - ✅ New items get a section guessed from known items ("cherry vine tomatoes" goes in Fruit & veg) instead of Other
-- Later: your own sections (e.g. "Deli counter"), and an order per shop
+- ✅ Your own sections (e.g. "Deli counter") and several shops, each with its own section order; everyone picks the shop they're at, on the list and in shopping mode
 
 ## Recipe pictures ✅
 
@@ -75,9 +75,17 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 - ✅ Share sheet: choose who can open the link, then share, copy or preview it; "Stop sharing" makes the link stop working
 - ✅ MCP: `share_url` on recipes that aren't private
 
+## Collections ✅
+
+- ✅ Personal, ordered collections of any recipe you can see, shown as shelves on the Recipes page; add from a recipe; MCP tools
+
+## Export and import ✅
+
+- ✅ openCook export (a versioned zip with photos, notes and cook history) that round-trips; import from openCook, Paprika, Mealie and schema.org JSON, skipping duplicates, with a summary of what happened to each recipe; limits against zip and gzip bombs
+
 ## M4 – Social
 
-- Profiles, follow other cooks, a feed of recipes from people you follow
+- ✅ Profiles (bio, follower counts) and following on one instance, a Following feed of public recipes in Discover, and `get_feed` / `get_cook` / `follow_cook` / `unfollow_cook` for assistants. The follow model already allows remote ActivityPub actors, ready for M5
 - Compare a copy with its original
 
 ## M5 – Federation
@@ -86,4 +94,4 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 
 ## Later
 
-- Nutrition estimates, collections, export and import (JSON, Paprika, Mealie), push reminders ("defrost the chicken"), translations
+- Nutrition estimates, collections, push reminders ("defrost the chicken"), translations

@@ -13,6 +13,8 @@ import type { AppEnv } from './context.js';
 import { securityHeaders } from './security-headers.js';
 import { HttpError } from './services/errors.js';
 import { adminRoutes } from './routes/admin.js';
+import { cookRoutes } from './routes/cooks.js';
+import { collectionRoutes } from './routes/collections.js';
 import { householdRoutes } from './routes/household.js';
 import { listRoutes, purchaseRoutes } from './routes/lists.js';
 import { pantryRoutes, planRoutes } from './routes/plan.js';
@@ -25,7 +27,9 @@ import { mcpRoutes } from './routes/mcp.js';
 import { consentRoutes, oauthRoutes, wellKnownRoutes } from './routes/oauth.js';
 import { meRoutes } from './routes/me.js';
 import { recipeRoutes } from './routes/recipes.js';
+import { sectionRoutes, shopRoutes } from './routes/shops.js';
 import { tokenRoutes } from './routes/tokens.js';
+import { transferRoutes } from './routes/transfer.js';
 
 export function createApp({
   db,
@@ -84,13 +88,18 @@ export function createApp({
   app.route('/api/me', meRoutes);
   app.route('/api/admin', adminRoutes);
   app.route('/api/recipes', recipeRoutes);
+  app.route('/api/cooks', cookRoutes);
+  app.route('/api/collections', collectionRoutes);
   app.route('/api/items', itemRoutes);
   app.route('/api/household', householdRoutes);
   app.route('/api/lists', listRoutes);
+  app.route('/api/sections', sectionRoutes);
+  app.route('/api/shops', shopRoutes);
   app.route('/api/purchases', purchaseRoutes);
   app.route('/api/plan', planRoutes);
   app.route('/api/pantry', pantryRoutes);
   app.route('/api/tokens', tokenRoutes);
+  app.route('/api/transfer', transferRoutes);
   app.route('/api/images', imageRoutes);
   app.route('/api/photos', photoRoutes(photoFetch));
   app.route('/api/oauth', consentRoutes(clientFetch));
