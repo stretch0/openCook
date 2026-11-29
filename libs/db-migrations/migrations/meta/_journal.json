@@ -71,6 +71,13 @@
       "when": 1795979582673,
       "tag": "0009_collections",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1795979725450,
+      "tag": "0010_shops_and_sections",
+      "breakpoints": true
     }
   ]
 }
