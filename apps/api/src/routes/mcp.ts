@@ -91,7 +91,7 @@ function servicesFor(
       ),
     getPlan: (input) =>
       getPlan(db, viewer, { ...input, today: today(timezone) }),
-    addPlanEntry: (input) => addPlanEntry(db, viewer, input),
+    addPlanEntry: (input) => addPlanEntry(db, viewer, input, today(timezone)),
     updatePlanEntry: (id, patch) => updatePlanEntry(db, viewer, id, patch),
     removePlanEntry: (id) => removePlanEntry(db, viewer, id),
     shoppingNeeds: (selection) => shoppingNeeds(db, viewer, selection),

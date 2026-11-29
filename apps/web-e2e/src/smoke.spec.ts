@@ -253,23 +253,30 @@ test.describe('meal plan', () => {
       },
     });
     expect(created.ok()).toBe(true);
+    // Plan it for this week from the recipes list, in picking mode.
     await page.goto('/');
-    await page.getByRole('link', { name: /Tomato spaghetti/ }).click();
-    await page.getByRole('button', { name: 'Add to meal plan' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Add to meal plan' });
-    await sheet
-      .getByRole('button', { name: /^Plan for \d+ on today$/ })
-      .click();
-    await sheet.getByRole('link', { name: 'View plan' }).click();
+    await page.getByRole('button', { name: 'Plan the week' }).click();
+    await expect(page.getByText("Pick this week's meals")).toBeVisible();
+    const card = page.getByRole('button', { name: /Tomato spaghetti/ });
+    await card.click();
+    await expect(card).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Done' }).click();
+    // Out of picking mode, cards open recipes again.
     await expect(
-      page.getByRole('heading', { name: 'Meal plan' }),
+      page.getByRole('link', { name: /Tomato spaghetti/ }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: /meals? this week/ }).click();
+    await expect(
+      page.getByRole('heading', { name: 'This week' }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: /Tomato spaghetti/ }),
+      page
+        .getByRole('list', { name: 'Meals' })
+        .getByRole('button', { name: /Tomato spaghetti/ }),
     ).toBeVisible();
 
     // Shop for the week: salt is "probably got", so it isn't ticked.
-    await page.getByRole('button', { name: /Shop for this week/ }).click();
+    await page.getByRole('button', { name: /^Shop for \d+ meals?$/ }).click();
     const shop = page.getByRole('dialog', { name: 'Shop for these meals' });
     const probably = shop.getByRole('region', { name: 'Probably got' });
     await expect(probably.getByText('You always have this')).toBeVisible();
@@ -289,9 +296,14 @@ test.describe('meal plan', () => {
 
     // Cooking it from the plan logs it on the recipe.
     await page.goto('/plan');
-    await page.getByRole('button', { name: /Tomato spaghetti/ }).click();
+    await page
+      .getByRole('list', { name: 'Meals' })
+      .getByRole('button', { name: /Tomato spaghetti/ })
+      .click();
     await page.getByRole('button', { name: 'Mark as cooked' }).click();
-    await expect(page.getByText(/· cooked/)).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Meals' }).getByText(/· Cooked$/),
+    ).toBeVisible();
   });
 });
 

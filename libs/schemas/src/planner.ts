@@ -9,7 +9,10 @@ export type MealSlot = z.infer<typeof mealSlotSchema>;
 
 export const planEntrySchema = z.object({
   id: z.string(),
-  date: isoDate,
+  /** The Monday of the week it's planned in. */
+  week: isoDate,
+  /** A particular day, when one was chosen; otherwise any day that week. */
+  day: isoDate.nullable(),
   slot: mealSlotSchema,
   recipeId: z.string().nullable(),
   title: z.string(),
@@ -38,7 +41,10 @@ export type MealPlan = z.infer<typeof mealPlanSchema>;
 
 export const addPlanEntrySchema = z
   .object({
-    date: isoDate,
+    /** Any date in the week to plan it for; this week when left out. */
+    week: isoDate.optional(),
+    /** A particular day, if it matters ("Sunday roast"). */
+    day: isoDate.optional(),
     slot: mealSlotSchema.default('dinner'),
     recipeId: z.string().optional(),
     /** For meals without a recipe: "Leftovers", "Pizza night". */
@@ -52,7 +58,10 @@ export const addPlanEntrySchema = z
 export type AddPlanEntry = z.input<typeof addPlanEntrySchema>;
 
 export const updatePlanEntrySchema = z.object({
-  date: isoDate.optional(),
+  /** Moves it to another week (any day that week). */
+  week: isoDate.optional(),
+  /** Pins it to a day, or null for any day in its week. */
+  day: isoDate.nullable().optional(),
   slot: mealSlotSchema.optional(),
   title: z.string().trim().min(1).max(200).optional(),
   servings: z.number().int().min(1).max(500).nullable().optional(),

@@ -345,7 +345,7 @@ describe('mcp', () => {
     const planned = data(
       await client.callTool({
         name: 'add_to_meal_plan',
-        arguments: { date: '2026-11-18', recipe_id: curry.id, servings: 4 },
+        arguments: { day: '2026-11-18', recipe_id: curry.id, servings: 4 },
       }),
     );
     expect(planned).toMatchObject({

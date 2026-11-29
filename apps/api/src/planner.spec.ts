@@ -67,23 +67,23 @@ describe('meal plan', () => {
     });
 
     const add = await send(app, cookie, 'POST', '/api/plan', {
-      date: '2026-11-17',
+      day: '2026-11-17',
       recipeId: curry.id,
       servings: 6,
     });
     expect(add.status).toBe(201);
     const entry = (await add.json()) as { id: string };
     await send(app, cookie, 'POST', '/api/plan', {
-      date: '2026-11-18',
+      day: '2026-11-18',
       title: 'Leftovers',
     });
     await send(app, cookie, 'POST', '/api/plan', {
-      date: '2026-11-16',
+      day: '2026-11-16',
       slot: 'lunch',
       title: 'Soup',
     });
     expect(
-      (await send(app, cookie, 'POST', '/api/plan', { date: '2026-11-18' }))
+      (await send(app, cookie, 'POST', '/api/plan', { day: '2026-11-18' }))
         .status,
     ).toBe(400);
 
@@ -101,11 +101,11 @@ describe('meal plan', () => {
 
     const moved = await json(
       await send(app, cookie, 'PATCH', `/api/plan/${entry.id}`, {
-        date: '2026-11-19',
+        day: '2026-11-19',
         cooked: true,
       }),
     );
-    expect(moved).toMatchObject({ date: '2026-11-19' });
+    expect(moved).toMatchObject({ day: '2026-11-19', week: '2026-11-16' });
     expect(moved.cookedAt).toBeTruthy();
     expect(
       (await json(await get(app, `/api/recipes/${curry.id}`, cookie)))
@@ -134,7 +134,7 @@ describe('meal plan', () => {
       ingredients: ['200 g red lentils'],
     });
     await send(app, sam.cookie, 'POST', '/api/plan', {
-      date: '2026-11-17',
+      day: '2026-11-17',
       recipeId: dal.id,
     });
     const plan = await json(
@@ -189,17 +189,17 @@ describe('shopping for the plan', () => {
       ingredients: ['2 onions', '1 l milk', '1 tsp cumin'],
     });
     await send(app, cookie, 'POST', '/api/plan', {
-      date: '2026-11-17',
+      day: '2026-11-17',
       recipeId: curry.id,
       servings: 4,
     });
     await send(app, cookie, 'POST', '/api/plan', {
-      date: '2026-11-19',
+      day: '2026-11-19',
       recipeId: soup.id,
     });
     // Outside the range: not counted.
     await send(app, cookie, 'POST', '/api/plan', {
-      date: '2026-11-30',
+      day: '2026-11-30',
       recipeId: soup.id,
     });
 
@@ -286,7 +286,7 @@ describe('shopping for the plan', () => {
     });
     const e = (await (
       await send(app, cookie, 'POST', '/api/plan', {
-        date: '2026-11-17',
+        day: '2026-11-17',
         recipeId: r.id,
       })
     ).json()) as {
@@ -394,5 +394,69 @@ describe('pantry', () => {
     expect(
       await (await get(app, '/api/pantry/restock', cookie)).json(),
     ).toEqual([]);
+  });
+});
+
+describe('planning by the week', () => {
+  it('plans meals for a week without a day, and pins one when it matters', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const curry = await recipe(app, cookie, {
+      title: 'Curry',
+      ingredients: ['1 onion'],
+    });
+    const roast = await recipe(app, cookie, {
+      title: 'Roast',
+      ingredients: ['1 chicken'],
+    });
+
+    // Any day this week: the default.
+    const thisWeek = (await (
+      await send(app, cookie, 'POST', '/api/plan', { recipeId: curry.id })
+    ).json()) as {
+      id: string;
+      week: string;
+      day: string | null;
+    };
+    expect(thisWeek.day).toBeNull();
+    // A whole week ahead, and a Sunday roast on its day.
+    await send(app, cookie, 'POST', '/api/plan', {
+      recipeId: curry.id,
+      week: '2026-12-09',
+    });
+    await send(app, cookie, 'POST', '/api/plan', {
+      recipeId: roast.id,
+      day: '2026-12-13',
+    });
+
+    const plan = await json(
+      await get(app, '/api/plan?from=2026-12-07', cookie),
+    );
+    expect(
+      (
+        plan.entries as { title: string; week: string; day: string | null }[]
+      ).map((e) => [e.title, e.week, e.day]),
+    ).toEqual([
+      ['Roast', '2026-12-07', '2026-12-13'],
+      ['Curry', '2026-12-07', null],
+    ]);
+
+    // Unpinning keeps it in the same week; shopping for the week includes both kinds.
+    const roastEntry = (plan.entries as { id: string; title: string }[]).find(
+      (e) => e.title === 'Roast',
+    ) as { id: string };
+    const unpinned = await json(
+      await send(app, cookie, 'PATCH', `/api/plan/${roastEntry.id}`, {
+        day: null,
+      }),
+    );
+    expect(unpinned).toMatchObject({ week: '2026-12-07', day: null });
+    const needs = (await (
+      await send(app, cookie, 'POST', '/api/plan/shopping/preview', {
+        from: '2026-12-07',
+        to: '2026-12-13',
+      })
+    ).json()) as { name: string }[];
+    expect(needs.map((n) => n.name).sort()).toEqual(['Chicken', 'Onion']);
   });
 });

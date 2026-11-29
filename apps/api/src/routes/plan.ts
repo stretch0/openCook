@@ -38,7 +38,15 @@ export const planRoutes = new Hono<AuthedEnv>()
     );
   })
   .post('/', zValidator('json', addPlanEntrySchema), (c) =>
-    c.json(addPlanEntry(c.get('db'), viewerOf(c), c.req.valid('json')), 201),
+    c.json(
+      addPlanEntry(
+        c.get('db'),
+        viewerOf(c),
+        c.req.valid('json'),
+        today(c.get('user').timezone),
+      ),
+      201,
+    ),
   )
   .patch('/:id', zValidator('json', updatePlanEntrySchema), (c) =>
     c.json(

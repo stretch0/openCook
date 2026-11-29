@@ -89,7 +89,7 @@ Matching (`matchItem`, `resolveItems`) looks for an exact key or alias, househol
 
 ## Meal plan and pantry
 
-- `meal_plan_entry`: household, `date` (YYYY-MM-DD in the household's calendar; "this week" uses the user's time zone), `slot` (breakfast/lunch/dinner/snack), an optional `recipe_id` plus a `title` (the recipe's title when planned, or free text), servings (the recipe's when empty), note and `cooked_at`. Marking it cooked also writes a `cook_log` row for the recipe.
+- `meal_plan_entry`: a meal the household means to cook in a week. `date` is the Monday of that week, or, with `on_day`, the particular day it's planned for (YYYY-MM-DD in the household's calendar; "this week" uses the user's time zone). The API exposes this as `week` and `day` (null for any day). Also `slot` (breakfast/lunch/dinner/snack), an optional `recipe_id` plus a `title` (the recipe's title when planned, or free text), servings (the recipe's when empty), note and `cooked_at`. Marking it cooked also writes a `cook_log` row for the recipe.
 - **Shopping for meals** (`shoppingNeeds`): takes plan days (meals not yet cooked) and/or recipes with servings, scales each recipe's non-optional ingredients, and adds them up with `aggregateNeeds` (same item, compatible amounts). Each line is sorted by `classifyNeed`:
   - **already on the list**: an unticked line for that item;
   - **need**: marked low or run out, or a staple that's overdue, or bought regularly and due again;

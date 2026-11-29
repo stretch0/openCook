@@ -11,7 +11,10 @@ import { household } from './households.js';
 import { item } from './items.js';
 import { recipe } from './recipes.js';
 
-/** A meal on the household's plan: a recipe, or just a note like "leftovers". */
+/**
+ * A meal the household means to cook in a week: a recipe, or a note like
+ * "leftovers". Usually just "this week"; a particular day is optional.
+ */
 export const mealPlanEntry = sqliteTable(
   'meal_plan_entry',
   {
@@ -19,8 +22,13 @@ export const mealPlanEntry = sqliteTable(
     householdId: text('household_id')
       .notNull()
       .references(() => household.id, { onDelete: 'cascade' }),
-    /** The day, as YYYY-MM-DD in the household's own calendar. */
+    /**
+     * YYYY-MM-DD in the household's own calendar: the day it's planned for
+     * when onDay is set, otherwise the Monday of the week it's planned in.
+     */
     date: text('date').notNull(),
+    /** Planned for a particular day, rather than "some time this week". */
+    onDay: integer('on_day', { mode: 'boolean' }).notNull().default(false),
     slot: text('slot', { enum: ['breakfast', 'lunch', 'dinner', 'snack'] })
       .notNull()
       .default('dinner'),

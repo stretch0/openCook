@@ -7,12 +7,13 @@ import {
   scaleStep,
   servingsFactor,
   today,
+  weekStart,
 } from '@opencook/domain';
-import type { Ingredient, MealSlot, Recipe } from '@opencook/schemas';
+import type { Ingredient, Recipe } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
 import { BackLink } from '../components/back-link';
 import { RecipeThumb } from '../components/recipe-card';
-import { formatAgo, formatDay, formatMinutes } from '../lib/format';
+import { formatAgo, formatMinutes } from '../lib/format';
 import { useAddPlanEntry } from '../lib/planner';
 import { Sheet } from '../components/sheet';
 import { useMe } from '../lib/queries';
@@ -648,7 +649,7 @@ function AddToListSheet({
   );
 }
 
-/** Puts the recipe on a day of the plan, at the servings chosen on the page. */
+/** Adds the recipe to this week's (or next week's) meals, at the page's servings. */
 function PlanSheet({
   recipe,
   servings,
@@ -659,23 +660,30 @@ function PlanSheet({
   onClose: () => void;
 }) {
   const { data: me } = useMe();
-  const start = today(me?.timezone);
-  const days = Array.from({ length: 14 }, (_, i) => addDays(start, i));
-  const [day, setDay] = useState(start);
-  const [slot, setSlot] = useState<MealSlot>('dinner');
+  const thisWeek = weekStart(today(me?.timezone));
   const add = useAddPlanEntry();
+  const [added, setAdded] = useState<string | null>(null);
+  const plan = (week: string) =>
+    add.mutate(
+      { week, recipeId: recipe.id, servings },
+      { onSuccess: () => setAdded(week) },
+    );
 
   return (
     <Sheet label="Add to meal plan" onClose={onClose}>
       <h2 className="text-lg font-semibold">Add to meal plan</h2>
-      {add.isSuccess ? (
+      {added ? (
         <div className="space-y-3">
           <p>
-            Planned for {formatDay(day)}, for {servings}.
+            Added to {added === thisWeek ? 'this week' : 'next week'}, for{' '}
+            {servings}.
           </p>
           <div className="flex gap-2">
-            <Link className="btn-primary" to={`/plan?week=${day}`}>
-              View plan
+            <Link
+              className="btn-primary"
+              to={added === thisWeek ? '/plan' : `/plan?week=${added}`}
+            >
+              See the week
             </Link>
             <button type="button" className="btn-secondary" onClick={onClose}>
               Done
@@ -684,45 +692,28 @@ function PlanSheet({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-4 gap-2" role="group" aria-label="Day">
-            {days.map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={day === d}
-                onClick={() => setDay(d)}
-                className={`rounded-lg border px-1 py-2 text-xs ${
-                  day === d
-                    ? 'border-brand-600 bg-brand-600 text-white'
-                    : 'border-stone-300 dark:border-stone-700'
-                }`}
-              >
-                {d === start ? 'Today' : formatDay(d)}
-              </button>
-            ))}
+          <p className="text-sm text-stone-500">
+            For {servings}. Pick the night when you get there.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={add.isPending}
+              onClick={() => plan(thisWeek)}
+            >
+              This week
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={add.isPending}
+              onClick={() => plan(addDays(thisWeek, 7))}
+            >
+              Next week
+            </button>
           </div>
-          <select
-            className="input"
-            aria-label="Meal"
-            value={slot}
-            onChange={(e) => setSlot(e.target.value as MealSlot)}
-          >
-            <option value="breakfast">Breakfast</option>
-            <option value="lunch">Lunch</option>
-            <option value="dinner">Dinner</option>
-            <option value="snack">Snack</option>
-          </select>
           <FormError message={add.error?.message ?? null} />
-          <button
-            type="button"
-            className="btn-primary w-full"
-            disabled={add.isPending}
-            onClick={() =>
-              add.mutate({ date: day, slot, recipeId: recipe.id, servings })
-            }
-          >
-            Plan for {servings} on {day === start ? 'today' : formatDay(day)}
-          </button>
         </>
       )}
     </Sheet>

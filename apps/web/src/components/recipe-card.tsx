@@ -2,23 +2,29 @@ import { Link } from 'react-router-dom';
 import type { RecipeSummary } from '@opencook/schemas';
 import { formatAgo, formatMinutes } from '../lib/format';
 
+export type Picking = {
+  picked: boolean;
+  onToggle: () => void;
+  disabled?: boolean;
+};
+
 export function RecipeCard({
   recipe,
   showOwner = false,
+  picking,
 }: {
   recipe: RecipeSummary;
   showOwner?: boolean;
+  /** In picking mode the card ticks the recipe instead of opening it. */
+  picking?: Picking;
 }) {
-  return (
-    <Link
-      to={`/recipes/${recipe.id}`}
-      className="card flex gap-3 p-2 transition hover:border-brand-500"
-    >
+  const content = (
+    <>
       <RecipeThumb
         url={recipe.imageUrl}
         className="h-20 w-20 shrink-0 rounded-xl"
       />
-      <div className="min-w-0 flex-1 py-1">
+      <div className="min-w-0 flex-1 py-1 text-left">
         <h3 className="truncate font-semibold">{recipe.title}</h3>
         <p className="mt-0.5 text-sm text-stone-500">
           {[
@@ -45,6 +51,41 @@ export function RecipeCard({
           </div>
         )}
       </div>
+    </>
+  );
+
+  if (picking) {
+    return (
+      <button
+        type="button"
+        aria-pressed={picking.picked}
+        disabled={picking.disabled}
+        onClick={picking.onToggle}
+        className={`card flex w-full items-center gap-3 p-2 transition ${
+          picking.picked ? 'border-brand-600 ring-2 ring-brand-600/40' : ''
+        }`}
+      >
+        {content}
+        <span
+          aria-hidden
+          className={`mr-2 grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 text-lg ${
+            picking.picked
+              ? 'border-brand-600 bg-brand-600 text-white'
+              : 'border-stone-300 dark:border-stone-600'
+          }`}
+        >
+          {picking.picked ? '✓' : ''}
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <Link
+      to={`/recipes/${recipe.id}`}
+      className="card flex gap-3 p-2 transition hover:border-brand-500"
+    >
+      {content}
     </Link>
   );
 }
