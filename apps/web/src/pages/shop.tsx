@@ -7,7 +7,9 @@ import {
   groupByAisle,
 } from '@opencook/domain';
 import type { ListItem } from '@opencook/schemas';
-import { useCheckItems, useLiveList, useShoppingList } from '../lib/shopping';
+import { SyncStatus } from '../components/sync-status';
+import { useListChanges } from '../lib/list-sync';
+import { useLiveList, useShoppingList } from '../lib/shopping';
 import { useWakeLock } from '../lib/wake-lock';
 
 /**
@@ -20,7 +22,7 @@ export function ShopPage() {
   const list = useShoppingList(listId);
   useLiveList(listId);
   useWakeLock();
-  const check = useCheckItems(listId);
+  const changes = useListChanges(listId);
   const [current, setCurrent] = useState<string | null>(null);
   const [lastTicked, setLastTicked] = useState<ListItem | null>(null);
 
@@ -45,7 +47,7 @@ export function ShopPage() {
   const back = listId === 'ongoing' ? '/list' : `/list/${listId}`;
   const tick = (item: ListItem) => {
     setLastTicked(item);
-    check.mutate({ ids: [item.id], checked: true });
+    changes.check(item.id, true);
   };
 
   if (list.isPending) return <p className="p-4 text-stone-500">Loading…</p>;
@@ -147,6 +149,7 @@ export function ShopPage() {
       </main>
 
       <footer className="space-y-2 border-t border-stone-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-stone-800">
+        <SyncStatus />
         {lastTicked && (
           <div
             className="flex items-center justify-between text-sm"
@@ -157,7 +160,7 @@ export function ShopPage() {
               type="button"
               className="font-medium text-brand-600"
               onClick={() => {
-                check.mutate({ ids: [lastTicked.id], checked: false });
+                changes.check(lastTicked.id, false);
                 setLastTicked(null);
               }}
             >

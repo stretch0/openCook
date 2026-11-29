@@ -9,19 +9,18 @@ import {
 import type { AddedListItem, ListItem } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
 import { Sheet } from '../components/sheet';
+import { SyncStatus } from '../components/sync-status';
 import { formatAgo } from '../lib/format';
+import { useListChanges } from '../lib/list-sync';
 import { useItemSuggestions } from '../lib/recipes';
 import {
   useAddToList,
-  useCheckItems,
   useCreateList,
   useDeleteList,
   useLists,
   useLiveList,
   useMergeItems,
-  useRemoveListItem,
   useShoppingList,
-  useUpdateListItem,
   useSaveAisleOrder,
 } from '../lib/shopping';
 import { useRestock } from '../lib/planner';
@@ -37,7 +36,7 @@ export function ListPage() {
   const [editing, setEditing] = useState<ListItem | null>(null);
   const [showBought, setShowBought] = useState(false);
   const [ordering, setOrdering] = useState(false);
-  const check = useCheckItems(listId);
+  const changes = useListChanges(listId);
 
   if (list.isPending) return <p className="text-stone-500">Loading…</p>;
   if (list.error || !list.data) return <p>This list doesn't exist.</p>;
@@ -47,6 +46,7 @@ export function ListPage() {
   return (
     <>
       <ListSwitcher current={data.id} kind={data.kind} name={data.name} />
+      <SyncStatus />
       <AddBox listId={listId} />
       {data.items.length > 0 && (
         <div className="flex gap-2">
@@ -89,9 +89,7 @@ export function ListPage() {
                   <ListRow
                     key={item.id}
                     item={item}
-                    onToggle={() =>
-                      check.mutate({ ids: [item.id], checked: true })
-                    }
+                    onToggle={() => changes.check(item.id, true)}
                     onEdit={() => setEditing(item)}
                   />
                 ))}
@@ -125,9 +123,7 @@ export function ListPage() {
                   <button
                     type="button"
                     className="text-sm text-brand-600"
-                    onClick={() =>
-                      check.mutate({ ids: [item.id], checked: false })
-                    }
+                    onClick={() => changes.check(item.id, false)}
                   >
                     Put back
                   </button>
@@ -241,7 +237,8 @@ function ListRow({
 
 function AddBox({ listId }: { listId: string }) {
   const [text, setText] = useState('');
-  const add = useAddToList(listId);
+  const changes = useListChanges(listId);
+  const [error, setError] = useState<string | null>(null);
   const merge = useMergeItems(listId);
   const suggestions = useItemSuggestions(text);
   const [didYouMean, setDidYouMean] = useState<AddedListItem | null>(null);
@@ -251,14 +248,21 @@ function AddBox({ listId }: { listId: string }) {
     if (!entry) return;
     // Clear straight away so the next thing can be typed while this saves.
     setText('');
-    add.mutate([entry], {
-      onSuccess: ([result]) =>
+    setError(null);
+    // Shows at once and is kept until it reaches the server, even offline.
+    changes.add(entry).then(
+      (results) => {
+        const result = results?.[0];
         setDidYouMean(
-          result.match === 'new' && result.suggestions.length ? result : null,
-        ),
-      // Put it back if it didn't save, unless something new was typed.
-      onError: () => setText((t) => t || entry),
-    });
+          result?.match === 'new' && result.suggestions.length ? result : null,
+        );
+      },
+      // The server refused it: put it back, unless something new was typed.
+      (e: unknown) => {
+        setText((t) => t || entry);
+        setError(e instanceof Error ? e.message : "That couldn't be added.");
+      },
+    );
   };
 
   const onSubmit = (e: FormEvent) => {
@@ -335,7 +339,7 @@ function AddBox({ listId }: { listId: string }) {
           </button>
         </div>
       )}
-      <FormError message={add.error?.message ?? merge.error?.message ?? null} />
+      <FormError message={error ?? merge.error?.message ?? null} />
     </div>
   );
 }
@@ -355,8 +359,7 @@ function EditSheet({
   item: ListItem;
   onClose: () => void;
 }) {
-  const update = useUpdateListItem(listId);
-  const remove = useRemoveListItem(listId);
+  const changes = useListChanges(listId);
   const [name, setName] = useState(item.name);
   const [amount, setAmount] = useState(amountOf(item));
   const [note, setNote] = useState(item.note ?? '');
@@ -365,18 +368,14 @@ function EditSheet({
   const onSave = (e: FormEvent) => {
     e.preventDefault();
     const parsed = parseAmount(amount);
-    update.mutate(
-      {
-        id: item.id,
-        patch: {
-          name: name.trim() || item.name,
-          ...(parsed ?? {}),
-          note: note.trim() || null,
-          ...(category !== item.category && item.itemId ? { category } : {}),
-        },
-      },
-      { onSuccess: onClose },
-    );
+    // Saved at once; sent when there's a connection.
+    changes.update(item.id, {
+      name: name.trim() || item.name,
+      ...(parsed ?? {}),
+      note: note.trim() || null,
+      ...(category !== item.category && item.itemId ? { category } : {}),
+    });
+    onClose();
   };
 
   return (
@@ -460,13 +459,8 @@ function EditSheet({
             ))}
           </p>
         )}
-        <FormError
-          message={update.error?.message ?? remove.error?.message ?? null}
-        />
         <div className="flex gap-2">
-          <button className="btn-primary flex-1" disabled={update.isPending}>
-            Save
-          </button>
+          <button className="btn-primary flex-1">Save</button>
           <button type="button" className="btn-secondary" onClick={onClose}>
             Cancel
           </button>
@@ -474,7 +468,10 @@ function EditSheet({
         <button
           type="button"
           className="w-full text-sm text-red-600"
-          onClick={() => remove.mutate(item.id, { onSuccess: onClose })}
+          onClick={() => {
+            changes.remove(item.id);
+            onClose();
+          }}
         >
           Remove from list
         </button>

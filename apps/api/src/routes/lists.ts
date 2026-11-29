@@ -6,11 +6,15 @@ import {
   addListItemsSchema,
   checkListItemsSchema,
   createListSchema,
+  IDEMPOTENCY_HEADER,
+  idempotencyKeySchema,
   removeListItemsSchema,
   updateListItemSchema,
 } from '@opencook/schemas';
 import { type AuthedEnv, requireUser } from '../context.js';
+import { HttpError } from '../services/errors.js';
 import { onListChange } from '../services/events.js';
+import { once } from '../services/idempotency.js';
 import {
   addToList,
   checkListItems,
@@ -48,17 +52,32 @@ export const listRoutes = new Hono<AuthedEnv>()
     deleteList(c.get('db'), viewerOf(c), c.req.param('id'));
     return c.body(null, 204);
   })
-  .post('/:id/items', zValidator('json', addListItemsSchema), (c) =>
-    c.json(
+  .post('/:id/items', zValidator('json', addListItemsSchema), (c) => {
+    const add = () =>
       addToList(
         c.get('db'),
         viewerOf(c),
         c.req.param('id'),
         c.req.valid('json').items,
-      ),
-      201,
-    ),
-  )
+      );
+    // Sent again after a lost reply (the app's offline queue does this),
+    // the same key gets the first answer instead of adding it twice.
+    const header = c.req.header(IDEMPOTENCY_HEADER);
+    if (header === undefined) return c.json(add(), 201);
+    const key = idempotencyKeySchema.safeParse(header);
+    if (!key.success) {
+      throw new HttpError(400, `Invalid ${IDEMPOTENCY_HEADER} header.`);
+    }
+    const { response, replayed } = once(
+      c.get('db'),
+      viewerOf(c).userId,
+      key.data,
+      `POST /lists/${c.req.param('id')}/items`,
+      add,
+    );
+    if (replayed) c.header('Idempotent-Replayed', 'true');
+    return c.json(response, 201);
+  })
   .patch('/:id/items/:itemId', zValidator('json', updateListItemSchema), (c) =>
     c.json(
       updateListItem(

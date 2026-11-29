@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { FormHint } from '../components/form-hint';
 import { Layout } from '../components/layout';
 import { UpdatePrompt } from '../components/update-prompt';
+import { useListSync } from '../lib/list-sync';
 import { useMe } from '../lib/queries';
 import { AdminPage } from '../pages/admin';
 import { ConnectPage } from '../pages/connect';
@@ -23,6 +24,8 @@ import { SettingsPage } from '../pages/settings';
 function RequireUser({ admin = false }: { admin?: boolean }) {
   const { data: me, isPending } = useMe();
   const location = useLocation();
+  // Sends shopping-list changes made offline, from any page.
+  useListSync(me?.id);
   if (isPending) return <Splash />;
   if (!me) {
     // Come back here after signing in, e.g. to accept a household invite.
