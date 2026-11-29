@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { CollectionShelves } from '../components/collection-shelves';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useRecipes, useTags } from '../lib/recipes';
@@ -103,6 +104,7 @@ export function RecipesPage() {
           ))}
         </div>
       )}
+      {!picking && !q && !tag && <CollectionShelves />}
       {recipes.isPending ? (
         <p className="text-stone-500">Loading…</p>
       ) : list.length ? (

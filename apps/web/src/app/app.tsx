@@ -5,6 +5,7 @@ import { UpdatePrompt } from '../components/update-prompt';
 import { useListSync } from '../lib/list-sync';
 import { useMe } from '../lib/queries';
 import { AdminPage } from '../pages/admin';
+import { CollectionPage } from '../pages/collection';
 import { ConnectPage } from '../pages/connect';
 import { CookPage } from '../pages/cook';
 import { CookProfilePage } from '../pages/cook-profile';
@@ -72,6 +73,7 @@ export function App() {
             <Route path="recipes/new" element={<RecipeEditPage />} />
             <Route path="recipes/:id" element={<RecipePage />} />
             <Route path="recipes/:id/edit" element={<RecipeEditPage />} />
+            <Route path="collections/:id" element={<CollectionPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route element={<RequireUser admin />}>
               <Route path="admin" element={<AdminPage />} />

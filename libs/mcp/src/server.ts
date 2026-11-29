@@ -21,6 +21,10 @@ import {
   stepInputSchema,
   visibilitySchema,
 } from '@opencook/schemas';
+import {
+  type CollectionServices,
+  registerCollectionTools,
+} from './collection-tools.js';
 import { type ListServices, registerListTools } from './list-tools.js';
 import { type PlanServices, registerPlanTools } from './plan-tools.js';
 import { type SocialServices, registerSocialTools } from './social-tools.js';
@@ -51,7 +55,8 @@ export type OpenCookServices = {
   };
 } & ListServices &
   PlanServices &
-  SocialServices;
+  SocialServices &
+  CollectionServices;
 
 export type McpContext = {
   services: OpenCookServices;
@@ -513,5 +518,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
   registerListTools(server, ctx, run);
   registerPlanTools(server, ctx, run);
   registerSocialTools(server, ctx, run);
+  registerCollectionTools(server, ctx, run);
   return server;
 }
