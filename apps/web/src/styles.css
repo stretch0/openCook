@@ -8,6 +8,7 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 @theme {
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
   --color-brand-50: #fff7ed;
   --color-brand-100: #ffedd5;
   --color-brand-500: #f97316;
@@ -22,6 +23,12 @@
   }
   html[data-theme='dark'] {
     color-scheme: dark;
+  }
+  /* Cookbook-style headings; small all-caps labels stay in the body font. */
+  :is(h1, h2, h3):not(.uppercase) {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    letter-spacing: -0.01em;
   }
   body {
     @apply min-h-svh bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100;

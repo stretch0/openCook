@@ -1,4 +1,6 @@
 import './zod-config';
+// The heading typeface, bundled so it works offline (SIL Open Font Licence).
+import '@fontsource-variable/fraunces';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
