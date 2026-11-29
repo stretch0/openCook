@@ -12,7 +12,9 @@ import type {
   Visibility,
 } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
+import { PhotoSearchSheet } from '../components/photo-search';
 import { BackLink } from '../components/back-link';
+import { useInstance } from '../lib/queries';
 import { ApiError } from '../lib/api';
 import {
   importRecipe,
@@ -233,6 +235,7 @@ function RecipeForm({
         <section className="card space-y-3">
           <PhotoPicker
             url={draft.imageUrl}
+            title={draft.title}
             onChange={(imageId, imageUrl) =>
               setDraft((d) => ({
                 ...d,
@@ -441,11 +444,16 @@ function IngredientPreview({ text }: { text: string }) {
 
 function PhotoPicker({
   url,
+  title,
   onChange,
 }: {
   url: string | null;
+  /** To start a photo search with. */
+  title: string;
   onChange: (imageId: string | null, url: string | null) => void;
 }) {
+  const { data: instance } = useInstance();
+  const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const onFile = async (file: File | undefined) => {
@@ -494,6 +502,15 @@ function PhotoPicker({
             onChange={(e) => onFile(e.target.files?.[0])}
           />
         </label>
+        {instance?.photoSearch && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setSearching(true)}
+          >
+            Find a photo
+          </button>
+        )}
         {url && (
           <button
             type="button"
@@ -505,6 +522,13 @@ function PhotoPicker({
         )}
       </div>
       <FormError message={error} />
+      {searching && (
+        <PhotoSearchSheet
+          initialQuery={title}
+          onPicked={(image) => onChange(image.id, image.url)}
+          onClose={() => setSearching(false)}
+        />
+      )}
     </div>
   );
 }

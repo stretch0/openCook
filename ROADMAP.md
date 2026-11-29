@@ -62,11 +62,16 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 - ✅ New items get a section guessed from known items ("cherry vine tomatoes" goes in Fruit & veg) instead of Other
 - Later: your own sections (e.g. "Deli counter"), and an order per shop
 
+## Recipe pictures ✅
+
+- ✅ Recipes without a photo get a drawing that suits the dish (soup, stew, pasta, salad, bake, bread, breakfast, fish, meat, drinks), guessed from the title and tags
+- ✅ "Find a photo" from Pexels with an optional free key: a copy is kept on your server, the photographer is credited under it; from the recipe page or the editor
+- ✅ MCP: `find_recipe_photos`, `set_recipe_photo`, and `has_photo` in search results, so an assistant can fill in pictures for you
+
 ## M4 – Social
 
 - Profiles, follow other cooks, a feed of recipes from people you follow
 - Compare a copy with its original
-- Photo search for recipes without a picture (optional Unsplash/Pexels key)
 - Public recipe pages that work signed out, with schema.org JSON-LD, so any openCook (or any recipe app) can import them by link
 
 ## M5 – Federation

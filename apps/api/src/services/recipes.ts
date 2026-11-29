@@ -27,7 +27,7 @@ import {
   updateRecipeSchema,
 } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
-import { imageUrl } from './images.js';
+import { imageCredit, imageUrl } from './images.js';
 import { resolveItems } from './items.js';
 
 /** Who is asking: their account and the household they cook with. */
@@ -225,6 +225,10 @@ export function getRecipe(db: Db, viewer: Viewer, id: string): Recipe {
     )
     .all();
 
+  const image = r.imageId
+    ? db.select().from(schema.image).where(eq(schema.image.id, r.imageId)).get()
+    : undefined;
+
   let forkedFrom: Recipe['forkedFrom'] = null;
   if (r.forkedFromId) {
     const parent = db
@@ -265,6 +269,7 @@ export function getRecipe(db: Db, viewer: Viewer, id: string): Recipe {
     sourceName: r.sourceName,
     imageId: r.imageId,
     imageUrl: imageUrl(r.imageId),
+    imageCredit: image ? imageCredit(image) : null,
     owner,
     mine: r.ownerId === viewer.userId,
     forkedFrom,
@@ -626,4 +631,27 @@ export function listTags(
     from ${schema.recipe}, json_each(${schema.recipe.tags})
     where ${schema.recipe.ownerId} = ${viewer.userId}
     group by lower(value) order by count desc, tag`);
+}
+
+/** Changes only a recipe's photo, e.g. after picking one from a photo search. */
+export function setRecipeImage(
+  db: Db,
+  viewer: Viewer,
+  id: string,
+  imageId: string | null,
+): Recipe {
+  const current = loadOwned(db, viewer, id);
+  if (imageId) {
+    const img = db
+      .select({ id: schema.image.id })
+      .from(schema.image)
+      .where(eq(schema.image.id, imageId))
+      .get();
+    if (!img) throw new HttpError(422, 'That image does not exist.');
+  }
+  db.update(schema.recipe)
+    .set({ imageId, revision: current.revision + 1 })
+    .where(eq(schema.recipe.id, id))
+    .run();
+  return getRecipe(db, viewer, id);
 }

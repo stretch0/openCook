@@ -8,6 +8,7 @@ import {
   recipeInputSchema,
   recipeListQuerySchema,
   recipeToListSchema,
+  setRecipeImageSchema,
   updateRecipeSchema,
 } from '@opencook/schemas';
 import { type AuthedEnv, requireUser } from '../context.js';
@@ -21,6 +22,7 @@ import {
   listTags,
   logCooked,
   setNote,
+  setRecipeImage,
   updateRecipe,
 } from '../services/recipes.js';
 import { addRecipeToList } from '../services/shopping.js';
@@ -67,6 +69,16 @@ export const recipeRoutes = new Hono<AuthedEnv>()
     deleteRecipe(c.get('db'), viewerOf(c), c.req.param('id'));
     return c.body(null, 204);
   })
+  .put('/:id/image', zValidator('json', setRecipeImageSchema), (c) =>
+    c.json(
+      setRecipeImage(
+        c.get('db'),
+        viewerOf(c),
+        c.req.param('id'),
+        c.req.valid('json').imageId,
+      ),
+    ),
+  )
   .put('/:id/note', zValidator('json', noteInputSchema), (c) =>
     c.json({
       note: setNote(

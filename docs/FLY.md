@@ -32,6 +32,14 @@ You need a Fly account and [`flyctl`](https://fly.io/docs/flyctl/install/), sign
 
 `BETTER_AUTH_SECRET` signs everyone's sessions. Fly keeps it, but you can't read it back, so if you might ever move off Fly, set it from a value you've saved somewhere safe instead.
 
+## Photo search (optional)
+
+For "Find a photo" on recipes without a picture, get a free key at [pexels.com/api](https://www.pexels.com/api/) and set it:
+
+```bash
+fly secrets set -a my-opencook PEXELS_API_KEY=your-key
+```
+
 ## Your own domain
 
 ```bash

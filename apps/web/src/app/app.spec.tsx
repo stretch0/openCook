@@ -33,6 +33,7 @@ describe('App', () => {
               passwordLogin: true,
               contact: null,
               needsSetup: true,
+              photoSearch: false,
             })
           : respond({ error: 'Unauthorized' }, 401),
       ),

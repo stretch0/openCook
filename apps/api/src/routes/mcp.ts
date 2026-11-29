@@ -7,7 +7,9 @@ import { today } from '@opencook/domain';
 import { importRecipeFromUrl } from '@opencook/recipe-import';
 import type { Config } from '../config.js';
 import type { AppEnv } from '../context.js';
+import { HttpError } from '../services/errors.js';
 import { downloadImage } from '../services/images.js';
+import { searchPhotos, usePhoto } from '../services/photos.js';
 import { householdOf, householdRecipeIds } from '../services/households.js';
 import { mergeItems } from '../services/items.js';
 import {
@@ -30,6 +32,7 @@ import {
   listTags,
   logCooked,
   setNote,
+  setRecipeImage,
   updateRecipe,
 } from '../services/recipes.js';
 import {
@@ -53,6 +56,7 @@ function servicesFor(
   config: Config,
   viewer: Viewer,
   timezone: string,
+  photoFetch: typeof fetch | undefined,
 ): OpenCookServices {
   const fetchImage = async (url: string, ownerId: string) =>
     (
@@ -71,6 +75,36 @@ function servicesFor(
     setNote: (id, text) => setNote(db, viewer, id, text),
     logCooked: (id, input) => logCooked(db, viewer, id, input),
     forkRecipe: (id) => forkRecipe(db, viewer, id, config.origin),
+    photos: config.pexelsApiKey
+      ? {
+          search: (q, page) =>
+            searchPhotos(q, page, {
+              apiKey: config.pexelsApiKey,
+              fetchImpl: photoFetch,
+            }),
+          useForRecipe: async (recipeId, photoId) => {
+            // Check it's theirs before downloading anything.
+            if (!getRecipe(db, viewer, recipeId).mine) {
+              throw new HttpError(
+                403,
+                'Only the owner can change this recipe.',
+              );
+            }
+            const image = await usePhoto(
+              db,
+              config.dataDir,
+              viewer.userId,
+              photoId,
+              {
+                apiKey: config.pexelsApiKey,
+                fetchImpl: photoFetch,
+                allowPrivate: config.allowPrivateImports,
+              },
+            );
+            return setRecipeImage(db, viewer, recipeId, image.id);
+          },
+        }
+      : undefined,
     listLists: () => listLists(db, viewer),
     getList: (id) => getList(db, viewer, id),
     addToList: (id, entries) => addToList(db, viewer, id, entries),
@@ -108,60 +142,61 @@ function servicesFor(
  * The MCP endpoint AI assistants connect to, at /mcp. Authenticated with a
  * personal API token (Settings → AI assistants) sent as a Bearer token.
  */
-export const mcpRoutes = new Hono<AppEnv>()
-  // Bearer tokens, never cookies, so browser-based clients may call it.
-  .use(
-    '*',
-    cors({
-      origin: '*',
-      allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
-      allowHeaders: [
-        'content-type',
-        'authorization',
-        'mcp-protocol-version',
-        'mcp-session-id',
-        'last-event-id',
-      ],
-      exposeHeaders: ['www-authenticate', 'mcp-session-id'],
-      maxAge: 86400,
-    }),
-  )
-  .all('/', async (c) => {
-    const db = c.get('db');
-    const config = c.get('config');
-    const header = c.req.header('authorization') ?? '';
-    const token = header.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
-    const grant = token ? verifyToken(db, token) : null;
-    if (!grant) {
-      // Points apps at the discovery document, which leads them to sign-in.
-      const metadata = `${config.origin}/.well-known/oauth-protected-resource/mcp`;
-      c.header(
-        'WWW-Authenticate',
-        `Bearer resource_metadata="${metadata}"${token ? ', error="invalid_token"' : ''}`,
-      );
-      return c.json(
-        {
-          error:
-            'Sign in to openCook from your AI app, or send an API token as "Authorization: Bearer ock_…" (Settings → AI assistants).',
-        },
-        401,
-      );
-    }
-    const user = db
-      .select({ units: schema.user.units, timezone: schema.user.timezone })
-      .from(schema.user)
-      .where(eq(schema.user.id, grant.userId))
-      .get();
-    if (!user) return c.json({ error: 'Unauthorized' }, 401);
-    const viewer = {
-      userId: grant.userId,
-      householdId: householdOf(db, grant.userId),
-    };
-    return handleMcpRequest(c.req.raw, {
-      services: servicesFor(db, config, viewer, user.timezone),
-      scopes: grant.scopes,
-      preference: user.units,
-      origin: config.origin,
-      version,
+export const mcpRoutes = (photoFetch?: typeof fetch) =>
+  new Hono<AppEnv>()
+    // Bearer tokens, never cookies, so browser-based clients may call it.
+    .use(
+      '*',
+      cors({
+        origin: '*',
+        allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+        allowHeaders: [
+          'content-type',
+          'authorization',
+          'mcp-protocol-version',
+          'mcp-session-id',
+          'last-event-id',
+        ],
+        exposeHeaders: ['www-authenticate', 'mcp-session-id'],
+        maxAge: 86400,
+      }),
+    )
+    .all('/', async (c) => {
+      const db = c.get('db');
+      const config = c.get('config');
+      const header = c.req.header('authorization') ?? '';
+      const token = header.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+      const grant = token ? verifyToken(db, token) : null;
+      if (!grant) {
+        // Points apps at the discovery document, which leads them to sign-in.
+        const metadata = `${config.origin}/.well-known/oauth-protected-resource/mcp`;
+        c.header(
+          'WWW-Authenticate',
+          `Bearer resource_metadata="${metadata}"${token ? ', error="invalid_token"' : ''}`,
+        );
+        return c.json(
+          {
+            error:
+              'Sign in to openCook from your AI app, or send an API token as "Authorization: Bearer ock_…" (Settings → AI assistants).',
+          },
+          401,
+        );
+      }
+      const user = db
+        .select({ units: schema.user.units, timezone: schema.user.timezone })
+        .from(schema.user)
+        .where(eq(schema.user.id, grant.userId))
+        .get();
+      if (!user) return c.json({ error: 'Unauthorized' }, 401);
+      const viewer = {
+        userId: grant.userId,
+        householdId: householdOf(db, grant.userId),
+      };
+      return handleMcpRequest(c.req.raw, {
+        services: servicesFor(db, config, viewer, user.timezone, photoFetch),
+        scopes: grant.scopes,
+        preference: user.units,
+        origin: config.origin,
+        version,
+      });
     });
-  });

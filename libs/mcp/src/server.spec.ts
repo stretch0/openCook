@@ -15,6 +15,7 @@ const recipe: Recipe = {
   sourceName: null,
   imageId: null,
   imageUrl: null,
+  imageCredit: null,
   owner: { id: 'u1', name: 'Andrew' },
   mine: true,
   forkedFrom: null,

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { RecipeSummary } from '@opencook/schemas';
 import { formatAgo, formatMinutes } from '../lib/format';
+import { RecipeArt } from './recipe-art';
 
 export type Picking = {
   picked: boolean;
@@ -22,6 +23,8 @@ export function RecipeCard({
     <>
       <RecipeThumb
         url={recipe.imageUrl}
+        title={recipe.title}
+        tags={recipe.tags}
         className="h-20 w-20 shrink-0 rounded-xl"
       />
       <div className="min-w-0 flex-1 py-1 text-left">
@@ -92,9 +95,14 @@ export function RecipeCard({
 
 export function RecipeThumb({
   url,
+  title,
+  tags,
   className = '',
 }: {
   url: string | null;
+  /** For the drawing shown when there's no photo. */
+  title: string;
+  tags?: readonly string[];
   className?: string;
 }) {
   return url ? (
@@ -105,11 +113,6 @@ export function RecipeThumb({
       className={`object-cover ${className}`}
     />
   ) : (
-    <div
-      className={`grid place-items-center bg-brand-50 text-3xl dark:bg-brand-500/10 ${className}`}
-      aria-hidden
-    >
-      🍲
-    </div>
+    <RecipeArt title={title} tags={tags} className={className} />
   );
 }

@@ -110,6 +110,10 @@ Matching (`matchItem`, `resolveItems`) looks for an exact key or alias, househol
 
 `POST /api/images` takes an upload, turns it upright, shrinks it to at most 1600 px and stores it as WebP without metadata (so no location from a phone camera) at `DATA_DIR/uploads/<sha256>.webp`. Identical photos share one file. `GET /api/images/:id` serves them to anyone with the unguessable link, cached forever. A recipe can also name an `imageUrl`, which is downloaded through the safe fetch below.
 
+Recipes without a photo show a drawing chosen by `recipeKind` (in `libs/domain`), which guesses the sort of dish (soup, stew, pasta, bake…) from the title and tags.
+
+With `PEXELS_API_KEY` set, `GET /api/photos/search` searches [Pexels](https://www.pexels.com/api/) and `POST /api/photos/use` takes a photo id, looks the photo up again (so the browser can't hand us an arbitrary link), downloads it from `images.pexels.com` only, and stores it like an upload with the photographer's name and links, which are shown under it. Pexels' licence allows keeping a copy, so photos keep working offline. (Unsplash was considered, but its API terms require loading photos from its servers.) `PUT /api/recipes/:id/image` changes just a recipe's photo.
+
 ## Importing recipes
 
 `libs/recipe-import` fetches a page and reads its schema.org `Recipe` (inside `@graph`, arrays, `HowToSection`s…). Nearly every recipe site publishes one, so no AI is needed for websites. When there isn't one (often social media), it returns the page's caption and text for an AI assistant to read; the assistant then calls `create_recipe`.

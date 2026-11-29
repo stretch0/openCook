@@ -25,6 +25,9 @@ export const image = sqliteTable(
     height: integer('height').notNull(),
     /** Where it came from, for credit: a recipe page, or a photo search. */
     sourceUrl: text('source_url'),
+    /** Who took it, when it came from a photo library ("Jane Doe on Pexels"). */
+    creditName: text('credit_name'),
+    creditUrl: text('credit_url'),
     ...timestamps,
   },
   (t) => [index('image_owner_idx').on(t.ownerId)],

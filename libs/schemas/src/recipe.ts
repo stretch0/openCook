@@ -93,6 +93,16 @@ export type UpdateRecipe = z.input<typeof updateRecipeSchema>;
 
 export const personSchema = z.object({ id: z.string(), name: z.string() });
 
+/** Who took a photo from a photo library, shown under it. */
+export const imageCreditSchema = z.object({
+  name: z.string(),
+  /** Their profile page. */
+  url: z.string().nullable(),
+  /** The photo's own page (e.g. on Pexels). */
+  sourceUrl: z.string().nullable(),
+});
+export type ImageCredit = z.infer<typeof imageCreditSchema>;
+
 export const recipeSummarySchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -122,6 +132,7 @@ export const recipeSchema = z.object({
   sourceName: z.string().nullable(),
   imageId: z.string().nullable(),
   imageUrl: z.string().nullable(),
+  imageCredit: imageCreditSchema.nullable(),
   owner: personSchema,
   /** Whether the person asking can edit it. */
   mine: z.boolean(),
@@ -192,5 +203,6 @@ export const imageSchema = z.object({
   url: z.string(),
   width: z.number(),
   height: z.number(),
+  credit: imageCreditSchema.nullable(),
 });
 export type ImageInfo = z.infer<typeof imageSchema>;
