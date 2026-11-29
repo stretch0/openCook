@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test } from '@playwright/test';
 
+// Runs first (files run in name order): it sets up the instance's admin.
 test.describe.configure({ mode: 'serial' });
 
 // Later tests reuse the first session: signing in every test trips the
