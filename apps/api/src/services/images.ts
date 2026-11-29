@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import sharp, { type OutputInfo } from 'sharp';
 import { type Db, schema } from '@opencook/db';
 import { safeFetch } from '@opencook/recipe-import';
-import type { ImageInfo } from '@opencook/schemas';
+import type { ImageCredit, ImageInfo } from '@opencook/schemas';
 import { HttpError } from './errors.js';
 
 const MAX_SIDE = 1600;
@@ -12,6 +12,14 @@ export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 export function imageUrl(imageId: string | null): string | null {
   return imageId ? `/api/images/${imageId}` : null;
+}
+
+type ImageRow = typeof schema.image.$inferSelect;
+
+export function imageCredit(row: ImageRow): ImageCredit | null {
+  return row.creditName
+    ? { name: row.creditName, url: row.creditUrl, sourceUrl: row.sourceUrl }
+    : null;
 }
 
 export function uploadsDir(dataDir: string) {
@@ -33,6 +41,7 @@ export async function saveImage(
   ownerId: string,
   bytes: Uint8Array,
   sourceUrl: string | null = null,
+  credit: { name: string; url: string | null } | null = null,
 ): Promise<ImageInfo> {
   let output: { data: Buffer; info: OutputInfo };
   try {
@@ -62,6 +71,8 @@ export async function saveImage(
       width: output.info.width,
       height: output.info.height,
       sourceUrl,
+      creditName: credit?.name ?? null,
+      creditUrl: credit?.url ?? null,
     })
     .returning()
     .all();
@@ -70,6 +81,7 @@ export async function saveImage(
     url: imageUrl(row.id) as string,
     width: row.width,
     height: row.height,
+    credit: imageCredit(row),
   };
 }
 
@@ -79,12 +91,22 @@ export async function downloadImage(
   dataDir: string,
   ownerId: string,
   url: string,
-  options: { allowPrivate?: boolean; fetchImpl?: typeof fetch } = {},
+  {
+    sourceUrl = url,
+    credit = null,
+    ...options
+  }: {
+    allowPrivate?: boolean;
+    fetchImpl?: typeof fetch;
+    /** The page to credit, when it isn't the picture's own address. */
+    sourceUrl?: string;
+    credit?: { name: string; url: string | null } | null;
+  } = {},
 ): Promise<ImageInfo> {
   const res = await safeFetch(url, {
     accept: 'image/*',
     maxBytes: MAX_UPLOAD_BYTES,
     ...options,
   });
-  return saveImage(db, dataDir, ownerId, res.body, url);
+  return saveImage(db, dataDir, ownerId, res.body, sourceUrl, credit);
 }

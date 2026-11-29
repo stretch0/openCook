@@ -53,6 +53,8 @@ test.describe('signed in', () => {
     await expect(
       page.getByRole('heading', { name: 'Weeknight dal' }),
     ).toBeVisible();
+    // No photo: a drawing that suits the dish stands in for one.
+    await expect(page.locator('[data-kind="stew"]')).toBeVisible();
     const ingredients = page.locator('section', {
       has: page.getByRole('heading', { name: 'Ingredients' }),
     });

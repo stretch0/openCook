@@ -125,6 +125,7 @@ export function PlanPage() {
               >
                 <RecipeThumb
                   url={m.imageUrl}
+                  title={m.title}
                   className="h-14 w-14 shrink-0 rounded-xl text-2xl"
                 />
                 <span className="min-w-0 flex-1">
@@ -241,6 +242,8 @@ function AddMealsSheet({
               />
               <RecipeThumb
                 url={r.imageUrl}
+                title={r.title}
+                tags={r.tags}
                 className="h-10 w-10 shrink-0 rounded-lg text-lg"
               />
               <span className="min-w-0 flex-1 truncate">{r.title}</span>

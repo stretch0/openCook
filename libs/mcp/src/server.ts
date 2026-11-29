@@ -11,6 +11,7 @@ import {
   type CookLogEntry,
   type CookedInput,
   type ImportResult,
+  type PhotoSearchResult,
   type Recipe,
   type RecipeInput,
   type RecipeListQuery,
@@ -41,6 +42,12 @@ export type OpenCookServices = {
   logCooked(id: string, input: CookedInput): CookLogEntry;
   forkRecipe(id: string): Recipe;
   importFromUrl(url: string): Promise<ImportResult>;
+  /** Photo search (Pexels); absent when the server has no key for it. */
+  photos?: {
+    search(q: string, page: number): Promise<PhotoSearchResult>;
+    /** Keeps a copy of the photo and makes it the recipe's picture. */
+    useForRecipe(recipeId: string, photoId: string): Promise<Recipe>;
+  };
 } & ListServices &
   PlanServices;
 
@@ -278,6 +285,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
               tags: r.tags,
               owner: r.owner.name,
               last_cooked_at: r.lastCookedAt,
+              has_photo: r.imageUrl !== null,
             })),
         ),
     );
@@ -441,6 +449,58 @@ export function createMcpServer(ctx: McpContext): McpServer {
         inputSchema: { id: z.string() },
       },
       (args) => run(() => present(s.forkRecipe(args.id))),
+    );
+  }
+
+  const photos = s.photos;
+  if (photos && can('recipes:read')) {
+    server.registerTool(
+      'find_recipe_photos',
+      {
+        title: 'Find photos for a recipe',
+        description:
+          'Searches a free photo library (Pexels) for pictures of a dish, e.g. "chickpea curry". Search for the dish, not the recipe\'s exact title. Look at the descriptions and pick one that shows the dish; set it with set_recipe_photo.',
+        inputSchema: {
+          query: z.string().min(1).max(100),
+          page: z.number().int().min(1).max(20).optional(),
+        },
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      },
+      (args) =>
+        run(async () => {
+          const r = await photos.search(args.query, args.page ?? 1);
+          return {
+            photos: r.photos.map((p) => ({
+              photo_id: p.id,
+              description: p.alt,
+              photographer: p.photographer,
+              preview_url: p.thumbUrl,
+            })),
+            has_more: r.hasMore,
+          };
+        }),
+    );
+  }
+  if (photos && can('recipes:write')) {
+    server.registerTool(
+      'set_recipe_photo',
+      {
+        title: 'Set a recipe photo',
+        description:
+          "Makes a photo from find_recipe_photos the recipe's picture (openCook keeps a copy and credits the photographer). Only for the user's own recipes; check with the user before replacing a photo they added.",
+        inputSchema: { recipe_id: z.string(), photo_id: z.string() },
+        annotations: { openWorldHint: true },
+      },
+      (args) =>
+        run(async () => {
+          const r = await photos.useForRecipe(args.recipe_id, args.photo_id);
+          return {
+            id: r.id,
+            title: r.title,
+            image_url: r.imageUrl,
+            credit: r.imageCredit,
+          };
+        }),
     );
   }
 

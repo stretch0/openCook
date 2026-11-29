@@ -16,7 +16,8 @@ import { RecipeThumb } from '../components/recipe-card';
 import { formatAgo, formatMinutes } from '../lib/format';
 import { useAddPlanEntry } from '../lib/planner';
 import { Sheet } from '../components/sheet';
-import { useMe } from '../lib/queries';
+import { PhotoCredit, PhotoSearchSheet } from '../components/photo-search';
+import { useInstance, useMe } from '../lib/queries';
 import { useRecipeToList } from '../lib/shopping';
 import {
   useDeleteRecipe,
@@ -24,6 +25,7 @@ import {
   useLogCooked,
   useRecipe,
   useSaveNote,
+  useSetRecipeImage,
 } from '../lib/recipes';
 
 function savedServings(id: string): number | null {
@@ -57,6 +59,9 @@ export function RecipePage() {
   const { id } = useParams();
   const { data: me } = useMe();
   const { data: recipe, isPending, error } = useRecipe(id);
+  const { data: instance } = useInstance();
+  const setImage = useSetRecipeImage(id ?? '');
+  const [findingPhoto, setFindingPhoto] = useState(false);
   const [servings, setServings] = useServings(recipe);
   const [measure, setMeasure] = useState<MeasurePreference | undefined>(
     undefined,
@@ -78,10 +83,33 @@ export function RecipePage() {
   return (
     <>
       <BackLink to="/">Recipes</BackLink>
-      <RecipeThumb
-        url={recipe.imageUrl}
-        className="aspect-[4/3] w-full rounded-2xl"
-      />
+      <div className="relative">
+        <RecipeThumb
+          url={recipe.imageUrl}
+          title={recipe.title}
+          tags={recipe.tags}
+          className="aspect-[4/3] w-full rounded-2xl"
+        />
+        {recipe.mine && !recipe.imageUrl && instance?.photoSearch && (
+          <button
+            type="button"
+            className="btn-secondary absolute bottom-3 right-3 shadow-sm"
+            onClick={() => setFindingPhoto(true)}
+          >
+            Find a photo
+          </button>
+        )}
+      </div>
+      <PhotoCredit credit={recipe.imageCredit} />
+      {findingPhoto && (
+        <PhotoSearchSheet
+          initialQuery={recipe.title}
+          onPicked={async (image) => {
+            await setImage.mutateAsync(image.id);
+          }}
+          onClose={() => setFindingPhoto(false)}
+        />
+      )}
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">{recipe.title}</h1>
         <p className="text-sm text-stone-500">

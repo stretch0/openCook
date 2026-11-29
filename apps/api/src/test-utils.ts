@@ -15,7 +15,10 @@ const migrationsDir = fileURLToPath(
 /** An app on an in-memory database, with files in a fresh temporary DATA_DIR. */
 export function setup(
   env: Record<string, string> = {},
-  { clientFetch }: { clientFetch?: typeof fetch } = {},
+  {
+    clientFetch,
+    photoFetch,
+  }: { clientFetch?: typeof fetch; photoFetch?: typeof fetch } = {},
 ): {
   app: ReturnType<typeof createApp>;
   db: Db;
@@ -36,6 +39,7 @@ export function setup(
     auth: createAuth(db, config, { rateLimit: false }),
     config,
     clientFetch,
+    photoFetch,
   });
   return { app, db, config };
 }

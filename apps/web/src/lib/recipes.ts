@@ -14,6 +14,7 @@ import {
   imageSchema,
   importResultSchema,
   itemSchema,
+  photoSearchResultSchema,
   recipeSchema,
   recipeSummarySchema,
 } from '@opencook/schemas';
@@ -131,6 +132,42 @@ export function uploadImage(file: File) {
   const body = new FormData();
   body.append('file', file);
   return api('/images', imageSchema, { method: 'POST', body });
+}
+
+/** Searches the photo library (only offered when the server has a key). */
+export function usePhotoSearch(q: string, page: number) {
+  return useQuery({
+    queryKey: ['photos', q, page],
+    queryFn: () =>
+      api(
+        `/photos/search?${new URLSearchParams({ q, page: String(page) })}`,
+        photoSearchResultSchema,
+      ),
+    enabled: q.trim().length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 10 * 60_000,
+  });
+}
+
+/** Keeps a copy of a library photo on this server, ready to use. */
+export function keepLibraryPhoto(id: string) {
+  return api('/photos/use', imageSchema, {
+    method: 'POST',
+    body: json({ provider: 'pexels', id }),
+  });
+}
+
+/** Changes just a recipe's photo. */
+export function useSetRecipeImage(id: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (imageId: string | null) =>
+      api(`/recipes/${id}/image`, recipeSchema, {
+        method: 'PUT',
+        body: json({ imageId }),
+      }),
+    onSuccess: () => invalidate(id),
+  });
 }
 
 export function useItemSuggestions(text: string) {

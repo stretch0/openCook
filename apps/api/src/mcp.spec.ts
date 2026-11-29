@@ -1,5 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import sharp from 'sharp';
 import { type App, send, setup, signUp } from './test-utils.js';
 
 async function tokenFor(app: App, cookie: string, scopes: string[]) {
@@ -304,6 +305,82 @@ describe('mcp', () => {
     expect(names).toContain('get_shopping_list');
     expect(names).not.toContain('add_shopping_items');
     expect(names).not.toContain('search_recipes');
+  });
+
+  it('finds a photo for a recipe and sets it, when photo search is on', async () => {
+    const off = setup();
+    const offCookie = (await signUp(off.app, 'a@example.com')).cookie;
+    const offClient = await connect(
+      off.app,
+      await tokenFor(off.app, offCookie, ['recipes:read', 'recipes:write']),
+    );
+    const offNames = (await offClient.listTools()).tools.map((t) => t.name);
+    expect(offNames).not.toContain('find_recipe_photos');
+
+    const photo = {
+      id: 7,
+      width: 1200,
+      height: 800,
+      url: 'https://www.pexels.com/photo/soup-7/',
+      photographer: 'Sam',
+      alt: 'Tomato soup in a bowl',
+      src: {
+        medium: 'https://images.pexels.com/7/m.jpeg',
+        large: 'https://images.pexels.com/7/l.jpeg',
+        large2x: 'https://images.pexels.com/7/l2.jpeg',
+      },
+    };
+    const photoFetch = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('/v1/search')) return Response.json({ photos: [photo] });
+      if (url.endsWith('/v1/photos/7')) return Response.json(photo);
+      const png = await sharp({
+        create: { width: 8, height: 8, channels: 3, background: '#c33' },
+      })
+        .png()
+        .toBuffer();
+      return new Response(new Uint8Array(png));
+    }) as typeof fetch;
+    const { app } = setup(
+      { PEXELS_API_KEY: 'k', ALLOW_PRIVATE_IMPORTS: 'true' },
+      { photoFetch },
+    );
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const client = await connect(
+      app,
+      await tokenFor(app, cookie, ['recipes:read', 'recipes:write']),
+    );
+    const saved = data(
+      await client.callTool({
+        name: 'create_recipe',
+        arguments: { title: 'Tomato soup' },
+      }),
+    );
+    const [found] = data(
+      await client.callTool({
+        name: 'search_recipes',
+        arguments: { query: 'soup' },
+      }),
+    );
+    expect(found.has_photo).toBe(false);
+    const results = data(
+      await client.callTool({
+        name: 'find_recipe_photos',
+        arguments: { query: 'tomato soup' },
+      }),
+    );
+    expect(results.photos[0]).toMatchObject({
+      photo_id: '7',
+      description: 'Tomato soup in a bowl',
+    });
+    const set = data(
+      await client.callTool({
+        name: 'set_recipe_photo',
+        arguments: { recipe_id: saved.id, photo_id: '7' },
+      }),
+    );
+    expect(set.credit.name).toBe('Sam');
+    expect(set.image_url).toMatch(/^\/api\/images\//);
   });
 
   it('plans meals and shops for them, asking about what you probably have', async () => {

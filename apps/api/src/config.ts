@@ -34,6 +34,11 @@ const envSchema = z.object({
    * recipe site on your LAN). Off by default.
    */
   ALLOW_PRIVATE_IMPORTS: bool.default(false),
+  /**
+   * A free Pexels API key (https://www.pexels.com/api/) turns on photo
+   * search for recipes without a picture. Off when unset.
+   */
+  PEXELS_API_KEY: z.string().trim().optional(),
 });
 
 export type Config = ReturnType<typeof loadConfig>;
@@ -75,5 +80,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     logRequests: e.LOG_REQUESTS ?? !production,
     trustProxy: e.TRUST_PROXY,
     allowPrivateImports: e.ALLOW_PRIVATE_IMPORTS,
+    pexelsApiKey: e.PEXELS_API_KEY || undefined,
   };
 }

@@ -31,5 +31,7 @@ export const instanceInfoSchema = z.object({
   contact: z.string().nullable(),
   /** True until the first account has been created. */
   needsSetup: z.boolean(),
+  /** Whether this server can search a photo library for recipe pictures. */
+  photoSearch: z.boolean(),
 });
 export type InstanceInfo = z.infer<typeof instanceInfoSchema>;

@@ -80,3 +80,29 @@
 :where([data-theme='dark']) :is(.text-brand-600, .text-brand-700) {
   color: var(--color-brand-500);
 }
+
+/* Drawings for recipes without a photo (components/recipe-art.tsx). */
+.recipe-art-sage {
+  background: #e3eee5;
+  color: #3e6b4e;
+}
+.recipe-art-clay {
+  background: #f3e0d6;
+  color: #a5532f;
+}
+.recipe-art-butter {
+  background: #f5ead0;
+  color: #8f6b1c;
+}
+:where([data-theme='dark']) .recipe-art-sage {
+  background: #26382c;
+  color: #9cc7a9;
+}
+:where([data-theme='dark']) .recipe-art-clay {
+  background: #3d2a22;
+  color: #e3a585;
+}
+:where([data-theme='dark']) .recipe-art-butter {
+  background: #3a3220;
+  color: #e3c37a;
+}

@@ -67,6 +67,8 @@ Both kinds of connection use the same permissions (scopes): `recipes:read`, `rec
 | `add_recipe_note`        | Sets your private note on a recipe                                                                | `recipes:write` |
 | `log_cooked`             | Records that you cooked it, with an optional rating                                               | `recipes:write` |
 | `fork_recipe`            | Copies someone's public recipe into yours so you can change it                                    | `recipes:write` |
+| `find_recipe_photos`     | Searches Pexels for pictures of a dish (only when the server has `PEXELS_API_KEY`)                | `recipes:read`  |
+| `set_recipe_photo`       | Makes one of those photos a recipe's picture, crediting the photographer                          | `recipes:write` |
 
 | `get_shopping_lists` | The household's lists and how much is left on each | `lists:read` |
 | `get_shopping_list` | What's still to buy, by aisle; optionally what was bought this week | `lists:read` |
@@ -91,5 +93,7 @@ Both kinds of connection use the same permissions (scopes): `recipes:read`, `rec
 Try: _"Plan dinners Monday to Friday from my recipes, nothing too long on weekdays. Then work out the shopping and check with me about anything we've probably got."_
 
 ## Saving recipes from social media
+
+With photo search on, try _"give my recipes without a photo a nice picture"_: `search_recipes` says which have one (`has_photo`).
 
 Most recipe websites publish their recipe in a structured form, which `import_recipe_from_url` reads directly. Instagram, TikTok and YouTube usually don't: there, the tool returns the post's caption and page text, and the assistant reads the recipe out of it and saves it with `create_recipe`. If the page needs a login, paste the caption into the chat instead.

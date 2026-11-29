@@ -17,6 +17,7 @@ import { householdRoutes } from './routes/household.js';
 import { listRoutes, purchaseRoutes } from './routes/lists.js';
 import { pantryRoutes, planRoutes } from './routes/plan.js';
 import { imageRoutes } from './routes/images.js';
+import { photoRoutes } from './routes/photos.js';
 import { instanceRoutes } from './routes/instance.js';
 import { itemRoutes } from './routes/items.js';
 import { mcpRoutes } from './routes/mcp.js';
@@ -30,12 +31,15 @@ export function createApp({
   auth,
   config,
   clientFetch,
+  photoFetch,
 }: {
   db: Db;
   auth: Auth;
   config: Config;
   /** How client metadata documents are fetched; for tests. */
   clientFetch?: typeof fetch;
+  /** How the photo library is reached; for tests. */
+  photoFetch?: typeof fetch;
 }) {
   const app = new Hono<AppEnv>();
   const indexHtml = config.webDir ? readIndexHtml(config.webDir) : undefined;
@@ -87,8 +91,9 @@ export function createApp({
   app.route('/api/pantry', pantryRoutes);
   app.route('/api/tokens', tokenRoutes);
   app.route('/api/images', imageRoutes);
+  app.route('/api/photos', photoRoutes(photoFetch));
   app.route('/api/oauth', consentRoutes(clientFetch));
-  app.route('/mcp', mcpRoutes);
+  app.route('/mcp', mcpRoutes(photoFetch));
   app.route('/oauth', oauthRoutes());
   app.route('/.well-known', wellKnownRoutes);
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
