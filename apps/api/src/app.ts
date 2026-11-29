@@ -29,6 +29,7 @@ import { meRoutes } from './routes/me.js';
 import { recipeRoutes } from './routes/recipes.js';
 import { sectionRoutes, shopRoutes } from './routes/shops.js';
 import { tokenRoutes } from './routes/tokens.js';
+import { transferRoutes } from './routes/transfer.js';
 
 export function createApp({
   db,
@@ -98,6 +99,7 @@ export function createApp({
   app.route('/api/plan', planRoutes);
   app.route('/api/pantry', pantryRoutes);
   app.route('/api/tokens', tokenRoutes);
+  app.route('/api/transfer', transferRoutes);
   app.route('/api/images', imageRoutes);
   app.route('/api/photos', photoRoutes(photoFetch));
   app.route('/api/oauth', consentRoutes(clientFetch));
