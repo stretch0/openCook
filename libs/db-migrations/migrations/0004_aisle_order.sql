@@ -1,0 +1,1 @@
+ALTER TABLE `household` ADD `aisle_order` text;

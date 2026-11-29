@@ -9,6 +9,8 @@ import { id, timestamp, timestamps } from './columns.js';
 export const household = sqliteTable('household', {
   id: id(),
   name: text('name').notNull(),
+  /** The order of the supermarket's sections, e.g. ["produce", "bakery", …]. */
+  aisleOrder: text('aisle_order', { mode: 'json' }).$type<string[]>(),
   ...timestamps,
 });
 

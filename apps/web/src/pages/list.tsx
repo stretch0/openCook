@@ -8,6 +8,7 @@ import {
 } from '@opencook/domain';
 import type { AddedListItem, ListItem } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
+import { Sheet } from '../components/sheet';
 import { formatAgo } from '../lib/format';
 import { useItemSuggestions } from '../lib/recipes';
 import {
@@ -21,6 +22,7 @@ import {
   useRemoveListItem,
   useShoppingList,
   useUpdateListItem,
+  useSaveAisleOrder,
 } from '../lib/shopping';
 import { useRestock } from '../lib/planner';
 
@@ -34,17 +36,35 @@ export function ListPage() {
   useLiveList(listId);
   const [editing, setEditing] = useState<ListItem | null>(null);
   const [showBought, setShowBought] = useState(false);
+  const [ordering, setOrdering] = useState(false);
   const check = useCheckItems(listId);
 
   if (list.isPending) return <p className="text-stone-500">Loading…</p>;
   if (list.error || !list.data) return <p>This list doesn't exist.</p>;
   const data = list.data;
-  const groups = groupByAisle(data.items);
+  const groups = groupByAisle(data.items, data.aisleOrder);
 
   return (
     <>
       <ListSwitcher current={data.id} kind={data.kind} name={data.name} />
       <AddBox listId={listId} />
+      {data.items.length > 0 && (
+        <div className="flex gap-2">
+          <Link
+            to={listId === 'ongoing' ? '/list/shop' : `/list/${listId}/shop`}
+            className="btn-primary flex-1"
+          >
+            Start shopping
+          </Link>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setOrdering(true)}
+          >
+            Section order
+          </button>
+        </div>
+      )}
       {data.kind === 'ongoing' && <RestockBanner />}
 
       {data.items.length === 0 ? (
@@ -118,6 +138,12 @@ export function ListPage() {
         </section>
       )}
 
+      {ordering && (
+        <SectionOrderSheet
+          order={data.aisleOrder}
+          onClose={() => setOrdering(false)}
+        />
+      )}
       {editing && (
         <EditSheet
           listId={listId}
@@ -539,5 +565,75 @@ function ListSwitcher({
         </button>
       )}
     </div>
+  );
+}
+
+/** Put the sections in the order you walk round your shop. */
+function SectionOrderSheet({
+  order,
+  onClose,
+}: {
+  order: string[];
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(order);
+  const save = useSaveAisleOrder();
+  const move = (i: number, by: number) =>
+    setDraft((d) => {
+      const next = [...d];
+      const [it] = next.splice(i, 1);
+      next.splice(i + by, 0, it);
+      return next;
+    });
+  return (
+    <Sheet label="Section order" onClose={onClose}>
+      <h2 className="text-lg font-semibold">Section order</h2>
+      <p className="text-sm text-stone-500">
+        Put the sections in the order you come to them in your shop. Everyone in
+        your household shares this order.
+      </p>
+      <ol className="divide-y divide-stone-100 dark:divide-stone-800">
+        {draft.map((key, i) => (
+          <li key={key} className="flex items-center gap-2 py-1.5">
+            <span className="w-6 text-right text-sm text-stone-400">
+              {i + 1}
+            </span>
+            <span className="flex-1">{AISLE_NAMES[key]}</span>
+            <button
+              type="button"
+              className="rounded-lg px-3 py-1 text-lg disabled:opacity-30"
+              aria-label={`Move ${AISLE_NAMES[key]} up`}
+              disabled={i === 0}
+              onClick={() => move(i, -1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className="rounded-lg px-3 py-1 text-lg disabled:opacity-30"
+              aria-label={`Move ${AISLE_NAMES[key]} down`}
+              disabled={i === draft.length - 1}
+              onClick={() => move(i, 1)}
+            >
+              ↓
+            </button>
+          </li>
+        ))}
+      </ol>
+      <FormError message={save.error?.message ?? null} />
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className="btn-primary flex-1"
+          disabled={save.isPending}
+          onClick={() => save.mutate(draft, { onSuccess: onClose })}
+        >
+          Save order
+        </button>
+        <button type="button" className="btn-secondary" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </Sheet>
   );
 }

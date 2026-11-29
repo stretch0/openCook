@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { AISLE_NAMES, formatQuantity } from '@opencook/domain';
+import { AISLE_NAMES, formatQuantity, groupByAisle } from '@opencook/domain';
 import {
   type AddedListItem,
   type ListEntry,
@@ -93,7 +93,7 @@ export function registerListTools(
       {
         title: 'Read the shopping list',
         description:
-          'What is still to buy, grouped by aisle in the order of a walk round the shop. The household shares it.',
+          "What is still to buy, section by section in the order of the household's shop. The household shares it.",
         inputSchema: {
           list: listArg,
           include_recently_bought: z
@@ -109,7 +109,10 @@ export function registerListTools(
           return {
             id: l.id,
             name: l.name,
-            to_buy: l.items.map(line),
+            // In the order of the household's shop, section by section.
+            to_buy: groupByAisle(l.items, l.aisleOrder).flatMap((g) =>
+              g.items.map(line),
+            ),
             recently_bought: args.include_recently_bought
               ? l.recentlyBought.map(line)
               : undefined,

@@ -37,6 +37,8 @@ export const shoppingListSchema = z.object({
   id: z.string(),
   name: z.string(),
   kind: z.enum(['ongoing', 'named']),
+  /** The household's section order, every section included. */
+  aisleOrder: z.array(z.string()),
   /** Still to buy. */
   items: z.array(listItemSchema),
   /** Ticked in the last week, newest first, for a quick re-add. */

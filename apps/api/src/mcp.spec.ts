@@ -263,11 +263,12 @@ describe('mcp', () => {
     const list = data(
       await client.callTool({ name: 'get_shopping_list', arguments: {} }),
     );
+    // Section by section: dairy & eggs, the cupboard, then toiletries.
     expect(list.to_buy.map((l: { name: string }) => l.name)).toEqual([
       'Milk',
-      'Mouthwsh',
-      'Plain flour',
       'Eggs',
+      'Plain flour',
+      'Mouthwsh',
     ]);
     const milk = list.to_buy[0];
     data(

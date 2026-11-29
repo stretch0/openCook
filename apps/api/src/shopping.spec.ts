@@ -16,6 +16,7 @@ type Added = {
 };
 type List = {
   id: string;
+  aisleOrder: string[];
   items: Added['listItem'][];
   recentlyBought: Added['listItem'][];
 };
@@ -350,5 +351,45 @@ describe('live updates', () => {
     await add(app, cookie, ['bananas']);
     expect(await readUntil('event: changed')).toContain('event: changed');
     await reader.cancel();
+  });
+});
+
+describe('sections', () => {
+  it('keeps the household’s own order of the shop', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const before = await json(await get(app, '/api/household/aisles', cookie));
+    expect((before.order as string[]).slice(0, 2)).toEqual(['produce', 'meat']);
+
+    const saved = await json(
+      await send(app, cookie, 'PUT', '/api/household/aisles', {
+        order: ['bakery', 'frozen', 'not-a-section'],
+      }),
+    );
+    expect((saved.order as string[]).slice(0, 3)).toEqual([
+      'bakery',
+      'frozen',
+      'produce',
+    ]);
+    expect(saved.order as string[]).not.toContain('not-a-section');
+    expect((await list(app, cookie)).aisleOrder.slice(0, 2)).toEqual([
+      'bakery',
+      'frozen',
+    ]);
+  });
+
+  it('guesses the section for something it hasn’t seen before', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const added = await add(app, cookie, [
+      'cherry vine tomatoes',
+      'smoked streaky bacon',
+      'xylophone',
+    ]);
+    expect(added.map((a) => [a.match, a.listItem.category])).toEqual([
+      ['new', 'produce'],
+      ['new', 'meat'],
+      ['new', 'other'],
+    ]);
   });
 });

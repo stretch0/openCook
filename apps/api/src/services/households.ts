@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { and, asc, count, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { type Db, schema } from '@opencook/db';
+import { aisleOrder } from '@opencook/domain';
 import type {
   Household,
   HouseholdInvite,
@@ -248,4 +249,27 @@ export function householdRecipeIds(db: Db, householdId: string): string[] {
     .where(inArray(schema.recipe.ownerId, members))
     .all()
     .map((r) => r.id);
+}
+
+/** The household's section order, complete (see aisleOrder). */
+export function getAisleOrder(db: Db, householdId: string): string[] {
+  const h = db
+    .select({ order: schema.household.aisleOrder })
+    .from(schema.household)
+    .where(eq(schema.household.id, householdId))
+    .get();
+  return aisleOrder(h?.order);
+}
+
+export function setAisleOrder(
+  db: Db,
+  householdId: string,
+  order: string[],
+): string[] {
+  const full = aisleOrder(order);
+  db.update(schema.household)
+    .set({ aisleOrder: full })
+    .where(eq(schema.household.id, householdId))
+    .run();
+  return full;
 }

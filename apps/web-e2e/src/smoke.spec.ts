@@ -377,3 +377,60 @@ test.describe('connecting an AI app', () => {
     await expect(page.getByText('Test AI')).toHaveCount(0);
   });
 });
+
+test.describe('shopping by section', () => {
+  test.use({ storageState: authFile });
+
+  test('orders sections like the shop and walks through them', async ({
+    page,
+  }) => {
+    await page.goto('/list');
+    // A named list of its own, so earlier tests' items don't get in the way.
+    const created = await page.request.post('/api/lists', {
+      headers: { origin: new URL(page.url()).origin },
+      data: { name: 'Saturday shop' },
+    });
+    const { id } = await created.json();
+    await page.request.post(`/api/lists/${id}/items`, {
+      headers: { origin: new URL(page.url()).origin },
+      data: {
+        items: ['2 x milk', 'sourdough', 'apples', 'cherry vine tomatoes'],
+      },
+    });
+
+    // Our shop has the bakery first.
+    await page.goto(`/list/${id}`);
+    await page.getByRole('button', { name: 'Section order' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Section order' });
+    for (let i = 0; i < 4; i++) {
+      await sheet.getByRole('button', { name: 'Move Bakery up' }).click();
+    }
+    await sheet.getByRole('button', { name: 'Save order' }).click();
+    await expect(page.getByRole('region').first()).toHaveAccessibleName(
+      'Bakery',
+    );
+
+    await page.getByRole('link', { name: 'Start shopping' }).click();
+    await expect(page.getByRole('heading', { name: /^Bakery/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Got Sourdough' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Got Sourdough' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Got Sourdough' }).click();
+
+    // The bakery's done, so fruit & veg comes up; new items were sorted into it.
+    await expect(
+      page.getByRole('heading', { name: /^Fruit & veg/ }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Got Apples' }).click();
+    await page
+      .getByRole('button', { name: 'Got Cherry vine tomatoes' })
+      .click();
+    await expect(
+      page.getByRole('heading', { name: /^Dairy & eggs/ }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Got Milk' }).click();
+    await expect(page.getByRole('heading', { name: 'All done' })).toBeVisible();
+  });
+});
