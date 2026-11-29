@@ -17,8 +17,8 @@ export function parseCookRef(ref: string): CookRef {
       // Not a usable URL; treat it as an id, which won't be found.
     }
   }
-  const handle = s.match(/^@?([^@\s/]+)@([^@\s/]+\.[^@\s/]+)$/);
-  if (handle) {
+  const handle = s.match(/^@?([^@\s/]{1,64})@([^@\s/]{1,253})$/);
+  if (handle && handle[2].includes('.')) {
     return { kind: 'handle', name: handle[1], host: handle[2].toLowerCase() };
   }
   return { kind: 'local', id: s };

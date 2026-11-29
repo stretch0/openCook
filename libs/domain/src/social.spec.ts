@@ -53,3 +53,12 @@ it('counts followers in words', () => {
   expect(followersLabel(1)).toBe('1 follower');
   expect(followersLabel(12)).toBe('12 followers');
 });
+
+describe('parseCookRef with hostile input', () => {
+  it('answers quickly', () => {
+    const start = Date.now();
+    parseCookRef('a@' + '.'.repeat(50_000) + '@');
+    expect(Date.now() - start).toBeLessThan(500);
+    expect(parseCookRef('cook@cook.example')).toMatchObject({ kind: 'handle' });
+  });
+});

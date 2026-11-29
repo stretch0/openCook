@@ -395,3 +395,12 @@ describe('openRecipeFile', () => {
     await expect(read()).rejects.toThrow(/too large/);
   });
 });
+
+describe('minutesFrom with hostile input', () => {
+  it('answers quickly', () => {
+    const start = Date.now();
+    minutesFrom('1'.repeat(50_000) + 'x');
+    minutesFrom('h' + ' '.repeat(50_000) + '1 x');
+    expect(Date.now() - start).toBeLessThan(500);
+  });
+});

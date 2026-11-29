@@ -30,7 +30,11 @@ export function cleanSectionName(name: string): string {
 const comparable = (name: string) =>
   cleanSectionName(name)
     .toLowerCase()
-    .replace(/\s*(&|and)\s*/g, ' and ');
+    .split(' ')
+    .map((word) => (word === '&' ? 'and' : word))
+    .join(' ')
+    // "veg&fruit" written without spaces.
+    .replaceAll('&', ' and ');
 
 /**
  * Whether a name is already used by another section, built-in or the

@@ -75,7 +75,9 @@ export function minutesFrom(v: unknown): number | null {
     return Number.isFinite(v) && v > 0 ? Math.min(Math.round(v), 10000) : null;
   }
   if (typeof v !== 'string') return null;
-  const s = v.trim().toLowerCase();
+  // One space between words, and a length cap: the patterns below then
+  // can't backtrack far, whatever the file holds.
+  const s = v.slice(0, 100).trim().toLowerCase().replace(/\s+/g, ' ');
   if (!s) return null;
   const iso = isoMinutes(s);
   if (iso != null) return Math.min(iso, 10000);
@@ -83,7 +85,7 @@ export function minutesFrom(v: unknown): number | null {
   let total = 0;
   let found = false;
   const re =
-    /(\d+(?:[.,]\d+)?)\s*(days?|d|hours?|hrs?|h|minutes?|mins?|m)(?![a-z])/g;
+    /(?<![\d.,])(\d{1,5}(?:[.,]\d{1,3})?) ?(days?|d|hours?|hrs?|h|minutes?|mins?|m)(?![a-z])/g;
   for (const m of s.matchAll(re)) {
     const n = Number(m[1].replace(',', '.'));
     const unit = m[2];
@@ -95,7 +97,7 @@ export function minutesFrom(v: unknown): number | null {
         : n;
   }
   // "1h30": minutes written after the hours without a unit.
-  const trailing = s.match(/h(?:ours?|rs?)?\s*(\d+)\s*$/);
+  const trailing = s.match(/h(?:ours?|rs?)? ?(\d{1,3})$/);
   if (found && trailing) total += Number(trailing[1]);
   return found && total > 0 ? Math.min(Math.round(total), 10000) : null;
 }

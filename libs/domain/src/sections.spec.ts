@@ -99,3 +99,11 @@ describe('section names', () => {
     expect(sectionNameTaken('Fishmonger', [deli])).toBe(false);
   });
 });
+
+describe('long names', () => {
+  it('compare in linear time', () => {
+    const start = Date.now();
+    sectionNameTaken(' '.repeat(50_000) + 'x', [], undefined);
+    expect(Date.now() - start).toBeLessThan(500);
+  });
+});
