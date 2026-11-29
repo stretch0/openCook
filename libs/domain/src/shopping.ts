@@ -1,4 +1,5 @@
 import { AISLE_NAMES } from './catalogue.js';
+import { cleanName, normalItemKey } from './items.js';
 import { bestUnit, compatibleUnits, convert, unitDef } from './units.js';
 
 export type Amount = { quantity: number | null; unit: string | null };
@@ -36,25 +37,75 @@ export function combineAmounts(a: Amount, b: Amount): Amount | null {
 /** The order aisles appear on a list, roughly the walk round a supermarket. */
 export const AISLE_ORDER = Object.keys(AISLE_NAMES);
 
-export function aisleRank(category: string): number {
-  const i = AISLE_ORDER.indexOf(category);
-  return i < 0 ? AISLE_ORDER.length : i;
+/**
+ * A household's own aisle order made complete: unknown names dropped, and
+ * any aisle it hasn't placed added at the end in the usual order.
+ */
+export function aisleOrder(custom?: string[] | null): string[] {
+  const known = (custom ?? []).filter(
+    (a, i, all) => AISLE_ORDER.includes(a) && all.indexOf(a) === i,
+  );
+  return [...known, ...AISLE_ORDER.filter((a) => !known.includes(a))];
 }
 
-/** Groups list lines by aisle, in aisle order, keeping each group's order. */
+export function aisleRank(
+  category: string,
+  order: string[] = AISLE_ORDER,
+): number {
+  const i = order.indexOf(category);
+  return i < 0 ? order.length : i;
+}
+
+/**
+ * Groups list lines by aisle, in the household's order (or the usual one),
+ * keeping each group's order.
+ */
 export function groupByAisle<T extends { category: string }>(
   items: T[],
+  order?: string[] | null,
 ): { category: string; name: string; items: T[] }[] {
+  const full = aisleOrder(order);
   const groups = new Map<string, T[]>();
   for (const item of items) {
     const key = AISLE_NAMES[item.category] ? item.category : 'other';
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   return [...groups.entries()]
-    .sort((x, y) => aisleRank(x[0]) - aisleRank(y[0]))
+    .sort((x, y) => aisleRank(x[0], full) - aisleRank(y[0], full))
     .map(([category, list]) => ({
       category,
       name: AISLE_NAMES[category],
       items: list,
     }));
+}
+
+/**
+ * A sensible aisle for something new, from items already known: "cherry
+ * vine tomatoes" goes with tomatoes, "smoked streaky bacon" with bacon. The
+ * end of a name usually says what it is, so the last words count first.
+ * Falls back to "other".
+ */
+export function guessCategory(
+  name: string,
+  known: { keys: string[]; category: string }[],
+): string {
+  const words = cleanName(name).split(' ').filter(Boolean);
+  if (!words.length) return 'other';
+  const byKey = new Map<string, string>();
+  for (const k of known) {
+    if (k.category === 'other') continue;
+    for (const key of k.keys) if (!byKey.has(key)) byKey.set(key, k.category);
+  }
+  // Longest run of words first, and of equal runs the later one, since the
+  // end of a name usually says what it is: "tinned tomatoes, chopped" is
+  // tinned tomatoes, "fabric softener sheets" is fabric softener.
+  for (let len = words.length; len >= 1; len--) {
+    for (let start = words.length - len; start >= 0; start--) {
+      const phrase = words.slice(start, start + len);
+      if (len === 1 && phrase[0].length <= 2) continue;
+      const hit = byKey.get(normalItemKey(phrase.join(' ')));
+      if (hit) return hit;
+    }
+  }
+  return 'other';
 }

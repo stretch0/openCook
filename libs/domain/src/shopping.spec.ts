@@ -1,4 +1,11 @@
-import { combineAmounts, groupByAisle } from './shopping.js';
+import { CATALOGUE } from './catalogue.js';
+import { normalItemKey } from './items.js';
+import {
+  aisleOrder,
+  combineAmounts,
+  groupByAisle,
+  guessCategory,
+} from './shopping.js';
 
 describe('combineAmounts', () => {
   it('adds amounts in the same or compatible units', () => {
@@ -69,5 +76,44 @@ describe('groupByAisle', () => {
       ['Toiletries & health', ['soap']],
       ['Other', ['thing']],
     ]);
+  });
+});
+
+describe('aisle order', () => {
+  it('fills in a partial household order', () => {
+    const order = aisleOrder(['frozen', 'nonsense', 'produce', 'frozen']);
+    expect(order.slice(0, 3)).toEqual(['frozen', 'produce', 'meat']);
+    expect(order).toHaveLength(12);
+  });
+
+  it('groups in the household order', () => {
+    const groups = groupByAisle(
+      [
+        { name: 'peas', category: 'frozen' },
+        { name: 'apples', category: 'produce' },
+      ],
+      ['frozen'],
+    );
+    expect(groups.map((g) => g.category)).toEqual(['frozen', 'produce']);
+  });
+});
+
+describe('guessCategory', () => {
+  const known = CATALOGUE.map((c) => ({
+    keys: [c.name, ...c.aliases].map(normalItemKey),
+    category: c.category,
+  }));
+
+  it.each([
+    ['cherry vine tomatoes', 'produce'],
+    ['smoked streaky bacon', 'meat'],
+    ['Greek-style natural yoghurt', 'dairy'],
+    ['sparkling elderflower water', 'drinks'],
+    ['tinned tomatoes, chopped', 'pantry'],
+    ['wholemeal pitta', 'bakery'],
+    ['fabric softener sheets', 'household'],
+    ['xylophone', 'other'],
+  ])('puts %s in %s', (name, category) => {
+    expect(guessCategory(name, known)).toBe(category);
   });
 });

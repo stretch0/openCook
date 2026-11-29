@@ -35,3 +35,8 @@ export type InvitePreview = z.infer<typeof invitePreviewSchema>;
 export const joinHouseholdSchema = z.object({
   code: z.string().min(1).max(100),
 });
+
+export const aisleOrderSchema = z.object({
+  /** Section keys in the order they come in the shop; missing ones go last. */
+  order: z.array(z.string().max(40)).max(50),
+});

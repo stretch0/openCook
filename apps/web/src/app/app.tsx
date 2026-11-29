@@ -16,6 +16,7 @@ import { RecipePage } from '../pages/recipe';
 import { RecipeEditPage } from '../pages/recipe-edit';
 import { RecipesPage } from '../pages/recipes';
 import { RegisterPage } from '../pages/register';
+import { ShopPage } from '../pages/shop';
 import { SettingsPage } from '../pages/settings';
 
 function RequireUser({ admin = false }: { admin?: boolean }) {
@@ -53,6 +54,8 @@ export function App() {
         <Route element={<RequireUser />}>
           <Route path="recipes/:id/cook" element={<CookPage />} />
           <Route path="connect" element={<ConnectPage />} />
+          <Route path="list/shop" element={<ShopPage />} />
+          <Route path="list/:listId/shop" element={<ShopPage />} />
           <Route element={<Layout />}>
             <Route index element={<RecipesPage />} />
             <Route path="discover" element={<DiscoverPage />} />

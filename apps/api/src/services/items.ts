@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { type Db, schema } from '@opencook/db';
 import {
   CATALOGUE,
+  guessCategory,
   type ItemCandidate,
   matchItem,
   normalItemKey,
@@ -156,6 +157,12 @@ export function resolveItems(
 ): (ResolvedItem | null)[] {
   const { list, rows } = candidates(db, householdId);
   const created = new Map<string, Item>();
+  let knownCache: { keys: string[]; category: string }[] | null = null;
+  const known = () =>
+    (knownCache ??= list.map((c) => ({
+      keys: c.keys,
+      category: rows.get(c.id)?.category ?? 'other',
+    })));
   return names.map((name) => {
     const key = normalItemKey(name);
     if (!key) return null;
@@ -172,7 +179,12 @@ export function resolveItems(
     }
     const [row] = db
       .insert(schema.item)
-      .values({ householdId, name: name.trim(), normalKey: key })
+      .values({
+        householdId,
+        name: name.trim(),
+        normalKey: key,
+        category: guessCategory(name, known()),
+      })
       .returning()
       .all();
     const item = toItem(row);

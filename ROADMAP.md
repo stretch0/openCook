@@ -49,6 +49,13 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 - ✅ MCP: `get_meal_plan`, `add_to_meal_plan`, `update_meal_plan_entry`, `remove_from_meal_plan`, `preview_shopping`, `add_needed_to_shopping_list`, `get_pantry`, `update_pantry`, `get_restock_suggestions`, with `plan:*` and `pantry:*` scopes
 - ✅ **Sign in from claude.ai and ChatGPT**: openCook is its own OAuth 2.1 server for `/mcp` (protected resource and server discovery, dynamic client registration and client ID metadata documents, PKCE S256 only, tokens for the `/mcp` resource, a consent screen that lets you untick permissions, hour-long access tokens and rotating refresh tokens where a replayed one ends the connection, revocation, and "Connected apps" in Settings)
 
+## Shopping by section ✅
+
+- ✅ The household's own section order (the order you walk round your shop), set from the list and shared
+- ✅ Shopping mode: one section at a time in big type, the screen kept on, tick to put in the trolley with Undo, sections that finish move you on, live with a partner's changes
+- ✅ New items get a section guessed from known items ("cherry vine tomatoes" goes in Fruit & veg) instead of Other
+- Later: your own sections (e.g. "Deli counter"), and an order per shop
+
 ## M4 – Social
 
 - Profiles, follow other cooks, a feed of recipes from people you follow

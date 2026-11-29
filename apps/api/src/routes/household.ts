@@ -1,9 +1,15 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
-import { joinHouseholdSchema, updateHouseholdSchema } from '@opencook/schemas';
+import {
+  aisleOrderSchema,
+  joinHouseholdSchema,
+  updateHouseholdSchema,
+} from '@opencook/schemas';
 import { type AuthedEnv, requireUser } from '../context.js';
 import {
   createHouseholdInvite,
+  getAisleOrder,
+  setAisleOrder,
   getHousehold,
   joinHousehold,
   leaveHousehold,
@@ -25,6 +31,19 @@ export const householdRoutes = new Hono<AuthedEnv>()
         c.req.valid('json').name,
       ),
     ),
+  )
+  /** The order of the shop's sections, used to sort the list. */
+  .get('/aisles', (c) =>
+    c.json({ order: getAisleOrder(c.get('db'), viewerOf(c).householdId) }),
+  )
+  .put('/aisles', zValidator('json', aisleOrderSchema), (c) =>
+    c.json({
+      order: setAisleOrder(
+        c.get('db'),
+        viewerOf(c).householdId,
+        c.req.valid('json').order,
+      ),
+    }),
   )
   .post('/invites', (c) => {
     const v = viewerOf(c);

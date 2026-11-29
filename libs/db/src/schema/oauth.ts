@@ -13,7 +13,9 @@ export const oauthClient = sqliteTable('oauth_client', {
   kind: text('kind', { enum: ['registered', 'metadata_document'] }).notNull(),
   name: text('name').notNull(),
   /** Where the app may send people back to; exact matches only. */
-  redirectUris: text('redirect_uris', { mode: 'json' }).$type<string[]>().notNull(),
+  redirectUris: text('redirect_uris', { mode: 'json' })
+    .$type<string[]>()
+    .notNull(),
   uri: text('uri'),
   logoUri: text('logo_uri'),
   /** For metadata documents: when it was last fetched. */

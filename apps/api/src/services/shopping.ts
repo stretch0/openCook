@@ -28,6 +28,7 @@ import type {
   UpdateListItem,
 } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
+import { getAisleOrder } from './households.js';
 import { listChanged } from './events.js';
 import { categoriesFor, resolveItems, setItemCategory } from './items.js';
 import { type Viewer, getRecipe } from './recipes.js';
@@ -201,6 +202,7 @@ export function getList(db: Db, viewer: Viewer, listId: string): ShoppingList {
     id: list.id,
     name: list.name,
     kind: list.kind,
+    aisleOrder: getAisleOrder(db, viewer.householdId),
     items: toListItems(db, viewer.householdId, open),
     recentlyBought: toListItems(db, viewer.householdId, recent),
   };

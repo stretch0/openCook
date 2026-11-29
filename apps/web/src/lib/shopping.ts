@@ -227,3 +227,15 @@ export function useHouseholdChange() {
     onSuccess: () => queryClient.invalidateQueries(),
   });
 }
+
+export function useSaveAisleOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (order: string[]) =>
+      api('/household/aisles', z.object({ order: z.array(z.string()) }), {
+        method: 'PUT',
+        body: json({ order }),
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['list'] }),
+  });
+}
