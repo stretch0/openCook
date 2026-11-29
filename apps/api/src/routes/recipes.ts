@@ -9,6 +9,7 @@ import {
   recipeListQuerySchema,
   recipeToListSchema,
   setRecipeImageSchema,
+  setVisibilitySchema,
   updateRecipeSchema,
 } from '@opencook/schemas';
 import { type AuthedEnv, requireUser } from '../context.js';
@@ -23,6 +24,7 @@ import {
   logCooked,
   setNote,
   setRecipeImage,
+  setVisibility,
   updateRecipe,
 } from '../services/recipes.js';
 import { addRecipeToList } from '../services/shopping.js';
@@ -76,6 +78,16 @@ export const recipeRoutes = new Hono<AuthedEnv>()
         viewerOf(c),
         c.req.param('id'),
         c.req.valid('json').imageId,
+      ),
+    ),
+  )
+  .put('/:id/visibility', zValidator('json', setVisibilitySchema), (c) =>
+    c.json(
+      setVisibility(
+        c.get('db'),
+        viewerOf(c),
+        c.req.param('id'),
+        c.req.valid('json').visibility,
       ),
     ),
   )

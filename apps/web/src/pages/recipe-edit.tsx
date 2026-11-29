@@ -362,9 +362,9 @@ function RecipeForm({
             >
               <option value="private">Only me</option>
               <option value="unlisted">
-                Anyone with the link (signed in here)
+                Anyone with the link (no account needed)
               </option>
-              <option value="public">Everyone on this instance</option>
+              <option value="public">Anyone, and listed in Discover</option>
             </select>
           </Field>
           <Field label="Source" id="sourceUrl">

@@ -94,6 +94,8 @@ Try: _"Plan dinners Monday to Friday from my recipes, nothing too long on weekda
 
 ## Saving recipes from social media
 
+Recipes that aren't private come with a `share_url`: a page anyone can open without an account. Ask _"send me a link to the dal for my sister"_ and the assistant will offer to make it shareable first.
+
 With photo search on, try _"give my recipes without a photo a nice picture"_: `search_recipes` says which have one (`has_photo`).
 
 Most recipe websites publish their recipe in a structured form, which `import_recipe_from_url` reads directly. Instagram, TikTok and YouTube usually don't: there, the tool returns the post's caption and page text, and the assistant reads the recipe out of it and saves it with `create_recipe`. If the page needs a login, paste the caption into the chat instead.

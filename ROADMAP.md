@@ -68,11 +68,17 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 - ✅ "Find a photo" from Pexels with an optional free key: a copy is kept on your server, the photographer is credited under it; from the recipe page or the editor
 - ✅ MCP: `find_recipe_photos`, `set_recipe_photo`, and `has_photo` in search results, so an assistant can fill in pictures for you
 
+## Sharing recipes by link ✅
+
+- ✅ `/r/<id>`: a page for recipes shared with "anyone with the link" or public, readable signed out, rendered by the server (fast, works without JavaScript, prints cleanly), with a servings stepper
+- ✅ schema.org Recipe JSON-LD, so any openCook or recipe app imports it by link; Open Graph tags for previews in chats; "anyone with the link" pages ask search engines not to index them
+- ✅ Share sheet: choose who can open the link, then share, copy or preview it; "Stop sharing" makes the link stop working
+- ✅ MCP: `share_url` on recipes that aren't private
+
 ## M4 – Social
 
 - Profiles, follow other cooks, a feed of recipes from people you follow
 - Compare a copy with its original
-- Public recipe pages that work signed out, with schema.org JSON-LD, so any openCook (or any recipe app) can import them by link
 
 ## M5 – Federation
 

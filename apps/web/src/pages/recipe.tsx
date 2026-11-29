@@ -17,6 +17,7 @@ import { formatAgo, formatMinutes } from '../lib/format';
 import { useAddPlanEntry } from '../lib/planner';
 import { Sheet } from '../components/sheet';
 import { PhotoCredit, PhotoSearchSheet } from '../components/photo-search';
+import { ShareSheet } from '../components/share-sheet';
 import { useInstance, useMe } from '../lib/queries';
 import { useRecipeToList } from '../lib/shopping';
 import {
@@ -122,7 +123,11 @@ export function RecipePage() {
               : null,
             recipe.cuisine,
             !recipe.mine ? `by ${recipe.owner.name}` : null,
-            recipe.visibility !== 'private' ? recipe.visibility : null,
+            recipe.visibility === 'unlisted'
+              ? 'shared by link'
+              : recipe.visibility === 'public'
+                ? 'public'
+                : null,
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -376,6 +381,7 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
   const cooked = useLogCooked(recipe.id);
   const [shopping, setShopping] = useState(false);
   const [planning, setPlanning] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   return (
     <div className="space-y-2">
@@ -475,21 +481,19 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
             Copy to my recipes
           </button>
         )}
-        {recipe.visibility !== 'private' &&
-          typeof navigator.share === 'function' && (
-            <button
-              type="button"
-              className="text-brand-600"
-              onClick={() =>
-                void navigator
-                  .share({ title: recipe.title, url: window.location.href })
-                  .catch(() => undefined)
-              }
-            >
-              Share
-            </button>
-          )}
+        {(recipe.mine || recipe.visibility !== 'private') && (
+          <button
+            type="button"
+            className="text-brand-600"
+            onClick={() => setSharing(true)}
+          >
+            Share
+          </button>
+        )}
       </div>
+      {sharing && (
+        <ShareSheet recipe={recipe} onClose={() => setSharing(false)} />
+      )}
     </div>
   );
 }

@@ -655,3 +655,18 @@ export function setRecipeImage(
     .run();
   return getRecipe(db, viewer, id);
 }
+
+/** Changes only who can open a recipe (e.g. from the share sheet). */
+export function setVisibility(
+  db: Db,
+  viewer: Viewer,
+  id: string,
+  visibility: Recipe['visibility'],
+): Recipe {
+  const current = loadOwned(db, viewer, id);
+  db.update(schema.recipe)
+    .set({ visibility, revision: current.revision + 1 })
+    .where(eq(schema.recipe.id, id))
+    .run();
+  return getRecipe(db, viewer, id);
+}

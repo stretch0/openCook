@@ -85,6 +85,9 @@ export const recipeInputSchema = z.object({
 });
 export type RecipeInput = z.input<typeof recipeInputSchema>;
 
+/** Change just who can open a recipe. */
+export const setVisibilitySchema = z.object({ visibility: visibilitySchema });
+
 export const updateRecipeSchema = recipeInputSchema.extend({
   /** The revision being edited. A newer one on the server means a conflict. */
   expectedRevision: z.number().int().positive().optional(),
