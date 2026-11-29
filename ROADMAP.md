@@ -52,7 +52,7 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 ## Planning by the week ✅
 
 - ✅ The plan is the meals you mean to cook this week, not a timetable: decide on the night. A day is optional ("Sunday roast")
-- ✅ "+ This week" on every recipe card, with a bar showing how many meals are planned and the way to shop for them
+- ✅ "Plan the week" on the recipes list: a picking mode where tapping a recipe ticks it for this week (the list stays clean otherwise), and a bar showing how many meals are planned with the way to shop for them
 - ✅ The Plan tab opens on this week; next weeks to plan ahead, earlier weeks to look back (read-only)
 
 ## Shopping by section ✅

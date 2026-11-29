@@ -253,13 +253,17 @@ test.describe('meal plan', () => {
       },
     });
     expect(created.ok()).toBe(true);
-    // Plan it for this week straight from the recipes list.
+    // Plan it for this week from the recipes list, in picking mode.
     await page.goto('/');
-    await page
-      .getByRole('button', { name: 'Add Tomato spaghetti to this week' })
-      .click();
+    await page.getByRole('button', { name: 'Plan the week' }).click();
+    await expect(page.getByText("Pick this week's meals")).toBeVisible();
+    const card = page.getByRole('button', { name: /Tomato spaghetti/ });
+    await card.click();
+    await expect(card).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Done' }).click();
+    // Out of picking mode, cards open recipes again.
     await expect(
-      page.getByRole('button', { name: 'Take Tomato spaghetti off this week' }),
+      page.getByRole('link', { name: /Tomato spaghetti/ }),
     ).toBeVisible();
     await page.getByRole('link', { name: /meals? this week/ }).click();
     await expect(
