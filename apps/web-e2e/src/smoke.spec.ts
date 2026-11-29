@@ -117,6 +117,35 @@ test.describe('signed in', () => {
     ).toBeVisible();
   });
 
+  test('shares a recipe with someone who has no account', async ({
+    page,
+    browser,
+  }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: /Weeknight red lentil dal/ }).click();
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    await page.getByRole('button', { name: 'Anyone with the link' }).click();
+    const link = await page.getByLabel('Link').inputValue();
+    expect(link).toMatch(/\/r\/[\w-]+$/);
+
+    const stranger = await browser.newContext();
+    const shared = await stranger.newPage();
+    await shared.goto(link);
+    await expect(
+      shared.getByRole('heading', { name: 'Weeknight red lentil dal' }),
+    ).toBeVisible();
+    await expect(shared.getByText('200 g', { exact: true }).first()).toBeVisible();
+    await shared.getByRole('link', { name: 'More servings' }).click();
+    await expect(shared.getByText('300 g', { exact: true }).first()).toBeVisible();
+
+    await page.getByRole('button', { name: /Stop sharing/ }).click();
+    await shared.goto(link);
+    await expect(
+      shared.getByRole('heading', { name: 'Recipe not found' }),
+    ).toBeVisible();
+    await stranger.close();
+  });
+
   test('creates a token for an AI assistant', async ({ page }) => {
     await page.goto('/settings');
     await page.getByLabel('New token name').fill('Claude');

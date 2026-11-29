@@ -10,6 +10,7 @@ import {
   type RecipeInput,
   type RecipeListQuery,
   type UpdateRecipe,
+  type Visibility,
   cookLogEntrySchema,
   imageSchema,
   importResultSchema,
@@ -165,6 +166,19 @@ export function useSetRecipeImage(id: string) {
       api(`/recipes/${id}/image`, recipeSchema, {
         method: 'PUT',
         body: json({ imageId }),
+      }),
+    onSuccess: () => invalidate(id),
+  });
+}
+
+/** Changes who can open a recipe. */
+export function useSetVisibility(id: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (visibility: Visibility) =>
+      api(`/recipes/${id}/visibility`, recipeSchema, {
+        method: 'PUT',
+        body: json({ visibility }),
       }),
     onSuccess: () => invalidate(id),
   });

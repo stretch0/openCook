@@ -114,6 +114,10 @@ Recipes without a photo show a drawing chosen by `recipeKind` (in `libs/domain`)
 
 With `PEXELS_API_KEY` set, `GET /api/photos/search` searches [Pexels](https://www.pexels.com/api/) and `POST /api/photos/use` takes a photo id, looks the photo up again (so the browser can't hand us an arbitrary link), downloads it from `images.pexels.com` only, and stores it like an upload with the photographer's name and links, which are shown under it. Pexels' licence allows keeping a copy, so photos keep working offline. (Unsplash was considered, but its API terms require loading photos from its servers.) `PUT /api/recipes/:id/image` changes just a recipe's photo.
 
+## Shared recipe pages
+
+`GET /r/:id` (`routes/shared.ts`, `services/public-page.ts`) renders an unlisted or public recipe as plain HTML for anyone, signed in or not; private recipes are a 404. It's server-rendered rather than part of the web app so it loads fast, shows link previews (Open Graph) and carries schema.org `Recipe` JSON-LD, which `libs/recipe-import` (and other recipe apps) read back, so another openCook imports it by link; a test checks that round trip. `?servings=` scales it without JavaScript. Unlisted pages send `noindex`. Everything people typed is HTML-escaped, and the JSON-LD escapes `<` so a title can't close its script tag. The service worker leaves `/r/` to the server.
+
 ## Importing recipes
 
 `libs/recipe-import` fetches a page and reads its schema.org `Recipe` (inside `@graph`, arrays, `HowToSection`s…). Nearly every recipe site publishes one, so no AI is needed for websites. When there isn't one (often social media), it returns the page's caption and text for an AI assistant to read; the assistant then calls `create_recipe`.

@@ -18,6 +18,7 @@ import { listRoutes, purchaseRoutes } from './routes/lists.js';
 import { pantryRoutes, planRoutes } from './routes/plan.js';
 import { imageRoutes } from './routes/images.js';
 import { photoRoutes } from './routes/photos.js';
+import { sharedRecipeRoutes } from './routes/shared.js';
 import { instanceRoutes } from './routes/instance.js';
 import { itemRoutes } from './routes/items.js';
 import { mcpRoutes } from './routes/mcp.js';
@@ -54,7 +55,7 @@ export function createApp({
     c.set('config', config);
     await next();
   });
-  for (const path of ['/mcp', '/oauth/*', '/.well-known/*']) {
+  for (const path of ['/mcp', '/oauth/*', '/.well-known/*', '/r/*']) {
     app.use(path, async (c, next) => {
       c.set('user', null);
       c.set('db', db);
@@ -96,6 +97,7 @@ export function createApp({
   app.route('/mcp', mcpRoutes(photoFetch));
   app.route('/oauth', oauthRoutes());
   app.route('/.well-known', wellKnownRoutes);
+  app.route('/r', sharedRecipeRoutes);
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
 
   if (config.webDir && indexHtml !== undefined) {

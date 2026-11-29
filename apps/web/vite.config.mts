@@ -57,6 +57,8 @@ export default defineConfig(() => ({
           /^\/mcp/,
           /^\/oauth\//,
           /^\/\.well-known\//,
+          // Shared recipe pages, rendered by the server.
+          /^\/r\//,
         ],
         runtimeCaching: [
           {

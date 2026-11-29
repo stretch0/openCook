@@ -68,6 +68,7 @@ export const INSTRUCTIONS = `openCook is the user's self-hosted recipe book.
 - When the user shares a link, call import_recipe_from_url first. If it finds a recipe, show the user the title and ingredients and save it with create_recipe once they agree. If it finds no structured recipe (often social media posts), read page_text yourself and pass the recipe you find to create_recipe.
 - Ingredients can be plain lines like "200 g butter, softened": openCook parses the amount, unit and preparation, so amounts scale when the user changes servings. Write one ingredient per line with its amount first.
 - Write amounts in steps with units ("add 200 g flour") so they scale too.
+- To share a recipe with someone, give them its share_url. A private recipe has none: ask the user before changing it to unlisted (anyone with the link) with update_recipe.
 - Ask before deleting anything.
 - Shopping list: the household shares one ongoing list. Add plain lines like "2 x milk" or "500 g mince"; openCook matches names to items it knows and adds amounts to lines already there. When a result says match "new" and has suggestions, ask the user whether they meant one of them (merge_items teaches openCook for next time).
 - When the user says what they're cooking, use add_recipe_to_shopping_list with the servings they mention. It leaves out optional and "to taste" ingredients; ask about things they probably already have (spices, oil, salt) before adding them.
@@ -108,6 +109,9 @@ export function presentRecipe(
   return {
     id: recipe.id,
     url: `${origin}/recipes/${recipe.id}`,
+    /** Opens signed out, for sharing; only when the recipe isn't private. */
+    share_url:
+      recipe.visibility === 'private' ? null : `${origin}/r/${recipe.id}`,
     title: recipe.title,
     description: recipe.description,
     servings: target,
