@@ -11,3 +11,4 @@ export * from './recipe-kind.js';
 export * from './social.js';
 export * from './collections.js';
 export * from './sections.js';
+export * from './username.js';

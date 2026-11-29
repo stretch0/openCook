@@ -59,6 +59,10 @@ export default defineConfig(() => ({
           /^\/\.well-known\//,
           // Shared recipe pages, rendered by the server.
           /^\/r\//,
+          // The fediverse: actors, inboxes, profiles and NodeInfo.
+          /^\/ap\//,
+          /^\/@/,
+          /^\/nodeinfo\//,
         ],
         runtimeCaching: [
           {

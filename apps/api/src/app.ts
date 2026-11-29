@@ -20,6 +20,14 @@ import { listRoutes, purchaseRoutes } from './routes/lists.js';
 import { pantryRoutes, planRoutes } from './routes/plan.js';
 import { imageRoutes } from './routes/images.js';
 import { photoRoutes } from './routes/photos.js';
+import { federation } from '@fedify/hono';
+import {
+  type FederationOptions,
+  createOpenCookFederation,
+} from './federation/federation.js';
+import { publishRecipes } from './federation/publish.js';
+import { DbKvStore, DbMessageQueue } from './federation/store.js';
+import { fediverseRoutes, profilePageRoutes } from './routes/fediverse.js';
 import { sharedRecipeRoutes } from './routes/shared.js';
 import { instanceRoutes } from './routes/instance.js';
 import { itemRoutes } from './routes/items.js';
@@ -37,6 +45,7 @@ export function createApp({
   config,
   clientFetch,
   photoFetch,
+  federation: federationOptions = {},
 }: {
   db: Db;
   auth: Auth;
@@ -45,10 +54,31 @@ export function createApp({
   clientFetch?: typeof fetch;
   /** How the photo library is reached; for tests. */
   photoFetch?: typeof fetch;
+  /**
+   * Federation settings, for tests: `queue: false` delivers during the
+   * request instead of from the database queue.
+   */
+  federation?: Partial<Omit<FederationOptions, 'kv' | 'queue'>> & {
+    queue?: false;
+  };
 }) {
   const app = new Hono<AppEnv>();
   const indexHtml = config.webDir ? readIndexHtml(config.webDir) : undefined;
   app.use('*', securityHeaders(config, indexHtml));
+
+  // ActivityPub: WebFinger, NodeInfo, actors, inboxes. Fedify answers only
+  // its own paths and passes everything else on.
+  const { queue, ...fedOptions } = federationOptions;
+  const fed = createOpenCookFederation(db, config, {
+    kv: new DbKvStore(db),
+    queue: queue === false ? undefined : new DbMessageQueue(db),
+    ...fedOptions,
+  });
+  publishRecipes(fed, db, config);
+  app.use(
+    '*',
+    federation(fed, () => undefined),
+  );
 
   if (config.logRequests) app.use(logger());
 
@@ -59,7 +89,14 @@ export function createApp({
     c.set('config', config);
     await next();
   });
-  for (const path of ['/mcp', '/oauth/*', '/.well-known/*', '/r/*']) {
+  for (const path of [
+    '/mcp',
+    '/oauth/*',
+    '/.well-known/*',
+    '/r/*',
+    '/@*',
+    '/ap/*',
+  ]) {
     app.use(path, async (c, next) => {
       c.set('user', null);
       c.set('db', db);
@@ -107,6 +144,8 @@ export function createApp({
   app.route('/oauth', oauthRoutes());
   app.route('/.well-known', wellKnownRoutes);
   app.route('/r', sharedRecipeRoutes);
+  app.route('/api/fediverse', fediverseRoutes);
+  app.route('/', profilePageRoutes);
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
 
   if (config.webDir && indexHtml !== undefined) {

@@ -90,7 +90,11 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 
 ## M5 – Federation
 
-- ActivityPub via [Fedify](https://fedify.dev): first publish-only (follow `@you@cook.example` from Mastodon and see recipes), then follow and copy recipes from other openCook instances
+ActivityPub via [Fedify](https://fedify.dev).
+
+- ✅ **Publish** (step 1): turn it on in Settings and pick a handle; people on Mastodon and other fediverse apps follow `@you@cook.example` and see your public recipes as posts (title, description, timings, photo, hashtags and a link to the full recipe). Editing a public recipe updates the post; making it private or deleting it removes it. Follows are accepted and listed with your followers; a public profile at `/@you`; WebFinger and NodeInfo; deliveries queued in the database so they survive restarts
+- Next (step 2): follow cooks on other openCook servers and Mastodon from openCook, their recipes in your Following feed, and copy them into your own book
+- Later: likes and replies from Mastodon shown on the recipe
 
 ## Later
 

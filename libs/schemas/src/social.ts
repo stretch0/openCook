@@ -6,6 +6,10 @@ export const cookSchema = z.object({
   id: z.string(),
   name: z.string(),
   bio: z.string().nullable(),
+  /** Someone on another server (Mastodon…): their handle and profile page. */
+  remote: z
+    .object({ handle: z.string().nullable(), url: z.string().nullable() })
+    .nullish(),
 });
 export type Cook = z.infer<typeof cookSchema>;
 

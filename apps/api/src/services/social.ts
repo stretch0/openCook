@@ -162,19 +162,50 @@ export function unfollowCook(db: Db, viewer: Viewer, ref: string): FollowState {
   return { followedByMe: false, followers: followerCount(db, cook.id) };
 }
 
-/** Who follows the viewer, newest first. Only ever the viewer's own. */
+/**
+ * Who follows the viewer, newest first, here and on other servers. Only
+ * ever the viewer's own.
+ */
 export function listFollowers(db: Db, viewer: Viewer): Cook[] {
-  return db
+  const local = db
     .select({
       id: schema.user.id,
       name: schema.user.name,
       bio: schema.user.bio,
+      at: schema.follow.createdAt,
     })
     .from(schema.follow)
     .innerJoin(schema.user, eq(schema.user.id, schema.follow.followerId))
     .where(and(eq(schema.follow.followeeId, viewer.userId), accepted))
-    .orderBy(desc(schema.follow.createdAt))
-    .all();
+    .all()
+    .map(({ at, ...cook }) => ({ cook: cook as Cook, at }));
+  const remote = db
+    .select({
+      uri: schema.remoteActor.uri,
+      name: schema.remoteActor.name,
+      handle: schema.remoteActor.handle,
+      url: schema.remoteActor.url,
+      at: schema.follow.createdAt,
+    })
+    .from(schema.follow)
+    .innerJoin(
+      schema.remoteActor,
+      eq(schema.remoteActor.uri, schema.follow.followerActorUri),
+    )
+    .where(and(eq(schema.follow.followeeId, viewer.userId), accepted))
+    .all()
+    .map((r) => ({
+      cook: {
+        id: r.uri,
+        name: r.name ?? r.handle ?? new URL(r.uri).host,
+        bio: null,
+        remote: { handle: r.handle, url: r.url ?? r.uri },
+      } as Cook,
+      at: r.at,
+    }));
+  return [...local, ...remote]
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+    .map((x) => x.cook);
 }
 
 /** Who the viewer follows, newest first. */

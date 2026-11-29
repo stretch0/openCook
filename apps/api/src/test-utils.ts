@@ -18,7 +18,12 @@ export function setup(
   {
     clientFetch,
     photoFetch,
-  }: { clientFetch?: typeof fetch; photoFetch?: typeof fetch } = {},
+    federation,
+  }: {
+    clientFetch?: typeof fetch;
+    photoFetch?: typeof fetch;
+    federation?: Parameters<typeof createApp>[0]['federation'];
+  } = {},
 ): {
   app: ReturnType<typeof createApp>;
   db: Db;
@@ -40,6 +45,8 @@ export function setup(
     config,
     clientFetch,
     photoFetch,
+    // Deliver during the request, so tests can see what was sent.
+    federation: { queue: false, ...federation },
   });
   return { app, db, config };
 }

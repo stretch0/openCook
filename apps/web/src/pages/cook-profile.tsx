@@ -167,18 +167,32 @@ function CooksSheet({
         <ul className="divide-y divide-stone-200 dark:divide-stone-800">
           {cooks.map((c) => (
             <li key={c.id}>
-              <Link
-                to={`/cooks/${c.id}`}
-                onClick={onClose}
-                className="block py-2"
-              >
-                <span className="font-medium">{c.name}</span>
-                {c.bio && (
+              {c.remote ? (
+                <a
+                  href={c.remote.url ?? c.id}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="block py-2"
+                >
+                  <span className="font-medium">{c.name}</span>
                   <span className="block truncate text-sm text-stone-500">
-                    {c.bio}
+                    {c.remote.handle ?? new URL(c.id).host} · on another server
                   </span>
-                )}
-              </Link>
+                </a>
+              ) : (
+                <Link
+                  to={`/cooks/${c.id}`}
+                  onClick={onClose}
+                  className="block py-2"
+                >
+                  <span className="font-medium">{c.name}</span>
+                  {c.bio && (
+                    <span className="block truncate text-sm text-stone-500">
+                      {c.bio}
+                    </span>
+                  )}
+                </Link>
+              )}
             </li>
           ))}
         </ul>
