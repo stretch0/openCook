@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { z } from 'zod';
 import type { TokenScope } from '@opencook/schemas';
 import { AuthCard, FormError } from '../components/auth-card';
-import { SCOPE_LABELS } from '../components/api-tokens';
+import { SCOPE_LABELS } from '../components/ai-assistants';
 import { api } from '../lib/api';
 import { useMe } from '../lib/queries';
 

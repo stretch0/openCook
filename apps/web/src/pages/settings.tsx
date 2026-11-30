@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { BIO_MAX, meSchema, type UpdateMe } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
 import { InstallButton } from '../components/install-button';
-import { ApiTokens } from '../components/api-tokens';
+import { AiAssistants } from '../components/ai-assistants';
 import { HouseholdSettings } from '../components/household-settings';
 import { RecipeTransfer } from '../components/recipe-transfer';
 import { FediverseSettings } from '../components/fediverse-settings';
@@ -146,7 +146,7 @@ export function SettingsPage() {
 
       <FediverseSettings />
 
-      <ApiTokens />
+      <AiAssistants />
 
       <Passkeys />
 

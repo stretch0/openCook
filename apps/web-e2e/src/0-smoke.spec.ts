@@ -151,22 +151,29 @@ test.describe('signed in', () => {
     await stranger.close();
   });
 
-  test('creates a token for an AI assistant', async ({ page }) => {
+  test('offers the connector address and an Add to Claude link', async ({
+    page,
+  }) => {
     await page.goto('/settings');
-    // The connector address comes first; tokens are tucked away.
-    await expect(page.getByText(/\/mcp$/).first()).toBeVisible();
-    await page
-      .getByText('Advanced: tokens for Claude Code and scripts')
-      .click();
-    await page.getByLabel('Name (optional)').fill('Claude');
-    await page.getByRole('button', { name: 'Create token' }).click();
-    await expect(
-      page.getByText("Copy your token now. It won't be shown again."),
-    ).toBeVisible();
-    const token = await page
-      .locator('code', { hasText: /^ock_/ })
-      .first()
-      .textContent();
+    const origin = new URL(page.url()).origin;
+    const card = page.locator('section', {
+      has: page.getByRole('heading', { name: 'AI assistants' }),
+    });
+    await expect(card.getByText(`${origin}/mcp`)).toBeVisible();
+    const add = card.getByRole('link', { name: 'Add to Claude' });
+    const href = new URL((await add.getAttribute('href')) as string);
+    expect(href.origin + href.pathname).toBe(
+      'https://claude.ai/customize/connectors',
+    );
+    expect(href.searchParams.get('modal')).toBe('add-custom-connector');
+    expect(href.searchParams.get('connectorUrl')).toBe(`${origin}/mcp`);
+    await expect(card.getByText('Nothing connected yet.')).toBeVisible();
+
+    // Scripts can still use a token made through the API.
+    const created = await page.request.post('/api/tokens', {
+      data: { scopes: ['recipes:read'] },
+    });
+    const { token } = (await created.json()) as { token: string };
 
     // The token works against the MCP endpoint.
     const res = await page.request.post('/mcp', {
