@@ -1,4 +1,5 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { RemoteRecipePage } from '../pages/remote-recipe';
 import { FormHint } from '../components/form-hint';
 import { Layout } from '../components/layout';
 import { UpdatePrompt } from '../components/update-prompt';
@@ -66,6 +67,7 @@ export function App() {
             <Route index element={<RecipesPage />} />
             <Route path="discover" element={<DiscoverPage />} />
             <Route path="cooks/:id" element={<CookProfilePage />} />
+            <Route path="remote/:id" element={<RemoteRecipePage />} />
             <Route path="plan" element={<PlanPage />} />
             <Route path="pantry" element={<PantryPage />} />
             <Route path="list" element={<ListPage />} />

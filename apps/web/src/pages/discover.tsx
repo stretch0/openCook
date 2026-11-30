@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FollowElsewhere } from '../components/follow-elsewhere';
 import { useSearchParams } from 'react-router-dom';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
@@ -84,8 +85,10 @@ function Following() {
   return (
     <>
       <p className="text-sm text-stone-500">
-        New public recipes from cooks you follow, newest first.
+        New public recipes from cooks you follow, here and on other servers,
+        newest first.
       </p>
+      <FollowElsewhere />
       {feed.isPending ? (
         <p className="text-stone-500">Loading…</p>
       ) : feed.isError ? (

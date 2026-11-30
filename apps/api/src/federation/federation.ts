@@ -12,12 +12,15 @@ import {
 import {
   Accept,
   type Actor,
+  Create,
   Delete,
   Endpoints,
   Follow,
   Note,
   Person,
+  Reject,
   Undo,
+  Update,
   getActorHandle,
   isActor,
 } from '@fedify/fedify/vocab';
@@ -27,6 +30,12 @@ import type { Config } from '../config.js';
 import { version } from '../version.js';
 import { sharedRecipe } from '../services/public-page.js';
 import { recipeCreate, recipeNote } from './notes.js';
+import {
+  followAccepted,
+  followRejected,
+  forgetRemoteRecipe,
+  ingestNote,
+} from './remote.js';
 
 export type OpenCookFederation = Federation<void>;
 
@@ -358,9 +367,44 @@ export function createOpenCookFederation(
         )
         .run();
     })
+    .on(Accept, async (ctx, accept) => {
+      // A cook elsewhere accepted a follow from someone here.
+      if (!accept.actorId) return;
+      await followAccepted(
+        ctx,
+        db,
+        config,
+        accept.actorId.href,
+        accept.objectId?.href ?? null,
+      );
+    })
+    .on(Reject, (_ctx, reject) => {
+      if (!reject.actorId) return;
+      followRejected(db, reject.actorId.href, reject.objectId?.href ?? null);
+    })
+    .on(Create, async (_ctx, create) => {
+      if (!create.actorId) return;
+      const object = await create.getObject();
+      if (object instanceof Note) {
+        await ingestNote(db, config, object, create.actorId.href);
+      }
+    })
+    .on(Update, async (_ctx, update) => {
+      if (!update.actorId) return;
+      const object = await update.getObject();
+      if (object instanceof Note) {
+        await ingestNote(db, config, object, update.actorId.href);
+      }
+    })
     .on(Delete, (_ctx, del) => {
+      if (!del.actorId) return;
+      // A recipe deleted (or made private) on their server.
+      if (del.objectId && del.objectId.href !== del.actorId.href) {
+        forgetRemoteRecipe(db, del.objectId.href, del.actorId.href);
+        return;
+      }
       // An account deleted elsewhere: forget it and its follows.
-      if (!del.actorId || del.objectId?.href !== del.actorId.href) return;
+      if (del.objectId?.href !== del.actorId.href) return;
       db.delete(schema.follow)
         .where(eq(schema.follow.followerActorUri, del.actorId.href))
         .run();
