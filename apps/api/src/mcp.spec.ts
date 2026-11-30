@@ -176,6 +176,18 @@ describe('mcp', () => {
     ).toEqual([]);
   });
 
+  it('names a token after the day when it has no name', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const res = await send(app, cookie, 'POST', '/api/tokens', {
+      scopes: ['recipes:read'],
+    });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { name: string }).name).toMatch(
+      /^Token from \d{1,2} \w{3} \d{4}$/,
+    );
+  });
+
   it('lists and revokes tokens', async () => {
     const { app } = setup();
     const { cookie } = await signUp(app, 'cook@example.com');
