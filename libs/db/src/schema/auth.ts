@@ -28,6 +28,14 @@ export const user = sqliteTable('user', {
   timezone: text('timezone').notNull().default('UTC'),
   /** A short line about them, shown on their profile. */
   bio: text('bio'),
+  /**
+   * Their name in a fediverse handle (@username@host) and the /@username
+   * profile. Lowercase letters, digits and underscores; set when they turn
+   * federation on.
+   */
+  username: text('username').unique(),
+  /** Whether people on other servers (Mastodon…) may follow them. */
+  federated: integer('federated', { mode: 'boolean' }).notNull().default(false),
   ...timestamps,
 });
 

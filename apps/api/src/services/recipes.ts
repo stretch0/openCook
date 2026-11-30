@@ -28,6 +28,7 @@ import {
 } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
 import { imageCredit, imageUrl } from './images.js';
+import { recipeChanged } from './recipe-events.js';
 import { resolveItems } from './items.js';
 
 /** Who is asking: their account and the household they cook with. */
@@ -422,7 +423,14 @@ export async function createRecipe(
   db: Db,
   viewer: Viewer,
   raw: unknown,
-  { fetchImage }: { fetchImage?: ImageFetcher } = {},
+  {
+    fetchImage,
+    announce = true,
+  }: {
+    fetchImage?: ImageFetcher;
+    /** false: don't post it to followers elsewhere (e.g. importing a backup). */
+    announce?: boolean;
+  } = {},
 ): Promise<Recipe> {
   const input = recipeInputSchema.parse(raw);
   const imageId = await imageFor(db, viewer, input, fetchImage);
@@ -450,6 +458,15 @@ export async function createRecipe(
     writeChildren(tx, row.id, ingredients, steps);
     return row.id;
   });
+  if (announce) {
+    recipeChanged({
+      db,
+      recipeId: id,
+      ownerId: viewer.userId,
+      was: null,
+      now: input.visibility,
+    });
+  }
   return getRecipe(db, viewer, id);
 }
 
@@ -495,12 +512,26 @@ export async function updateRecipe(
       .run();
     writeChildren(tx, id, ingredients, steps);
   });
+  recipeChanged({
+    db,
+    recipeId: id,
+    ownerId: viewer.userId,
+    was: current.visibility,
+    now: input.visibility,
+  });
   return getRecipe(db, viewer, id);
 }
 
 export function deleteRecipe(db: Db, viewer: Viewer, id: string) {
-  loadOwned(db, viewer, id);
+  const row = loadOwned(db, viewer, id);
   db.delete(schema.recipe).where(eq(schema.recipe.id, id)).run();
+  recipeChanged({
+    db,
+    recipeId: id,
+    ownerId: viewer.userId,
+    was: row.visibility,
+    now: null,
+  });
 }
 
 /** Sets (or, with empty text, removes) the viewer's private note. */
@@ -653,6 +684,13 @@ export function setRecipeImage(
     .set({ imageId, revision: current.revision + 1 })
     .where(eq(schema.recipe.id, id))
     .run();
+  recipeChanged({
+    db,
+    recipeId: id,
+    ownerId: viewer.userId,
+    was: current.visibility,
+    now: current.visibility,
+  });
   return getRecipe(db, viewer, id);
 }
 
@@ -668,5 +706,12 @@ export function setVisibility(
     .set({ visibility, revision: current.revision + 1 })
     .where(eq(schema.recipe.id, id))
     .run();
+  recipeChanged({
+    db,
+    recipeId: id,
+    ownerId: viewer.userId,
+    was: current.visibility,
+    now: visibility,
+  });
   return getRecipe(db, viewer, id);
 }

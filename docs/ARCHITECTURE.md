@@ -133,6 +133,16 @@ Each person has a profile at `/cooks/:id`: their name, an optional bio (`user.bi
 
 The file is untrusted. `libs/recipe-import/src/zip.ts` is a small zip reader on `node:zlib`: it refuses encrypted, split and ZIP64 archives, skips unsafe paths (absolute, `..`), checks CRCs, and enforces 200 MB per upload, 10,000 entries, 25 MB per entry and 400 MB in total. Sizes are checked from the central directory before anything is decompressed, and decompression is capped at each entry's declared size, so zip and gzip bombs stop at once.
 
+## Federation (ActivityPub)
+
+openCook speaks ActivityPub through [Fedify](https://fedify.dev) (`apps/api/src/federation/`), mounted as Hono middleware that answers only its own paths. It's opt-in per person: Settings → Fediverse sets `user.federated` and a `user.username` (lowercase letters, digits, underscores; it can't change once people elsewhere follow it). Until then nothing about them is served.
+
+- **Discovery**: WebFinger maps `acct:username@host` (and `https://host/@username`) to the actor `/ap/users/<user id>`, a `Person` with RSA and Ed25519 keys (made on first use, kept in `actor_key`), inbox, outbox and followers. `/@username` is a server-rendered public profile listing their public recipes; the actor URL opened in a browser redirects there. NodeInfo is at `/nodeinfo/2.1`.
+- **Following**: the inbox (`/ap/users/<id>/inbox`, shared `/ap/inbox`; HTTP signatures checked by Fedify) accepts `Follow` at once, keeps the follower in `remote_actor` and a `follow` row with `follower_actor_uri`, and replies `Accept`. `Undo(Follow)` and an account's `Delete` remove them. The followers collection is used only for delivery and isn't served (who follows whom is private).
+- **Publishing**: recipe services emit a change (`services/recipe-events.ts`) with the visibility before and after; `federation/publish.ts` turns it into `Create` (made public), `Update` (a public recipe changed) or `Delete` (made private or deleted) of a `Note` at `/ap/recipes/<id>`, sent to followers' shared inboxes. The Note's HTML has the title, description, servings and time, a link to the shared page (`/r/<id>`, whose JSON-LD lets another openCook import it), the photo as an attachment and tags as hashtags. Imports from a backup don't announce.
+- **Storage**: Fedify's key–value store and message queue are tables in our SQLite (`fedify_kv`, `fedify_queue`; `federation/store.ts`), so deliveries and their retries survive Fly stopping the machine.
+- Turning it off removes followers elsewhere and makes the actor, profile and posts 404.
+
 ## Shared recipe pages
 
 `GET /r/:id` (`routes/shared.ts`, `services/public-page.ts`) renders an unlisted or public recipe as plain HTML for anyone, signed in or not; private recipes are a 404. It's server-rendered rather than part of the web app so it loads fast, shows link previews (Open Graph) and carries schema.org `Recipe` JSON-LD, which `libs/recipe-import` (and other recipe apps) read back, so another openCook imports it by link; a test checks that round trip. `?servings=` scales it without JavaScript. Unlisted pages send `noindex`. Everything people typed is HTML-escaped, and the JSON-LD escapes `<` so a title can't close its script tag. The service worker leaves `/r/` to the server.

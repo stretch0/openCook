@@ -28,7 +28,7 @@ export function shareUrl(origin: string, id: string) {
   return `${origin}/r/${id}`;
 }
 
-const esc = (s: string) =>
+export const esc = (s: string) =>
   s.replace(
     /[&<>"']/g,
     (c) =>
@@ -249,7 +249,7 @@ export function renderNotFound(instanceName: string): string {
 }
 
 /** The app's look (Herb garden), without its JavaScript. */
-const STYLE = `
+export const STYLE = `
 :root{--bg:#f5f0e6;--card:#fff;--ink:#232a24;--muted:#7e7766;--line:#ded5c2;--brand:#3e6b4e;--brand-ink:#fff;color-scheme:light dark}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1f1b;--card:#232a24;--ink:#ece5d6;--muted:#a39a85;--line:#2e332d;--brand:#6fa383;--brand-ink:#1a1f1b}}
 *{box-sizing:border-box}

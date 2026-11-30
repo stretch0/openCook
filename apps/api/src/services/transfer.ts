@@ -241,7 +241,8 @@ async function importOne(
       db,
       viewer,
       imageId ? { ...recipe, imageId, imageUrl: null } : recipe,
-      { fetchImage },
+      // A restored backup isn't news: don't post it to followers.
+      { fetchImage, announce: false },
     );
   } catch (e) {
     if (imageId) {

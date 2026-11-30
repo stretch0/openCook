@@ -107,20 +107,23 @@
     ]
   },
   "dependencies": {
-    "@opencook/db": "*",
-    "@opencook/domain": "*",
-    "@opencook/schemas": "*",
-    "@opencook/recipe-import": "*",
-    "@opencook/mcp": "*",
     "@better-auth/passkey": "*",
+    "@fedify/fedify": "^2.4.6",
+    "@fedify/hono": "^2.4.6",
     "@hono/node-server": "*",
     "@hono/zod-validator": "*",
     "@modelcontextprotocol/sdk": "*",
+    "@opencook/db": "*",
+    "@opencook/domain": "*",
+    "@opencook/mcp": "*",
+    "@opencook/recipe-import": "*",
+    "@opencook/schemas": "*",
     "better-auth": "*",
     "better-sqlite3": "*",
     "drizzle-orm": "*",
     "hono": "*",
     "sharp": "*",
+    "temporal-polyfill": "^1.0.9",
     "zod": "*"
   },
   "type": "module"

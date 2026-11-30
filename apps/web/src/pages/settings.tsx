@@ -7,6 +7,7 @@ import { InstallButton } from '../components/install-button';
 import { ApiTokens } from '../components/api-tokens';
 import { HouseholdSettings } from '../components/household-settings';
 import { RecipeTransfer } from '../components/recipe-transfer';
+import { FediverseSettings } from '../components/fediverse-settings';
 import { api } from '../lib/api';
 import { authClient } from '../lib/auth-client';
 import { authErrorMessage } from '../lib/auth-errors';
@@ -142,6 +143,8 @@ export function SettingsPage() {
       <HouseholdSettings />
 
       <RecipeTransfer />
+
+      <FediverseSettings />
 
       <ApiTokens />
 
