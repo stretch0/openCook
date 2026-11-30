@@ -118,6 +118,10 @@ export const recipeSummarySchema = z.object({
   owner: personSchema,
   lastCookedAt: z.iso.datetime().nullable(),
   updatedAt: z.iso.datetime(),
+  /** From a cook on another server: open it at /remote/:id. */
+  remote: z
+    .object({ handle: z.string().nullable(), url: z.string() })
+    .nullish(),
 });
 export type RecipeSummary = z.infer<typeof recipeSummarySchema>;
 

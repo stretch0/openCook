@@ -246,7 +246,7 @@ export function getFeed(
       ),
     );
   }
-  const rows = db
+  const local = db
     .select(recipeColumns)
     .from(schema.follow)
     .innerJoin(
@@ -258,13 +258,82 @@ export function getFeed(
     .orderBy(desc(schema.recipe.createdAt), desc(schema.recipe.id))
     .limit(q.limit + 1)
     .all();
-  const page = rows.slice(0, q.limit);
+
+  // Recipes from cooks on other servers the viewer follows.
+  const remoteConditions: (SQL | undefined)[] = [
+    eq(schema.follow.followerId, viewer.userId),
+    accepted,
+  ];
+  if (q.before !== undefined) {
+    const cursor = parseFeedCursor(q.before) as { at: number; id: string };
+    const at = new Date(cursor.at);
+    remoteConditions.push(
+      or(
+        lt(schema.remoteRecipe.publishedAt, at),
+        and(
+          eq(schema.remoteRecipe.publishedAt, at),
+          lt(schema.remoteRecipe.id, cursor.id),
+        ),
+      ),
+    );
+  }
+  const remote = db
+    .select({ recipe: schema.remoteRecipe, actor: schema.remoteActor })
+    .from(schema.follow)
+    .innerJoin(
+      schema.remoteRecipe,
+      eq(schema.remoteRecipe.actorUri, schema.follow.followeeActorUri),
+    )
+    .innerJoin(
+      schema.remoteActor,
+      eq(schema.remoteActor.uri, schema.remoteRecipe.actorUri),
+    )
+    .where(and(...remoteConditions))
+    .orderBy(
+      desc(schema.remoteRecipe.publishedAt),
+      desc(schema.remoteRecipe.id),
+    )
+    .limit(q.limit + 1)
+    .all();
+
+  type Entry = { at: Date; id: string; summary: () => RecipeSummary };
+  const localSummaries = summaries(db, viewer, local);
+  const entries: Entry[] = [
+    ...local.map((row, i) => ({
+      at: row.recipe.createdAt,
+      id: row.recipe.id,
+      summary: () => localSummaries[i],
+    })),
+    ...remote.map(({ recipe: r, actor }) => ({
+      at: r.publishedAt,
+      id: r.id,
+      summary: (): RecipeSummary => ({
+        id: r.id,
+        title: r.title,
+        description: r.description,
+        servings: r.servings ?? 4,
+        totalMinutes:
+          r.prepMinutes == null && r.cookMinutes == null
+            ? null
+            : (r.prepMinutes ?? 0) + (r.cookMinutes ?? 0),
+        tags: r.tags,
+        visibility: 'public',
+        imageUrl: r.imageUrl,
+        owner: {
+          id: actor.uri,
+          name: actor.name ?? actor.handle ?? new URL(actor.uri).host,
+        },
+        lastCookedAt: null,
+        updatedAt: r.updatedAt.toISOString(),
+        remote: { handle: actor.handle, url: r.url },
+      }),
+    })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : -1));
+  const page = entries.slice(0, q.limit);
   const last = page.at(-1);
   return {
-    recipes: summaries(db, viewer, page),
+    recipes: page.map((e) => e.summary()),
     next:
-      rows.length > q.limit && last
-        ? feedCursor(last.recipe.createdAt, last.recipe.id)
-        : null,
+      entries.length > q.limit && last ? feedCursor(last.at, last.id) : null,
   };
 }

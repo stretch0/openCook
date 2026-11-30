@@ -74,7 +74,7 @@ Both kinds of connection use the same permissions (scopes): `recipes:read`, `rec
 | `create_collection`      | Makes a collection, optionally with recipes                                                       | `recipes:write` |
 | `add_to_collection`      | Adds recipes to a collection (any recipe you can see)                                             | `recipes:write` |
 | `remove_from_collection` | Takes a recipe out of a collection; never deletes the recipe                                      | `recipes:write` |
-| `get_feed`               | New public recipes from cooks you follow, newest first                                            | `recipes:read`  |
+| `get_feed`               | New public recipes from cooks you follow, here and on other servers, newest first                 | `recipes:read`  |
 | `get_cook`               | A cook's bio, counts and public recipes                                                           | `recipes:read`  |
 | `follow_cook`            | Follows a cook (by id, or the writer of a recipe); the person followed can see it                 | `recipes:write` |
 | `unfollow_cook`          | Stops following a cook                                                                            | `recipes:write` |

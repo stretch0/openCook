@@ -28,6 +28,7 @@ import {
 import { publishRecipes } from './federation/publish.js';
 import { DbKvStore, DbMessageQueue } from './federation/store.js';
 import { fediverseRoutes, profilePageRoutes } from './routes/fediverse.js';
+import { remoteRoutes } from './routes/remote.js';
 import { sharedRecipeRoutes } from './routes/shared.js';
 import { instanceRoutes } from './routes/instance.js';
 import { itemRoutes } from './routes/items.js';
@@ -145,6 +146,7 @@ export function createApp({
   app.route('/.well-known', wellKnownRoutes);
   app.route('/r', sharedRecipeRoutes);
   app.route('/api/fediverse', fediverseRoutes);
+  app.route('/api/remote', remoteRoutes(fed));
   app.route('/', profilePageRoutes);
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
 

@@ -62,6 +62,16 @@ test('lets people on Mastodon follow a cook and see public recipes', async ({
   ).toBeVisible();
   await stranger.close();
 
+  // Following someone elsewhere starts from their handle.
+  await page.goto('/discover?tab=following');
+  const elsewhere = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Cooks on other servers' }),
+  });
+  await elsewhere.getByLabel('Their handle').fill('@nobody@example.invalid');
+  await elsewhere.getByRole('button', { name: 'Find' }).click();
+  await expect(elsewhere.getByText(/No one found by that name/)).toBeVisible();
+
+  await page.goto('/settings');
   // Turning it off takes it all down.
   page.once('dialog', (d) => void d.accept());
   await card.getByRole('button', { name: 'Turn off' }).click();

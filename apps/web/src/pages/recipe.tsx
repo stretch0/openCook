@@ -355,7 +355,7 @@ export function ServingsStepper({
   );
 }
 
-function MeasureToggle({
+export function MeasureToggle({
   value,
   onChange,
 }: {

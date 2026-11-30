@@ -73,3 +73,43 @@ export const fedifyQueue = sqliteTable(
   },
   (t) => [index('fedify_queue_run_at_idx').on(t.runAt)],
 );
+
+/**
+ * A public recipe from a cook on another server that someone here follows,
+ * read from its shared page (schema.org JSON-LD), so it shows in full and
+ * scales here.
+ */
+export const remoteRecipe = sqliteTable(
+  'remote_recipe',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    /** The post's ActivityPub id. */
+    uri: text('uri').notNull().unique(),
+    actorUri: text('actor_uri')
+      .notNull()
+      .references(() => remoteActor.uri, { onDelete: 'cascade' }),
+    /** The recipe's own page on their server. */
+    url: text('url').notNull(),
+    title: text('title').notNull(),
+    description: text('description'),
+    imageUrl: text('image_url'),
+    servings: integer('servings'),
+    prepMinutes: integer('prep_minutes'),
+    cookMinutes: integer('cook_minutes'),
+    cuisine: text('cuisine'),
+    tags: text('tags', { mode: 'json' }).$type<string[]>().notNull(),
+    /** Ingredient lines, as their page lists them. */
+    ingredients: text('ingredients', { mode: 'json' })
+      .$type<string[]>()
+      .notNull(),
+    steps: text('steps', { mode: 'json' }).$type<string[]>().notNull(),
+    publishedAt: timestamp('published_at').notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    index('remote_recipe_actor_idx').on(t.actorUri),
+    index('remote_recipe_published_idx').on(t.publishedAt),
+  ],
+);

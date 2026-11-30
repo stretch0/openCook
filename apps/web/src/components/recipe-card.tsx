@@ -21,6 +21,8 @@ export function RecipeCard({
 }) {
   // The cook's name links to their profile (not while picking).
   const ownerLink = showOwner && !picking;
+  // A recipe from a cook on another server opens its own page.
+  const href = recipe.remote ? `/remote/${recipe.id}` : `/recipes/${recipe.id}`;
   const content = (
     <>
       <RecipeThumb
@@ -34,7 +36,7 @@ export function RecipeCard({
           {ownerLink ? (
             // Covers the whole card, so the cook's name can be a link too.
             <Link
-              to={`/recipes/${recipe.id}`}
+              to={href}
               className="after:absolute after:inset-0 after:rounded-2xl"
             >
               {recipe.title}
@@ -57,12 +59,24 @@ export function RecipeCard({
           {ownerLink && (
             <>
               {' · by '}
-              <Link
-                to={`/cooks/${recipe.owner.id}`}
-                className="relative z-10 text-brand-600 hover:underline"
-              >
-                {recipe.owner.name}
-              </Link>
+              {recipe.remote ? (
+                <span className="relative z-10">
+                  {recipe.owner.name}
+                  {recipe.remote.handle && (
+                    <span className="text-stone-400">
+                      {' '}
+                      {recipe.remote.handle}
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <Link
+                  to={`/cooks/${recipe.owner.id}`}
+                  className="relative z-10 text-brand-600 hover:underline"
+                >
+                  {recipe.owner.name}
+                </Link>
+              )}
             </>
           )}
         </p>
@@ -118,7 +132,7 @@ export function RecipeCard({
 
   return (
     <Link
-      to={`/recipes/${recipe.id}`}
+      to={href}
       className="card flex gap-3 p-2 transition hover:border-brand-500"
     >
       {content}
