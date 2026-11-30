@@ -1,346 +1,302 @@
-import { type QueryClient, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import {
+  type Mutation,
+  MutationObserver,
+  type Query,
+  type QueryClient,
+  onlineManager,
+  skipToken,
+  useIsMutating,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import {
+  type PersistedClient,
+  persistQueryClient,
+  persistQueryClientSave,
+} from '@tanstack/react-query-persist-client';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import {
   type AddedListItem,
   IDEMPOTENCY_HEADER,
   type UpdateListItem,
   addedListItemSchema,
-  shoppingListSchema,
 } from '@opencook/schemas';
 import { ApiError, api } from './api';
 import {
   type ListChange,
   afterFailure,
-  forgetLine,
+  cancels,
+  isLocalLine,
   localLineId,
-  parseQueue,
-  queueChange,
-  resolveLine,
+  newKey,
   retryDelay,
 } from './list-queue';
 
 /**
- * The offline queue for shopping-list changes. Each change is saved to
- * localStorage before anything else happens, shown at once (see
- * `applyChanges`), and sent in order when there's a connection: straight
- * away, when the phone comes back online, and when the app starts.
+ * Shopping-list changes are TanStack Query mutations under one key, run one
+ * at a time in order (a scope). Offline they pause; the waiting ones, the
+ * lists and the ids of lines added offline are persisted per person to
+ * localStorage, restored when the app starts and resumed when there's a
+ * connection. The screen lays the waiting mutations over the last list
+ * fetched (`applyChanges`), so they show after a restart too.
  *
- * Replaying is safe. Adds carry an Idempotency-Key, so the server answers a
- * resend with its first reply; ticks, edits and removals say what the line
- * should end up as, so sending them twice changes nothing. A change to a
- * line someone else deleted comes back 404 and is dropped quietly.
- *
- * localStorage rather than IndexedDB: the queue is a few kilobytes of JSON,
- * read once at start and written whole, and synchronous writes mean a
- * change is saved before the screen shows it.
+ * Resending is safe. Adds carry an Idempotency-Key, made with the change
+ * and kept in its variables, so the server answers a resend with its first
+ * reply; ticks, edits and removals say what the line should end up as.
  */
 
-export type SyncState = {
-  /** Waiting to be sent, then sent but not yet refetched, in order. */
-  changes: ListChange[];
-  /** How many haven't reached the server yet. */
-  waiting: number;
-  online: boolean;
-  /** Offline lines the server has, by their real id. */
-  added: ReadonlyMap<string, string>;
-};
+export const LIST_CHANGE = ['list-change'];
+/** Lines added offline, by their real id once the server has them. */
+const LINES = ['list-lines'];
+type Lines = Record<string, string>;
+const NO_LINES: Lines = {};
+/** Change when ListChange changes shape: older saved changes are dropped. */
+const BUSTER = 'list-change-1';
+/** As long as the service worker keeps the lists. */
+const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+const persisted = new Set(['list', 'lists', LINES[0]]);
 
-type Pending = {
-  resolve: (r: AddedListItem[]) => void;
-  reject: (e: unknown) => void;
-};
+const statusOf = (e: unknown) => (e instanceof ApiError ? e.status : undefined);
+const changeOf = (m: Pick<Mutation, 'state'>) =>
+  m.state.variables as ListChange;
 
-const storageKey = (userId: string) => `opencook:list-changes:${userId}`;
-
-/** A random key; works where crypto.randomUUID doesn't (plain http). */
-export function newKey() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+/** Sets up the list changes on the app's client, before anything restores. */
+export function registerListChanges(queryClient: QueryClient) {
+  queryClient.setQueryDefaults(LINES, {
+    gcTime: Infinity,
+    staleTime: Infinity,
+  });
+  queryClient.setMutationDefaults(LIST_CHANGE, {
+    mutationFn: (change: ListChange) => sendChange(queryClient, change),
+    // In order, so an add has its real id before later changes to it go.
+    scope: { id: 'list-change' },
+    retry: (_, error) => afterFailure(statusOf(error)) === 'retry',
+    retryDelay,
+    // Still pending, so still shown, until the list has caught up.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['list'] }),
+        queryClient.invalidateQueries({ queryKey: ['lists'] }),
+      ]),
+  });
 }
 
-function isOnline() {
-  return typeof navigator === 'undefined' || navigator.onLine !== false;
-}
-
-export class ListSync {
-  private userId: string | null = null;
-  private queryClient: QueryClient | null = null;
-  private queue: ListChange[] = [];
-  /** Sent, kept on screen until the list is refetched. */
-  private settling: ListChange[] = [];
-  private added = new Map<string, string>();
-  private sending: string | undefined;
-  private flushing = false;
-  private attempts = 0;
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  private pending = new Map<string, Pending>();
-  private listeners = new Set<() => void>();
-  private state: SyncState = {
-    changes: [],
-    waiting: 0,
-    online: true,
-    added: this.added,
-  };
-
-  constructor(
-    private send: (
-      change: ListChange,
-    ) => Promise<AddedListItem[] | void> = sendChange,
-    private storage: () => Storage | undefined = () =>
-      typeof localStorage === 'undefined' ? undefined : localStorage,
-  ) {
-    this.state = { ...this.state, online: isOnline() };
-  }
-
-  /** Starts syncing for a signed-in person. Returns a function to stop. */
-  start(userId: string, queryClient: QueryClient) {
-    this.userId = userId;
-    this.queryClient = queryClient;
-    this.queue = this.load();
-    this.settling = [];
-    this.attempts = 0;
-    this.emit();
-    const online = () => {
-      this.attempts = 0;
-      this.emit();
-      void this.flush();
-    };
-    const offline = () => this.emit();
-    // Another tab changed the queue (it may have sent some of it).
-    const storage = (e: StorageEvent) => {
-      if (e.key !== storageKey(userId) || this.flushing) return;
-      this.queue = parseQueue(e.newValue);
-      this.emit();
-    };
-    window.addEventListener('online', online);
-    window.addEventListener('offline', offline);
-    window.addEventListener('storage', storage);
-    void this.flush();
-    return () => {
-      window.removeEventListener('online', online);
-      window.removeEventListener('offline', offline);
-      window.removeEventListener('storage', storage);
-      clearTimeout(this.timer);
-      if (this.userId === userId) {
-        this.userId = null;
-        this.queue = [];
-        this.settling = [];
-        this.emit();
-      }
-    };
-  }
-
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
-
-  getState = () => this.state;
-
-  /**
-   * Saves a change and sends it when it can. For an add, the promise gives
-   * the server's answer (for "Did you mean…?") once it has one, and is
-   * rejected if the server refuses it.
-   */
-  enqueue(change: ListChange): Promise<AddedListItem[] | undefined> {
-    this.queue = queueChange(this.queue, change, this.sending);
-    this.save();
-    this.emit();
-    const answer =
-      change.kind === 'add'
-        ? new Promise<AddedListItem[]>((resolve, reject) =>
-            this.pending.set(change.key, { resolve, reject }),
-          )
-        : Promise.resolve(undefined);
-    void this.flush();
-    return answer;
-  }
-
-  /** Sends what's waiting, oldest first, until it's done or can't. */
-  async flush(): Promise<void> {
-    if (this.flushing || !this.userId) return;
-    this.flushing = true;
-    clearTimeout(this.timer);
-    let sent = false;
-    try {
-      while (this.queue.length && this.userId && isOnline()) {
-        const change = this.queue[0];
-        this.sending = change.key;
-        let result: AddedListItem[] | void = undefined;
-        let failed: unknown;
-        try {
-          result = await this.send(change);
-        } catch (e) {
-          failed = e;
-        } finally {
-          this.sending = undefined;
-        }
-        const status = failed instanceof ApiError ? failed.status : undefined;
-        if (failed !== undefined && afterFailure(status) === 'retry') {
-          this.retryLater();
-          break;
-        }
-        this.attempts = 0;
-        sent = true;
-        this.queue = this.queue.filter((c) => c.key !== change.key);
-        const waiter = this.pending.get(change.key);
-        this.pending.delete(change.key);
-        if (change.kind === 'add') {
-          const real = result ? result[0]?.listItem.id : undefined;
-          if (real) {
-            this.queue = resolveLine(this.queue, change.lineId, real);
-            this.added.set(change.lineId, real);
-          } else {
-            this.queue = forgetLine(this.queue, change.lineId);
-          }
-          if (failed !== undefined) waiter?.reject(failed);
-          else waiter?.resolve(result as AddedListItem[]);
-        }
-        if (failed === undefined) this.settling.push(change);
-        this.save();
-        this.emit();
-      }
-    } finally {
-      this.flushing = false;
-    }
-    if (sent) await this.refresh();
-    // Something was queued while the last refetch ran.
-    if (this.queue.length && isOnline() && !this.timer) void this.flush();
-  }
-
-  private async refresh() {
-    const qc = this.queryClient;
-    if (qc) {
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['list'] }),
-        qc.invalidateQueries({ queryKey: ['lists'] }),
-      ]);
-    }
-    if (this.flushing) return;
-    this.settling = [];
-    this.emit();
-  }
-
-  private retryLater() {
-    clearTimeout(this.timer);
-    const delay = retryDelay(this.attempts++);
-    this.timer = setTimeout(() => {
-      this.timer = undefined;
-      void this.flush();
-    }, delay);
-  }
-
-  private load() {
-    if (!this.userId) return [];
-    try {
-      return parseQueue(
-        this.storage()?.getItem(storageKey(this.userId)) ?? null,
-      );
-    } catch {
-      return [];
-    }
-  }
-
-  private save() {
-    if (!this.userId) return;
-    try {
-      const store = this.storage();
-      if (!store) return;
-      if (this.queue.length) {
-        store.setItem(storageKey(this.userId), JSON.stringify(this.queue));
-      } else {
-        store.removeItem(storageKey(this.userId));
-      }
-    } catch {
-      // Storage full or blocked: the change still goes while the app is open.
-    }
-  }
-
-  private emit() {
-    this.state = {
-      changes: [...this.settling, ...this.queue],
-      waiting: this.queue.length,
-      online: isOnline(),
-      added: this.added,
-    };
-    for (const l of this.listeners) l();
-  }
-}
-
-/** Sends one change to the API. */
-export function sendChange(
+/** Sends one change, pointing it at the real line if it was added offline. */
+async function sendChange(
+  queryClient: QueryClient,
   change: ListChange,
-): Promise<AddedListItem[] | void> {
+): Promise<AddedListItem[] | undefined> {
   const list = `/lists/${encodeURIComponent(change.listId)}`;
   if (change.kind === 'add') {
-    return api(`${list}/items`, z.array(addedListItemSchema), {
+    const added = await api(`${list}/items`, z.array(addedListItemSchema), {
       method: 'POST',
       headers: { [IDEMPOTENCY_HEADER]: change.key },
       body: JSON.stringify({ items: [change.entry] }),
     });
+    const real = added[0]?.listItem.id;
+    if (real) {
+      queryClient.setQueryData<Lines>(LINES, (lines) =>
+        Object.fromEntries(
+          [...Object.entries(lines ?? {}), [change.lineId, real]].slice(-100),
+        ),
+      );
+    }
+    return added;
   }
-  const line = `${list}/items/${encodeURIComponent(change.lineId)}`;
-  switch (change.kind) {
-    case 'check':
-      return api(`${list}/check`, shoppingListSchema, {
-        method: 'POST',
-        body: JSON.stringify({ ids: [change.lineId], checked: change.checked }),
-      }).then(() => undefined);
-    case 'update':
-      return api(line, z.unknown(), {
-        method: 'PATCH',
-        body: JSON.stringify(change.patch),
-      }).then(() => undefined);
-    case 'remove':
-      return api(line, z.undefined(), { method: 'DELETE' });
+  const lineId =
+    queryClient.getQueryData<Lines>(LINES)?.[change.lineId] ?? change.lineId;
+  // Its add was refused, so there's nothing to change.
+  if (isLocalLine(lineId)) throw new ApiError(404, 'Not on this list');
+  const line = `${list}/items/${encodeURIComponent(lineId)}`;
+  if (change.kind === 'check') {
+    await api(`${list}/check`, z.unknown(), {
+      method: 'POST',
+      body: JSON.stringify({ ids: [lineId], checked: change.checked }),
+    });
+  } else if (change.kind === 'update') {
+    await api(line, z.unknown(), {
+      method: 'PATCH',
+      body: JSON.stringify(change.patch),
+    });
+  } else {
+    await api(line, z.undefined(), { method: 'DELETE' });
+  }
+  return undefined;
+}
+
+function browserStorage() {
+  try {
+    return typeof localStorage === 'undefined' ? undefined : localStorage;
+  } catch {
+    return undefined;
   }
 }
 
-export const listSync = new ListSync();
+/**
+ * A change cut off mid-send may have reached the server: it is sent again
+ * when the app restarts, and never cancelled out (see `queueListChange`).
+ */
+function deserialize(raw: string): PersistedClient {
+  const client = JSON.parse(raw) as PersistedClient;
+  for (const m of client.clientState.mutations) {
+    if (!m.state.isPaused) {
+      m.state = {
+        ...m.state,
+        isPaused: true,
+        failureCount: Math.max(1, m.state.failureCount),
+      };
+    }
+  }
+  return client;
+}
 
-/** Runs the queue while someone is signed in. Mount once, near the top. */
+/**
+ * Restores someone's waiting changes and keeps saving them until the
+ * returned function is called, which takes them off the client too.
+ */
+export function persistListChanges(
+  queryClient: QueryClient,
+  userId: string,
+  storage: Storage | undefined = browserStorage(),
+) {
+  let live = true;
+  const persister = createAsyncStoragePersister({
+    storage,
+    key: `opencook:list-changes:${userId}`,
+    // Saved straight away, so a change survives closing the app at once.
+    throttleTime: 0,
+    deserialize,
+  });
+  const options = {
+    queryClient,
+    // A restore that finishes after we stopped (React's StrictMode runs
+    // effects twice) must not add the same changes again.
+    persister: {
+      ...persister,
+      restoreClient: async () => {
+        const client = await persister.restoreClient();
+        return live ? client : undefined;
+      },
+    },
+    buster: BUSTER,
+    maxAge: MAX_AGE,
+    dehydrateOptions: {
+      shouldDehydrateMutation: (m: Mutation) =>
+        m.options.mutationKey?.[0] === LIST_CHANGE[0] &&
+        m.state.status === 'pending',
+      shouldDehydrateQuery: (q: Query) =>
+        q.state.status === 'success' && persisted.has(String(q.queryKey[0])),
+    },
+  };
+  const [unsubscribe, restored] = persistQueryClient(options);
+  restored
+    .then(() => {
+      if (!live) return;
+      // Anything changed while restoring.
+      void persistQueryClientSave(options);
+      // Back online later, QueryClient resumes paused mutations by itself.
+      return queryClient.resumePausedMutations();
+    })
+    .catch(() => undefined);
+  return () => {
+    live = false;
+    unsubscribe();
+    const cache = queryClient.getMutationCache();
+    for (const m of cache.findAll({ mutationKey: LIST_CHANGE })) {
+      cache.remove(m);
+    }
+    queryClient.removeQueries({ queryKey: LINES });
+  };
+}
+
+/**
+ * Makes a change: shown at once, sent when it can be. For an add, the
+ * promise gives the server's answer (for "Did you mean…?"), and is rejected
+ * if the server refuses it.
+ */
+export function queueListChange(
+  queryClient: QueryClient,
+  change: ListChange,
+): Promise<AddedListItem[] | undefined> {
+  const cache = queryClient.getMutationCache();
+  const unsent = cache.findAll({
+    mutationKey: LIST_CHANGE,
+    status: 'pending',
+    predicate: (m) => m.state.isPaused && m.state.failureCount === 0,
+  });
+  const earlier = cancels(unsent.map(changeOf), change);
+  if (earlier) {
+    for (const m of unsent) if (changeOf(m) === earlier) cache.remove(m);
+    return Promise.resolve(undefined);
+  }
+  const observer = new MutationObserver<
+    AddedListItem[] | undefined,
+    Error,
+    ListChange
+  >(queryClient, { mutationKey: LIST_CHANGE });
+  // Let the cache forget it once it's done.
+  return observer.mutate(change).finally(() => observer.reset());
+}
+
+/** Keeps the waiting changes while someone is signed in. Mount once. */
 export function useListSync(userId: string | undefined) {
   const queryClient = useQueryClient();
   useEffect(
-    () => (userId ? listSync.start(userId, queryClient) : undefined),
+    () => (userId ? persistListChanges(queryClient, userId) : undefined),
     [userId, queryClient],
   );
 }
 
-export function useSyncState() {
-  return useSyncExternalStore(
-    listSync.subscribe,
-    listSync.getState,
-    listSync.getState,
-  );
+/** Changes not yet sent (or sent, until the list is refetched), in order. */
+export function useWaitingChanges() {
+  const changes = useMutationState({
+    filters: { mutationKey: LIST_CHANGE, status: 'pending' },
+    select: changeOf,
+  });
+  const { data: lines = NO_LINES } = useQuery<Lines>({
+    queryKey: LINES,
+    queryFn: skipToken,
+  });
+  return { changes, lines };
 }
+
+const subscribeOnline = (listener: () => void) =>
+  onlineManager.subscribe(listener);
+const isOnline = () => onlineManager.isOnline();
+
+export function useSyncState() {
+  const waiting = useIsMutating({ mutationKey: LIST_CHANGE });
+  const online = useSyncExternalStore(subscribeOnline, isOnline, isOnline);
+  return { waiting, online };
+}
+
+const noop = () => undefined;
 
 /** Changes to a list, made at once on screen and sent when there's signal. */
 export function useListChanges(listId: string) {
-  const stamp = useCallback(
-    () => ({ key: newKey(), listId, at: new Date().toISOString() }),
-    [listId],
-  );
-  return useMemo(
-    () => ({
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    const stamp = () => ({
+      key: newKey(),
+      listId,
+      at: new Date().toISOString(),
+    });
+    const queue = (change: ListChange) => queueListChange(queryClient, change);
+    return {
       /** "2 x milk". Resolves with the server's answer once sent. */
       add: (entry: string) => {
         const s = stamp();
-        return listSync.enqueue({
-          ...s,
-          kind: 'add',
-          entry,
-          lineId: localLineId(s.key),
-        });
+        return queue({ ...s, kind: 'add', entry, lineId: localLineId(s.key) });
       },
       check: (lineId: string, checked: boolean) =>
-        void listSync.enqueue({ ...stamp(), kind: 'check', lineId, checked }),
+        void queue({ ...stamp(), kind: 'check', lineId, checked }).catch(noop),
       update: (lineId: string, patch: UpdateListItem) =>
-        void listSync.enqueue({ ...stamp(), kind: 'update', lineId, patch }),
+        void queue({ ...stamp(), kind: 'update', lineId, patch }).catch(noop),
       remove: (lineId: string) =>
-        void listSync.enqueue({ ...stamp(), kind: 'remove', lineId }),
-    }),
-    [stamp],
-  );
+        void queue({ ...stamp(), kind: 'remove', lineId }).catch(noop),
+    };
+  }, [listId, queryClient]);
 }

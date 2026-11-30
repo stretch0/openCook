@@ -4,20 +4,17 @@ import { z } from 'zod';
 import {
   type ListEntry,
   type RecipeToList,
-  type ShoppingList,
-  type UpdateListItem,
   addedListItemSchema,
   householdInviteSchema,
   householdSchema,
   invitePreviewSchema,
   itemSchema,
-  listItemSchema,
   shoppingListSchema,
   shoppingListSummarySchema,
 } from '@opencook/schemas';
 import { api } from './api';
 import { applyChanges } from './list-queue';
-import { useSyncState } from './list-sync';
+import { useWaitingChanges } from './list-sync';
 
 const json = (body: unknown) => JSON.stringify(body);
 
@@ -30,19 +27,17 @@ export function useLists() {
 
 /**
  * A list as it will be once changes waiting to sync arrive (see
- * list-sync.ts), so changes made offline show at once and after a reload.
+ * list-sync.ts), so changes made offline show at once and after a restart.
  */
 export function useShoppingList(listId: string) {
   const query = useQuery({
     queryKey: ['list', listId],
     queryFn: () => api(`/lists/${listId}`, shoppingListSchema),
-    // Ask even when offline: the service worker has the last copy.
-    networkMode: 'offlineFirst',
   });
-  const { changes, added } = useSyncState();
+  const { changes, lines } = useWaitingChanges();
   const data = useMemo(
-    () => query.data && applyChanges(query.data, changes, listId, added),
-    [query.data, changes, listId, added],
+    () => query.data && applyChanges(query.data, changes, listId, lines),
+    [query.data, changes, listId, lines],
   );
   return { ...query, data };
 }
@@ -86,66 +81,6 @@ export function useAddToList(listId: string) {
         method: 'POST',
         body: json({ items }),
       }),
-    onSettled: refresh,
-  });
-}
-
-/** Ticks lines off (or on) at once on screen; the server catches up. */
-export function useCheckItems(listId: string) {
-  const queryClient = useQueryClient();
-  const refresh = useRefresh(listId);
-  return useMutation({
-    mutationFn: ({ ids, checked }: { ids: string[]; checked: boolean }) =>
-      api(`/lists/${listId}/check`, shoppingListSchema, {
-        method: 'POST',
-        body: json({ ids, checked }),
-      }),
-    onMutate: async ({ ids, checked }) => {
-      await queryClient.cancelQueries({ queryKey: ['list', listId] });
-      const before = queryClient.getQueryData<ShoppingList>(['list', listId]);
-      if (before) {
-        const now = new Date().toISOString();
-        const all = [...before.items, ...before.recentlyBought];
-        const moved = all
-          .filter((i) => ids.includes(i.id))
-          .map((i) => ({ ...i, checkedAt: checked ? now : null }));
-        queryClient.setQueryData<ShoppingList>(['list', listId], {
-          ...before,
-          items: checked
-            ? before.items.filter((i) => !ids.includes(i.id))
-            : [...before.items, ...moved],
-          recentlyBought: checked
-            ? [...moved, ...before.recentlyBought]
-            : before.recentlyBought.filter((i) => !ids.includes(i.id)),
-        });
-      }
-      return { before };
-    },
-    onError: (_e, _v, context) => {
-      if (context?.before)
-        queryClient.setQueryData(['list', listId], context.before);
-    },
-    onSettled: refresh,
-  });
-}
-
-export function useUpdateListItem(listId: string) {
-  const refresh = useRefresh(listId);
-  return useMutation({
-    mutationFn: ({ id, patch }: { id: string; patch: UpdateListItem }) =>
-      api(`/lists/${listId}/items/${id}`, listItemSchema, {
-        method: 'PATCH',
-        body: json(patch),
-      }),
-    onSettled: refresh,
-  });
-}
-
-export function useRemoveListItem(listId: string) {
-  const refresh = useRefresh(listId);
-  return useMutation({
-    mutationFn: (id: string) =>
-      api(`/lists/${listId}/items/${id}`, z.undefined(), { method: 'DELETE' }),
     onSettled: refresh,
   });
 }
