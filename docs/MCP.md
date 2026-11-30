@@ -2,52 +2,22 @@
 
 openCook has an [MCP](https://modelcontextprotocol.io) server, so an AI assistant can find, save and change your recipes for you: "save this recipe", "what can I make with chickpeas?", "scale the dal for 6 and read me the method".
 
-There are two ways to connect, depending on the app.
+## Connect Claude or ChatGPT
 
-## Apps you sign in from: claude.ai, ChatGPT and others
+In openCook, open **Settings → AI assistants**.
 
-Apps that support remote MCP connectors with sign-in find openCook's sign-in by themselves:
+- **Claude**: press **Add to Claude**. It opens Claude's _Add custom connector_ screen with openCook's name and address filled in ([Claude's install link](https://claude.com/docs/connectors/building/directory-vs-custom)). Confirm, then Connect.
+- **ChatGPT** (or if the button doesn't open): copy the address shown (`https://<your openCook>/mcp`) and add it as a custom connector (ChatGPT: Settings → Apps & Connectors; it may need developer mode).
 
-1. In the app's settings, add a **custom connector** (claude.ai: Settings → Connectors; ChatGPT: the connectors or apps settings, which may need developer mode) with the address `https://<your openCook>/mcp`.
-2. The app sends you to openCook. Sign in if you need to, check what it's asking for (untick anything you don't want it to do), and press **Allow**.
-3. You're sent back to the app, connected.
+Either way the app sends you to openCook: sign in if you need to, check what it's asking for (untick anything you don't want it to do), and press **Allow**. You're sent back, connected.
 
-The app gets an access token that lasts an hour and a refresh token it swaps for a new pair each time. Disconnect it any time in **Settings → AI assistants → Connected apps**. That ends its access straight away.
+Nobody gets in with the address alone: `/mcp` answers 401 without a token, the app only gets one after someone with an account here signs in and allows it, and it only ever sees what that person can. The app gets an access token that lasts an hour and a refresh token it swaps for a new pair each time (a replayed one ends the connection). Disconnect it any time in **Settings → AI assistants**.
 
 This needs openCook on an `https://` address the app can reach (for example Fly.io), because the app's servers connect to it.
 
-## Apps that take a token: Claude Code, Claude Desktop config, scripts
+## For developers: tokens
 
-### 1. Create a token
-
-In openCook, open **Settings → AI assistants**, give the token a name ("Claude on my laptop"), choose what it may do and how long it lasts, and press **Create token**. Copy it straight away: it's shown once. Revoke it there whenever you like.
-
-### 2. Add openCook to your assistant
-
-The server is at `https://<your openCook>/mcp` and uses Streamable HTTP. Send the token as `Authorization: Bearer ock_…`.
-
-**Claude Code**
-
-```bash
-claude mcp add --transport http opencook https://cook.example.com/mcp \
-  --header "Authorization: Bearer ock_…"
-```
-
-**Claude Desktop, Cursor and other clients** that take a JSON config:
-
-```json
-{
-  "mcpServers": {
-    "opencook": {
-      "type": "http",
-      "url": "https://cook.example.com/mcp",
-      "headers": { "Authorization": "Bearer ock_…" }
-    }
-  }
-}
-```
-
-Clients that only speak stdio can use [`mcp-remote`](https://www.npmjs.com/package/mcp-remote): `npx mcp-remote https://cook.example.com/mcp --header "Authorization: Bearer ock_…"`.
+Tools that can't sign in (scripts, Claude Code) can use a personal token: `POST /api/tokens` while signed in, with `{"scopes": [...], "expiresInDays": 90}` (and optionally a `name`). It returns the token once. Send it as `Authorization: Bearer ock_…` to `https://<your openCook>/mcp` (Streamable HTTP). Tokens are listed, and can be revoked, in **Settings → AI assistants**.
 
 ## What an app may do
 
