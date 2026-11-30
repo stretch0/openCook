@@ -135,7 +135,7 @@ export function RecipePage() {
         {!recipe.mine && (
           <p className="text-sm text-stone-500">
             By{' '}
-            <Link className="text-brand-600" to={`/cooks/${recipe.owner.id}`}>
+            <Link className="btn-link" to={`/cooks/${recipe.owner.id}`}>
               {recipe.owner.name}
             </Link>
           </p>
@@ -143,15 +143,12 @@ export function RecipePage() {
         {recipe.forkedFrom && (
           <p className="text-sm text-stone-500">
             Adapted from{' '}
-            <Link
-              className="text-brand-600"
-              to={`/recipes/${recipe.forkedFrom.id}`}
-            >
+            <Link className="btn-link" to={`/recipes/${recipe.forkedFrom.id}`}>
               {recipe.forkedFrom.title}
             </Link>{' '}
             by{' '}
             <Link
-              className="text-brand-600"
+              className="btn-link"
               to={`/cooks/${recipe.forkedFrom.owner.id}`}
             >
               {recipe.forkedFrom.owner.name}
@@ -161,7 +158,7 @@ export function RecipePage() {
         {recipe.sourceUrl && (
           <p className="text-sm">
             <a
-              className="text-brand-600"
+              className="btn-link"
               href={recipe.sourceUrl}
               target="_blank"
               rel="noreferrer noopener"
@@ -261,19 +258,27 @@ export function IngredientList({
   ingredients,
   factor,
   preference,
+  ticked: tickedProp,
+  onToggle,
 }: {
   ingredients: Ingredient[];
   factor: number;
   preference?: MeasurePreference;
+  /** Which are ticked, when the caller keeps track (cooking mode). */
+  ticked?: Set<string>;
+  onToggle?: (id: string) => void;
 }) {
-  const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const toggle = (id: string) =>
-    setTicked((t) => {
-      const next = new Set(t);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const [own, setOwn] = useState<Set<string>>(new Set());
+  const ticked = tickedProp ?? own;
+  const toggle =
+    onToggle ??
+    ((id: string) =>
+      setOwn((t) => {
+        const next = new Set(t);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }));
   if (!ingredients.length)
     return <p className="text-stone-500">No ingredients yet.</p>;
   return (
@@ -397,6 +402,7 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
   const [planning, setPlanning] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [collecting, setCollecting] = useState(false);
+  const [menu, setMenu] = useState(false);
 
   return (
     <div className="space-y-2">
@@ -414,105 +420,121 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
           onClose={() => setShopping(false)}
         />
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Link to={`/recipes/${recipe.id}/cook`} className="btn-primary">
-          Start cooking
-        </Link>
+      <Link
+        to={`/recipes/${recipe.id}/cook`}
+        className="btn-primary btn-lg w-full"
+      >
+        Start cooking
+      </Link>
+      <div className="grid grid-cols-3 gap-2">
         <button
           type="button"
-          className="btn-secondary"
-          disabled={cooked.isPending}
-          onClick={() => cooked.mutate({ servings })}
-        >
-          {cooked.isSuccess ? 'Logged ✓' : 'I cooked this'}
-        </button>
-        <button
-          type="button"
-          className="btn-secondary col-span-2"
+          className="btn-secondary btn-sm"
           disabled={!recipe.ingredients.length}
           onClick={() => setShopping(true)}
         >
-          Add ingredients to shopping list
+          Add to list
         </button>
         <button
           type="button"
-          className="btn-secondary col-span-2"
+          className="btn-secondary btn-sm"
           onClick={() => setPlanning(true)}
         >
-          Add to meal plan
+          Add to plan
+        </button>
+        <button
+          type="button"
+          className="btn-secondary btn-sm"
+          onClick={() => setMenu(true)}
+          aria-haspopup="dialog"
+          aria-label="More actions"
+        >
+          More
         </button>
       </div>
       <p className="text-center text-xs text-stone-500">
-        {recipe.timesCooked
-          ? `Cooked ${recipe.timesCooked} time${recipe.timesCooked === 1 ? '' : 's'}, last ${formatAgo(recipe.lastCookedAt as string)}`
-          : 'Not cooked yet'}
+        {cooked.isSuccess
+          ? 'Logged ✓'
+          : recipe.timesCooked
+            ? `Cooked ${recipe.timesCooked} time${recipe.timesCooked === 1 ? '' : 's'}, last ${formatAgo(recipe.lastCookedAt as string)}`
+            : 'Not cooked yet'}
       </p>
-      <div className="flex flex-wrap justify-center gap-4 text-sm">
-        <button
-          type="button"
-          className="text-brand-600"
-          onClick={() => setCollecting(true)}
-        >
-          Add to collection
-        </button>
-        {recipe.mine ? (
-          <>
-            <Link className="text-brand-600" to={`/recipes/${recipe.id}/edit`}>
-              Edit
-            </Link>
-            <button
-              type="button"
-              className="text-brand-600"
-              onClick={() =>
-                fork.mutate(recipe.id, {
-                  onSuccess: (r) => navigate(`/recipes/${r.id}/edit`),
-                })
-              }
-            >
-              Make a variation
-            </button>
-            <button
-              type="button"
-              className="text-red-600"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    `Delete “${recipe.title}”? This can't be undone.`,
-                  )
-                ) {
-                  remove.mutate(recipe.id, {
-                    onSuccess: () => navigate('/', { replace: true }),
-                  });
-                }
-              }}
-            >
-              Delete
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="text-brand-600"
-            disabled={fork.isPending}
-            onClick={() =>
-              fork.mutate(recipe.id, {
-                onSuccess: (r) => navigate(`/recipes/${r.id}`),
-              })
-            }
-          >
-            Copy to my recipes
-          </button>
-        )}
-        {(recipe.mine || recipe.visibility !== 'private') && (
-          <button
-            type="button"
-            className="text-brand-600"
-            onClick={() => setSharing(true)}
-          >
-            Share
-          </button>
-        )}
-      </div>
+      {menu && (
+        <Sheet label="More actions" onClose={() => setMenu(false)}>
+          <div className="flex flex-col">
+            {[
+              {
+                label: cooked.isSuccess ? 'Logged ✓' : 'I cooked this',
+                disabled: cooked.isPending || cooked.isSuccess,
+                run: () => cooked.mutate({ servings }),
+              },
+              { label: 'Add to collection', run: () => setCollecting(true) },
+              ...(recipe.mine || recipe.visibility !== 'private'
+                ? [{ label: 'Share', run: () => setSharing(true) }]
+                : []),
+              ...(recipe.mine
+                ? [
+                    {
+                      label: 'Edit',
+                      run: () => navigate(`/recipes/${recipe.id}/edit`),
+                    },
+                    {
+                      label: 'Make a variation',
+                      run: () =>
+                        fork.mutate(recipe.id, {
+                          onSuccess: (r) => navigate(`/recipes/${r.id}/edit`),
+                        }),
+                    },
+                    {
+                      label: 'Delete',
+                      danger: true,
+                      run: () => {
+                        if (
+                          window.confirm(
+                            `Delete “${recipe.title}”? This can't be undone.`,
+                          )
+                        ) {
+                          remove.mutate(recipe.id, {
+                            onSuccess: () => navigate('/', { replace: true }),
+                          });
+                        }
+                      },
+                    },
+                  ]
+                : [
+                    {
+                      label: 'Copy to my recipes',
+                      disabled: fork.isPending,
+                      run: () =>
+                        fork.mutate(recipe.id, {
+                          onSuccess: (r) => navigate(`/recipes/${r.id}`),
+                        }),
+                    },
+                  ]),
+            ].map(
+              (item: {
+                label: string;
+                run: () => void;
+                danger?: boolean;
+                disabled?: boolean;
+              }) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  disabled={item.disabled}
+                  className={`btn-tertiary justify-start ${item.danger ? 'btn-danger' : ''}`}
+                  onClick={() => {
+                    setMenu(false);
+                    item.run();
+                  }}
+                >
+                  {item.label}
+                </button>
+              ),
+            )}
+          </div>
+        </Sheet>
+      )}
       {sharing && (
         <ShareSheet recipe={recipe} onClose={() => setSharing(false)} />
       )}
@@ -542,7 +564,7 @@ function Notes({ recipe }: { recipe: Recipe }) {
         {!editing && (
           <button
             type="button"
-            className="text-sm text-brand-600"
+            className="btn-link btn-sm"
             onClick={startEditing}
           >
             {recipe.note ? 'Edit' : 'Add a note'}

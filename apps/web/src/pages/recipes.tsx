@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CollectionShelves } from '../components/collection-shelves';
 import { RecipeCard } from '../components/recipe-card';
+import { Sheet } from '../components/sheet';
 import { useMe } from '../lib/queries';
 import { useRecipes, useTags } from '../lib/recipes';
 import { useAddPlanEntry, usePlan, useRemovePlanEntry } from '../lib/planner';
@@ -24,6 +25,7 @@ export function RecipesPage() {
   const [q, setQ] = useState(params.get('q') ?? '');
   const recipes = useRecipes({ q: q.trim() || undefined, tag, scope: 'mine' });
   const tags = useTags();
+  const [filtering, setFiltering] = useState(false);
 
   const setTag = (t?: string) => {
     const next = new URLSearchParams(params);
@@ -66,43 +68,94 @@ export function RecipesPage() {
           <div className="flex gap-2">
             <button
               type="button"
-              className="btn-secondary"
+              className="btn-secondary btn-sm"
               onClick={() => setPicking(true)}
             >
               Plan the week
             </button>
-            <Link to="/recipes/new" className="btn-primary">
+            <Link to="/recipes/new" className="btn-primary btn-sm">
               Add recipe
             </Link>
           </div>
         )}
       </div>
-      <input
-        className="input"
-        type="search"
-        placeholder="Search recipes or ingredients"
-        aria-label="Search recipes"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
-      {!!tags.data?.length && (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {tags.data.map(({ tag: t }) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTag(t)}
-              aria-pressed={t === tag}
-              className={`shrink-0 rounded-full border px-3 py-1 text-sm ${
-                t === tag
-                  ? 'border-brand-600 bg-brand-600 text-white'
-                  : 'border-stone-300 dark:border-stone-700'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+      <div className="flex gap-2">
+        <input
+          className="input flex-1"
+          type="search"
+          placeholder="Search recipes or ingredients"
+          aria-label="Search recipes"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        {!!tags.data?.length && (
+          <button
+            type="button"
+            className="btn-secondary shrink-0"
+            onClick={() => setFiltering(true)}
+            aria-label={tag ? `Filter (${tag})` : 'Filter'}
+          >
+            Filter{tag ? ' · 1' : ''}
+          </button>
+        )}
+      </div>
+      {tag && (
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-stone-500">Tagged</span>
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={() => setTag(undefined)}
+            aria-label={`Remove filter ${tag}`}
+          >
+            {tag} ×
+          </button>
         </div>
+      )}
+      {filtering && tags.data && (
+        <Sheet label="Filter recipes" onClose={() => setFiltering(false)}>
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Filter by tag</h2>
+            <button
+              type="button"
+              className="btn-link"
+              onClick={() => setFiltering(false)}
+            >
+              Done
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {tags.data.map(({ tag: t, count }) => (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={t === tag}
+                className={
+                  t === tag ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'
+                }
+                onClick={() => {
+                  setTag(t);
+                  setFiltering(false);
+                }}
+              >
+                {t}
+                <span className="opacity-70">{count}</span>
+              </button>
+            ))}
+          </div>
+          {tag && (
+            <button
+              type="button"
+              className="btn-link"
+              onClick={() => {
+                setTag(undefined);
+                setFiltering(false);
+              }}
+            >
+              Show all recipes
+            </button>
+          )}
+        </Sheet>
       )}
       {!picking && !q && !tag && <CollectionShelves />}
       {recipes.isPending ? (

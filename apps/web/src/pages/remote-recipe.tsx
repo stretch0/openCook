@@ -70,7 +70,7 @@ export function RemoteRecipePage() {
         <p className="text-sm">
           By{' '}
           <a
-            className="text-brand-600"
+            className="btn-link"
             href={owner.url ?? owner.uri}
             target="_blank"
             rel="noreferrer noopener"
@@ -82,7 +82,7 @@ export function RemoteRecipePage() {
           )}{' '}
           ·{' '}
           <a
-            className="text-brand-600"
+            className="btn-link"
             href={recipe.url}
             target="_blank"
             rel="noreferrer noopener"

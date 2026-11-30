@@ -132,10 +132,7 @@ export function RegisterPage() {
       {!needsSetup && (
         <p className="text-center text-sm text-stone-500">
           Already have an account?{' '}
-          <Link
-            to={`/login${location.search}`}
-            className="font-medium text-brand-600"
-          >
+          <Link to={`/login${location.search}`} className="btn-link">
             Sign in
           </Link>
         </p>

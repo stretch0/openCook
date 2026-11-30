@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useInstance } from '../lib/queries';
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
@@ -11,8 +11,14 @@ export function Layout() {
   return (
     <div className="mx-auto flex min-h-svh max-w-2xl flex-col">
       <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-stone-200 bg-stone-50/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur dark:border-stone-800 dark:bg-stone-950/90">
-        <img src="/favicon.svg" alt="" className="h-7 w-7" />
-        <span className="text-lg font-semibold">openCook</span>
+        <Link
+          to="/"
+          className="flex items-center gap-2"
+          aria-label="openCook home"
+        >
+          <img src="/favicon.svg" alt="" className="h-8 w-8" />
+          <span className="text-xl font-semibold">openCook</span>
+        </Link>
         {instance && instance.name !== 'openCook' && (
           <span className="ml-auto text-sm text-stone-500">
             {instance.name}

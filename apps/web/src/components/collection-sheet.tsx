@@ -36,11 +36,7 @@ export function AddToCollectionSheet({
     <Sheet label="Add to collection" onClose={onClose}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Add to collection</h2>
-        <button
-          type="button"
-          className="text-sm text-stone-500"
-          onClick={onClose}
-        >
+        <button type="button" className="btn-tertiary btn-sm" onClick={onClose}>
           Done
         </button>
       </div>

@@ -13,41 +13,83 @@ import {
 
 type Timer = { id: number; label: string; endsAt: number; total: number };
 
+/** Where you are in a recipe, kept for this device so a reload doesn't lose it. */
+function useCookProgress(recipeId: string | undefined) {
+  const key = `opencook:cooking:${recipeId}`;
+  const [state, setState] = useState<{ step: number; ticked: string[] }>(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+      if (saved && typeof saved.step === 'number') return saved;
+    } catch {
+      // Nothing saved, or storage is off.
+    }
+    return { step: 0, ticked: [] };
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(key, JSON.stringify(state));
+    } catch {
+      // Storage is off: progress lasts until the page closes.
+    }
+  }, [key, state]);
+  return [state, setState] as const;
+}
+
 /**
- * Cooking mode: one step at a time in big type, the screen kept awake, and
- * timers for any time a step mentions.
+ * Cooking mode: the whole recipe on one page with the screen kept awake.
+ * Tick ingredients off as they go in, tap the step you're on (earlier ones
+ * show as done), and start timers for any time a step mentions.
  */
 export function CookPage() {
   const { id } = useParams();
   const { data: me } = useMe();
   const { data: recipe } = useRecipe(id);
   const [servings, setServings] = useServings(recipe);
-  const [step, setStep] = useState(0);
-  const [showIngredients, setShowIngredients] = useState(false);
+  const [progress, setProgress] = useCookProgress(id);
   const [timers, setTimers] = useState<Timer[]>([]);
   const cooked = useLogCooked(id ?? '');
   useWakeLock();
   const now = useNow(timers.length > 0);
   useTimerAlerts(timers, now);
+  const stepRefs = useRef<(HTMLLIElement | null)[]>([]);
 
   const steps = recipe?.steps ?? [];
   const total = steps.length;
-  const touchStart = useRef<number | null>(null);
+  const step = Math.min(progress.step, total);
+  const setStep = (n: number) => {
+    setProgress((p) => ({ ...p, step: Math.max(0, Math.min(n, total)) }));
+    // Bring the step you're on into view.
+    requestAnimationFrame(() =>
+      stepRefs.current[n]?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      }),
+    );
+  };
+  const ticked = new Set(progress.ticked);
+  const toggle = (ingredientId: string) =>
+    setProgress((p) => ({
+      ...p,
+      ticked: p.ticked.includes(ingredientId)
+        ? p.ticked.filter((x) => x !== ingredientId)
+        : [...p.ticked, ingredientId],
+    }));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight') setStep((s) => Math.min(s + 1, total));
-      if (e.key === 'ArrowLeft') setStep((s) => Math.max(s - 1, 0));
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight')
+        setProgress((p) => ({ ...p, step: Math.min(p.step + 1, total) }));
+      if (e.key === 'ArrowUp' || e.key === 'ArrowLeft')
+        setProgress((p) => ({ ...p, step: Math.max(p.step - 1, 0) }));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [total]);
+  }, [total, setProgress]);
 
   if (!recipe) return <p className="p-4 text-stone-500">Loading…</p>;
 
   const factor = servingsFactor(recipe.servings, servings);
-  const current = steps[step];
-  const done = step >= total;
+  const done = total > 0 && step >= total;
   const startTimer = (label: string, seconds: number) =>
     setTimers((t) => [
       ...t,
@@ -60,132 +102,164 @@ export function CookPage() {
     ]);
 
   return (
-    <div
-      className="mx-auto flex min-h-svh max-w-2xl flex-col bg-stone-50 dark:bg-stone-950"
-      onTouchStart={(e) => (touchStart.current = e.touches[0].clientX)}
-      onTouchEnd={(e) => {
-        if (touchStart.current === null) return;
-        const dx = e.changedTouches[0].clientX - touchStart.current;
-        if (dx < -60) setStep((s) => Math.min(s + 1, total));
-        if (dx > 60) setStep((s) => Math.max(s - 1, 0));
-        touchStart.current = null;
-      }}
-    >
-      <header className="flex items-center gap-3 border-b border-stone-200 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:border-stone-800">
-        <Link
-          to={`/recipes/${recipe.id}`}
-          className="text-sm text-brand-600"
-          aria-label="Leave cooking mode"
-        >
-          ✕ Close
-        </Link>
-        <h1 className="flex-1 truncate text-center font-semibold">
-          {recipe.title}
-        </h1>
-        <button
-          type="button"
-          className="text-sm text-brand-600"
-          onClick={() => setShowIngredients((v) => !v)}
-        >
-          {showIngredients ? 'Steps' : 'Ingredients'}
-        </button>
+    <div className="mx-auto flex min-h-svh max-w-2xl flex-col bg-stone-50 dark:bg-stone-950">
+      <header className="sticky top-0 z-20 border-b border-stone-200 bg-stone-50/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur dark:border-stone-800 dark:bg-stone-950/95">
+        <div className="flex items-center gap-3">
+          <Link
+            to={`/recipes/${recipe.id}`}
+            className="btn-link btn-sm"
+            aria-label="Leave cooking mode"
+          >
+            ✕ Close
+          </Link>
+          <h1 className="flex-1 truncate text-center font-semibold">
+            {recipe.title}
+          </h1>
+          <span className="w-14 text-right text-sm text-stone-500 tabular-nums">
+            {total ? `${Math.min(step + 1, total)}/${total}` : ''}
+          </span>
+        </div>
+        {timers.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {timers.map((t) => {
+              const left = Math.ceil((t.endsAt - now) / 1000);
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() =>
+                    setTimers((all) => all.filter((x) => x.id !== t.id))
+                  }
+                  className={`rounded-full px-3 py-1 text-sm font-medium tabular-nums ${
+                    left <= 0
+                      ? 'animate-pulse bg-red-600 text-white'
+                      : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-500'
+                  }`}
+                  aria-label={`${t.label} timer, ${left <= 0 ? 'done' : formatTimer(left) + ' left'}. Tap to dismiss.`}
+                >
+                  ⏱ {left <= 0 ? 'Done!' : formatTimer(left)} · {t.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </header>
 
-      {timers.length > 0 && (
-        <div className="flex flex-wrap gap-2 border-b border-stone-200 px-4 py-2 dark:border-stone-800">
-          {timers.map((t) => {
-            const left = Math.ceil((t.endsAt - now) / 1000);
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() =>
-                  setTimers((all) => all.filter((x) => x.id !== t.id))
-                }
-                className={`rounded-full px-3 py-1 text-sm font-medium tabular-nums ${
-                  left <= 0
-                    ? 'animate-pulse bg-red-600 text-white'
-                    : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-500'
-                }`}
-                aria-label={`${t.label} timer, ${left <= 0 ? 'done' : formatTimer(left) + ' left'}. Tap to dismiss.`}
-              >
-                ⏱ {left <= 0 ? 'Done!' : formatTimer(left)} · {t.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <main className="flex flex-1 flex-col px-5 py-6">
-        {showIngredients ? (
-          <div className="space-y-4">
+      <main className="space-y-4 px-4 py-4 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <section className="card space-y-3" aria-label="Ingredients">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">
+              Ingredients{' '}
+              <span className="text-sm font-normal text-stone-500">
+                {ticked.size}/{recipe.ingredients.length} ready
+              </span>
+            </h2>
             <ServingsStepper value={servings} onChange={setServings} />
-            <IngredientList
-              ingredients={recipe.ingredients}
-              factor={factor}
-              preference={me?.units}
-            />
           </div>
-        ) : done ? (
-          <div className="m-auto space-y-4 text-center">
-            <div className="text-6xl" aria-hidden>
-              🎉
-            </div>
-            <h2 className="text-2xl font-semibold">Enjoy!</h2>
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={cooked.isPending || cooked.isSuccess}
-              onClick={() => cooked.mutate({ servings })}
-            >
-              {cooked.isSuccess ? 'Logged ✓' : 'Log that I cooked this'}
-            </button>
-          </div>
-        ) : current ? (
-          <div className="space-y-6">
-            <p className="text-sm font-medium uppercase tracking-wide text-stone-500">
-              Step {step + 1} of {total}
-              {current.section ? ` · ${current.section}` : ''}
-            </p>
-            <p className="text-2xl leading-relaxed sm:text-3xl">
-              <StepText
-                text={current.text}
-                factor={factor}
-                preference={me?.units}
-                ingredients={recipe.ingredients}
-              />
-            </p>
-            <StepTimers
-              text={current.text}
-              timerSeconds={current.timerSeconds}
-              onStart={(seconds) => startTimer(`Step ${step + 1}`, seconds)}
-            />
-          </div>
-        ) : (
-          <p className="m-auto text-stone-500">This recipe has no steps yet.</p>
-        )}
-      </main>
+          <IngredientList
+            ingredients={recipe.ingredients}
+            factor={factor}
+            preference={me?.units}
+            ticked={ticked}
+            onToggle={toggle}
+          />
+        </section>
 
-      {!showIngredients && (
-        <footer className="grid grid-cols-2 gap-3 border-t border-stone-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-stone-800">
+        <section className="space-y-2" aria-label="Method">
+          <h2 className="px-1 text-lg font-semibold">Method</h2>
+          {total === 0 ? (
+            <p className="text-stone-500">This recipe has no steps yet.</p>
+          ) : (
+            <ol className="space-y-2">
+              {steps.map((s, n) => {
+                const state =
+                  n < step ? 'done' : n === step ? 'current' : 'todo';
+                return (
+                  <li
+                    key={n}
+                    ref={(el) => {
+                      stepRefs.current[n] = el;
+                    }}
+                    aria-current={state === 'current' ? 'step' : undefined}
+                    className={`rounded-2xl border p-4 transition ${
+                      state === 'current'
+                        ? 'border-brand-600 bg-white shadow-sm ring-2 ring-brand-600/30 dark:bg-stone-900'
+                        : state === 'done'
+                          ? 'border-transparent bg-transparent text-stone-400'
+                          : 'border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-900'
+                    }`}
+                  >
+                    {s.section &&
+                      (n === 0 || steps[n - 1].section !== s.section) && (
+                        <h3 className="mb-2 text-sm font-semibold uppercase text-stone-500">
+                          {s.section}
+                        </h3>
+                      )}
+                    <button
+                      type="button"
+                      className="flex w-full gap-3 text-left"
+                      onClick={() => setStep(n)}
+                      aria-label={`Step ${n + 1}${state === 'done' ? ', done' : ''}. Tap if you're on this step.`}
+                    >
+                      <span
+                        className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-semibold ${
+                          state === 'done'
+                            ? 'bg-stone-200 text-stone-500 dark:bg-stone-800'
+                            : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-500'
+                        }`}
+                      >
+                        {state === 'done' ? '✓' : n + 1}
+                      </span>
+                      <span
+                        className={`pt-0.5 ${state === 'current' ? 'text-xl leading-relaxed' : 'text-base'}`}
+                      >
+                        <StepText
+                          text={s.text}
+                          factor={factor}
+                          preference={me?.units}
+                          ingredients={recipe.ingredients}
+                        />
+                      </span>
+                    </button>
+                    {state === 'current' && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 pl-11">
+                        <StepTimers
+                          text={s.text}
+                          timerSeconds={s.timerSeconds}
+                          onStart={(seconds) =>
+                            startTimer(`Step ${n + 1}`, seconds)
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="btn-primary btn-sm ml-auto"
+                          onClick={() => setStep(n + 1)}
+                        >
+                          {n === total - 1 ? 'Finish' : 'Next step'}
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </section>
+
+        <section
+          className={`card space-y-3 text-center ${done ? '' : 'opacity-80'}`}
+        >
+          {done && <p className="text-lg font-semibold">All done. Enjoy!</p>}
           <button
             type="button"
-            className="btn-secondary py-4 text-lg"
-            disabled={step === 0}
-            onClick={() => setStep((s) => s - 1)}
+            className={done ? 'btn-primary w-full' : 'btn-secondary w-full'}
+            disabled={cooked.isPending || cooked.isSuccess}
+            onClick={() => cooked.mutate({ servings })}
           >
-            Back
+            {cooked.isSuccess ? 'Logged ✓' : 'Log that I cooked this'}
           </button>
-          <button
-            type="button"
-            className="btn-primary py-4 text-lg"
-            disabled={done}
-            onClick={() => setStep((s) => s + 1)}
-          >
-            {step === total - 1 ? 'Finish' : 'Next'}
-          </button>
-        </footer>
-      )}
+        </section>
+      </main>
     </div>
   );
 }
@@ -210,7 +284,7 @@ function StepTimers({
         <button
           key={i}
           type="button"
-          className="btn-secondary"
+          className="btn-secondary btn-sm"
           onClick={() => onStart(d.seconds)}
         >
           ⏱ Start {d.text} timer

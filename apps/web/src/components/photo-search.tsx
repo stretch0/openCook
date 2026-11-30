@@ -46,11 +46,7 @@ export function PhotoSearchSheet({
     <Sheet label="Find a photo" onClose={onClose}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Find a photo</h2>
-        <button
-          type="button"
-          className="text-sm text-stone-500"
-          onClick={onClose}
-        >
+        <button type="button" className="btn-tertiary btn-sm" onClick={onClose}>
           Close
         </button>
       </div>
@@ -73,7 +69,7 @@ export function PhotoSearchSheet({
         }
       />
       {data && data.photos.length === 0 && (
-        <p className="text-sm text-stone-500">
+        <p className="btn-tertiary btn-sm">
           No photos found. Try fewer words, like just the main ingredient.
         </p>
       )}
@@ -119,7 +115,7 @@ export function PhotoSearchSheet({
           {page > 1 && (
             <button
               type="button"
-              className="text-brand-600"
+              className="btn-link"
               onClick={() => setPage(page - 1)}
             >
               Back
@@ -128,7 +124,7 @@ export function PhotoSearchSheet({
           {data?.hasMore && (
             <button
               type="button"
-              className="text-brand-600"
+              className="btn-link"
               onClick={() => setPage(page + 1)}
             >
               More

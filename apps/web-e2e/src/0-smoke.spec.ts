@@ -72,8 +72,17 @@ test.describe('signed in', () => {
     ).toBeVisible();
 
     await page.getByRole('link', { name: 'Start cooking' }).click();
-    await expect(page.getByText('Step 1 of 2')).toBeVisible();
-    await page.getByRole('button', { name: 'Next' }).click();
+    // One page: ingredients to tick off, and the step you're on.
+    await expect(page.getByText('0/4 ready')).toBeVisible();
+    await page.getByLabel(/red lentils/).check();
+    await expect(page.getByText('1/4 ready')).toBeVisible();
+    await expect(page.locator('li[aria-current="step"]')).toContainText(
+      'Rinse',
+    );
+    await page.getByRole('button', { name: 'Next step' }).click();
+    await expect(page.locator('li[aria-current="step"]')).toContainText(
+      'simmer',
+    );
     await expect(
       page.getByRole('button', { name: 'Start 20 minutes timer' }),
     ).toBeVisible();
@@ -81,7 +90,11 @@ test.describe('signed in', () => {
     await expect(
       page.getByRole('button', { name: /Step 2 timer/ }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Finish' }).click();
+    // Tapping an earlier step goes back to it.
+    await page.getByRole('button', { name: /^Step 1, done/ }).click();
+    await expect(page.locator('li[aria-current="step"]')).toContainText(
+      'Rinse',
+    );
     await page.getByRole('button', { name: 'Log that I cooked this' }).click();
     await expect(page.getByRole('button', { name: 'Logged ✓' })).toBeVisible();
   });
@@ -93,7 +106,11 @@ test.describe('signed in', () => {
       page.getByRole('link', { name: /Weeknight dal/ }),
     ).toBeVisible();
     await page.getByLabel('Search recipes').fill('');
-    await page.getByRole('button', { name: 'vegan' }).click();
+    await page.getByRole('button', { name: 'Filter' }).click();
+    await page.getByRole('button', { name: /^vegan/ }).click();
+    await expect(
+      page.getByRole('button', { name: 'Remove filter vegan' }),
+    ).toBeVisible();
     await expect(
       page.getByRole('link', { name: /Weeknight dal/ }),
     ).toBeVisible();
@@ -107,7 +124,11 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Save note' }).click();
     await expect(page.getByText('Add a squeeze of lime')).toBeVisible();
 
-    await page.getByRole('link', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page
+      .getByRole('dialog', { name: 'More actions' })
+      .getByRole('button', { name: 'Edit', exact: true })
+      .click();
     await expect(page.getByLabel('Ingredients')).toHaveValue(
       /2 cloves garlic, crushed/,
     );
@@ -124,6 +145,7 @@ test.describe('signed in', () => {
   }) => {
     await page.goto('/');
     await page.getByRole('link', { name: /Weeknight red lentil dal/ }).click();
+    await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     await page.getByRole('button', { name: 'Anyone with the link' }).click();
     const link = await page.getByLabel('Link').inputValue();
@@ -255,9 +277,7 @@ test.describe('shared shopping list', () => {
     const page = await context.newPage();
     await page.goto('/');
     await page.getByRole('link', { name: /dal/i }).first().click();
-    await page
-      .getByRole('button', { name: 'Add ingredients to shopping list' })
-      .click();
+    await page.getByRole('button', { name: 'Add to list' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add to shopping list' });
     // Salt is "to taste", so it starts unticked.
     await expect(

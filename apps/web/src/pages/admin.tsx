@@ -95,11 +95,11 @@ function InviteRow({
         </p>
       </div>
       {!invite.usedAt && (
-        <button className="font-medium text-brand-600" onClick={copy}>
+        <button className="btn-link" onClick={copy}>
           {copied ? 'Copied' : 'Copy link'}
         </button>
       )}
-      <button className="text-red-600" onClick={onDelete}>
+      <button className="btn-link btn-danger" onClick={onDelete}>
         Delete
       </button>
     </li>
