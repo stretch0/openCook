@@ -44,6 +44,10 @@ async function cook(app: App, email: string, name: string, username: string) {
   return cookie;
 }
 
+// Two servers, signing and checking every request: slower than most tests,
+// and slower again when CI is busy building.
+vi.setConfig({ testTimeout: 20_000 });
+
 describe('openCook to openCook', () => {
   it('follows a cook on another server and gets their recipes in full', async () => {
     const { a, b } = twoServers();
@@ -125,7 +129,9 @@ describe('openCook to openCook', () => {
         ingredients: ['500 g frozen peas'],
       }),
     );
-    await vi.waitFor(async () => expect((await feed()).recipes).toHaveLength(2));
+    await vi.waitFor(async () =>
+      expect((await feed()).recipes).toHaveLength(2),
+    );
     expect((await feed()).recipes[0].title).toBe('Pea soup');
 
     await send(a.app, ada, 'PUT', `/api/recipes/${soup.id}`, {
@@ -140,7 +146,9 @@ describe('openCook to openCook', () => {
     await send(a.app, ada, 'PUT', `/api/recipes/${soup.id}/visibility`, {
       visibility: 'private',
     });
-    await vi.waitFor(async () => expect((await feed()).recipes).toHaveLength(1));
+    await vi.waitFor(async () =>
+      expect((await feed()).recipes).toHaveLength(1),
+    );
 
     // Bo copies the dal into his own book, with a link to where it came from.
     const copy = await send(

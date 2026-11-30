@@ -15,12 +15,23 @@ export const tokenScopeSchema = z.enum(TOKEN_SCOPES);
 export type TokenScope = z.infer<typeof tokenScopeSchema>;
 
 export const createTokenSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  /** Optional; without one it's named after the day it was made. */
+  name: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .transform(
+      (n) =>
+        n ||
+        `Token from ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`,
+    ),
   scopes: z.array(tokenScopeSchema).min(1),
   /** Days until it stops working; omit for no expiry. */
   expiresInDays: z.number().int().min(1).max(365).optional(),
 });
 export type CreateToken = z.infer<typeof createTokenSchema>;
+export type CreateTokenInput = z.input<typeof createTokenSchema>;
 
 export const apiTokenSchema = z.object({
   id: z.string(),

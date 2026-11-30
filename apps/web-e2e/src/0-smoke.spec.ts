@@ -153,7 +153,12 @@ test.describe('signed in', () => {
 
   test('creates a token for an AI assistant', async ({ page }) => {
     await page.goto('/settings');
-    await page.getByLabel('New token name').fill('Claude');
+    // The connector address comes first; tokens are tucked away.
+    await expect(page.getByText(/\/mcp$/).first()).toBeVisible();
+    await page
+      .getByText('Advanced: tokens for Claude Code and scripts')
+      .click();
+    await page.getByLabel('Name (optional)').fill('Claude');
     await page.getByRole('button', { name: 'Create token' }).click();
     await expect(
       page.getByText("Copy your token now. It won't be shown again."),
