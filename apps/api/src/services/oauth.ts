@@ -67,7 +67,10 @@ export function authorizationServerMetadata(config: Config) {
     token_endpoint_auth_methods_supported: ['none'],
     revocation_endpoint_auth_methods_supported: ['none'],
     authorization_response_iss_parameter_supported: true,
-    client_id_metadata_document_supported: true,
+    // Not advertised: apps then register (above) instead of naming a URL we
+    // must fetch, and claude.ai refuses fetches from servers (403). A
+    // client_id that is a URL still works when an app sends one anyway.
+    client_id_metadata_document_supported: false,
   };
 }
 

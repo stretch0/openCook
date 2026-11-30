@@ -139,7 +139,7 @@ describe('discovery', () => {
       token_endpoint: `${origin}/oauth/token`,
       registration_endpoint: `${origin}/oauth/register`,
       code_challenge_methods_supported: ['S256'],
-      client_id_metadata_document_supported: true,
+      client_id_metadata_document_supported: false,
     });
   });
 
