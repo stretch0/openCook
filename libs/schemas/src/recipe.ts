@@ -164,7 +164,25 @@ export const recipeListQuerySchema = z.object({
   /** mine: your recipes; all: yours and everyone's public ones. */
   scope: z.enum(['mine', 'all']).default('mine'),
   limit: z.coerce.number().int().min(1).max(100).default(50),
+  // Filters worked out from each recipe (recipeFacets in libs/domain).
+  meal: z
+    .enum(['breakfast', 'lunch', 'dinner', 'snacks', 'desserts', 'drinks'])
+    .optional(),
+  main: z
+    .enum(['chicken', 'beef', 'pork', 'lamb', 'fish', 'pulses'])
+    .optional(),
+  diet: z.enum(['vegetarian', 'vegan', 'gluten-free', 'dairy-free']).optional(),
+  time: z.enum(['under-30', 'under-60']).optional(),
 });
+
+/** How many of your recipes each filter would show. */
+export const recipeFacetCountsSchema = z.object({
+  meal: z.record(z.string(), z.number()),
+  main: z.record(z.string(), z.number()),
+  diet: z.record(z.string(), z.number()),
+  time: z.record(z.string(), z.number()),
+});
+export type RecipeFacetCounts = z.infer<typeof recipeFacetCountsSchema>;
 export type RecipeListQuery = z.input<typeof recipeListQuerySchema>;
 
 export const noteInputSchema = z.object({ text: text(10000) });

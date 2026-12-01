@@ -299,3 +299,59 @@ describe('import', () => {
     expect((await json(res)).error).toMatch(/public internet/);
   });
 });
+
+describe('recipe filters', () => {
+  it('filters by meal, main ingredient, diet and time, with counts', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    await createRecipe(app, cookie, {
+      title: 'Easy chicken fajitas',
+      prepMinutes: 15,
+      cookMinutes: 10,
+      tags: [],
+      ingredients: ['2 chicken breasts', '8 tortillas'],
+    });
+    await createRecipe(app, cookie, {
+      title: 'Red lentil dal',
+      prepMinutes: 10,
+      cookMinutes: 40,
+      tags: ['vegan'],
+      ingredients: ['250 g red lentils', '1 litre vegetable stock'],
+    });
+    await createRecipe(app, cookie, {
+      title: 'Chocolate brownies',
+      tags: ['gluten-free'],
+      ingredients: ['200 g dark chocolate'],
+    });
+    const titles = async (query: string) =>
+      (
+        (await json(
+          await get(app, `/api/recipes?${query}`, cookie),
+        )) as unknown as {
+          title: string;
+        }[]
+      ).map((r) => r.title);
+
+    expect(await titles('meal=dinner')).toEqual(
+      expect.arrayContaining(['Easy chicken fajitas', 'Red lentil dal']),
+    );
+    expect(await titles('meal=desserts')).toEqual(['Chocolate brownies']);
+    expect(await titles('main=chicken')).toEqual(['Easy chicken fajitas']);
+    expect(await titles('main=pulses')).toEqual(['Red lentil dal']);
+    expect(await titles('diet=vegetarian')).toEqual(['Red lentil dal']);
+    expect(await titles('diet=gluten-free')).toEqual(['Chocolate brownies']);
+    expect(await titles('time=under-30')).toEqual(['Easy chicken fajitas']);
+    expect(await titles('meal=dinner&main=chicken&time=under-30')).toEqual([
+      'Easy chicken fajitas',
+    ]);
+    expect(await titles('q=dal&meal=dinner')).toEqual(['Red lentil dal']);
+
+    const counts = await json(await get(app, '/api/recipes/facets', cookie));
+    expect(counts).toMatchObject({
+      meal: { dinner: 2, desserts: 1 },
+      main: { chicken: 1, pulses: 1 },
+      diet: { vegan: 1, vegetarian: 1, 'gluten-free': 1 },
+      time: { 'under-30': 1, 'under-60': 2 },
+    });
+  });
+});

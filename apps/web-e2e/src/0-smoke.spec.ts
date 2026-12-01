@@ -91,17 +91,22 @@ test.describe('signed in', () => {
     await expect(page.getByLabel('Step 1 done')).not.toBeChecked();
   });
 
-  test('finds recipes by ingredient and tag', async ({ page }) => {
+  test('finds recipes by ingredient and by filters', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Search recipes').fill('lentil');
     await expect(
       page.getByRole('link', { name: /Weeknight dal/ }),
     ).toBeVisible();
     await page.getByLabel('Search recipes').fill('');
+    // Filters: worked out from the recipe (dinner, beans & pulses) or its
+    // tags (vegan), and combined.
     await page.getByRole('button', { name: 'Filter' }).click();
-    await page.getByRole('button', { name: /^vegan/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter recipes' });
+    await sheet.getByRole('button', { name: /^Vegan/ }).click();
+    await sheet.getByRole('button', { name: /^Beans & pulses/ }).click();
+    await sheet.getByRole('button', { name: 'Done' }).click();
     await expect(
-      page.getByRole('button', { name: 'Remove filter vegan' }),
+      page.getByRole('button', { name: 'Remove filter Vegan' }),
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: /Weeknight dal/ }),

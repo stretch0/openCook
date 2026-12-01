@@ -2,17 +2,28 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CollectionShelves } from '../components/collection-shelves';
 import { RecipeCard } from '../components/recipe-card';
-import { Sheet } from '../components/sheet';
 import { useMe } from '../lib/queries';
-import { useRecipes, useTags } from '../lib/recipes';
+import { useFacetCounts, useRecipes } from '../lib/recipes';
+import {
+  ActiveFilters,
+  FILTER_GROUPS,
+  FilterSheet,
+  type Filters,
+} from '../components/recipe-filters';
+import type { RecipeListQuery } from '@opencook/schemas';
 import { useAddPlanEntry, usePlan, useRemovePlanEntry } from '../lib/planner';
 import { today, weekStart } from '@opencook/domain';
 
-/** The signed-in cook's own recipes: search and filter by tag. */
+/** The signed-in cook's own recipes: search, and filter by meal, main ingredient, diet and time. */
 export function RecipesPage() {
   const { data: me } = useMe();
   const [params, setParams] = useSearchParams();
-  const tag = params.get('tag') ?? undefined;
+  const filters: Filters = {};
+  for (const { group } of FILTER_GROUPS) {
+    const v = params.get(group);
+    if (v) filters[group] = v;
+  }
+  const filtered = Object.keys(filters).length > 0;
   // Picking this week's meals; in the address so Back leaves it.
   const picking = params.get('plan') === '1';
   const setPicking = (on: boolean) => {
@@ -23,15 +34,21 @@ export function RecipesPage() {
   };
   const week = useThisWeekPicks();
   const [q, setQ] = useState(params.get('q') ?? '');
-  const recipes = useRecipes({ q: q.trim() || undefined, tag, scope: 'mine' });
-  const tags = useTags();
+  const recipes = useRecipes({
+    q: q.trim() || undefined,
+    scope: 'mine',
+    ...(filters as RecipeListQuery),
+  });
+  const counts = useFacetCounts();
   const [filtering, setFiltering] = useState(false);
 
-  const setTag = (t?: string) => {
-    const next = new URLSearchParams(params);
-    if (t && t !== tag) next.set('tag', t);
-    else next.delete('tag');
-    setParams(next, { replace: true });
+  const setFilters = (next: Filters) => {
+    const p = new URLSearchParams(params);
+    for (const { group } of FILTER_GROUPS) {
+      if (next[group]) p.set(group, next[group] as string);
+      else p.delete(group);
+    }
+    setParams(p, { replace: true });
   };
 
   if (!me) return null;
@@ -88,76 +105,25 @@ export function RecipesPage() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        {!!tags.data?.length && (
-          <button
-            type="button"
-            className="btn-secondary shrink-0"
-            onClick={() => setFiltering(true)}
-            aria-label={tag ? `Filter (${tag})` : 'Filter'}
-          >
-            Filter{tag ? ' · 1' : ''}
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn-secondary shrink-0"
+          onClick={() => setFiltering(true)}
+        >
+          Filter
+          {filtered ? ` · ${Object.keys(filters).length}` : ''}
+        </button>
       </div>
-      {tag && (
-        <div className="flex items-center gap-2 text-sm">
-          <span className="text-stone-500">Tagged</span>
-          <button
-            type="button"
-            className="btn-secondary btn-sm"
-            onClick={() => setTag(undefined)}
-            aria-label={`Remove filter ${tag}`}
-          >
-            {tag} ×
-          </button>
-        </div>
+      <ActiveFilters value={filters} onChange={setFilters} />
+      {filtering && (
+        <FilterSheet
+          value={filters}
+          counts={counts.data}
+          onChange={setFilters}
+          onClose={() => setFiltering(false)}
+        />
       )}
-      {filtering && tags.data && (
-        <Sheet label="Filter recipes" onClose={() => setFiltering(false)}>
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Filter by tag</h2>
-            <button
-              type="button"
-              className="btn-link"
-              onClick={() => setFiltering(false)}
-            >
-              Done
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {tags.data.map(({ tag: t, count }) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={t === tag}
-                className={
-                  t === tag ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'
-                }
-                onClick={() => {
-                  setTag(t);
-                  setFiltering(false);
-                }}
-              >
-                {t}
-                <span className="opacity-70">{count}</span>
-              </button>
-            ))}
-          </div>
-          {tag && (
-            <button
-              type="button"
-              className="btn-link"
-              onClick={() => {
-                setTag(undefined);
-                setFiltering(false);
-              }}
-            >
-              Show all recipes
-            </button>
-          )}
-        </Sheet>
-      )}
-      {!picking && !q && !tag && <CollectionShelves />}
+      {!picking && !q && !filtered && <CollectionShelves />}
       {recipes.isPending ? (
         <p className="text-stone-500">Loading…</p>
       ) : list.length ? (
@@ -178,7 +144,7 @@ export function RecipesPage() {
             />
           ))}
         </div>
-      ) : q || tag ? (
+      ) : q || filtered ? (
         <p className="text-stone-500">No recipes match.</p>
       ) : (
         <EmptyState />

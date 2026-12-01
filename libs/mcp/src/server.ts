@@ -269,12 +269,29 @@ export function createMcpServer(ctx: McpContext): McpServer {
       {
         title: 'Search recipes',
         description:
-          "Finds recipes by words in the title, description, tags or ingredients. scope 'mine' searches the user's own recipes; 'all' also includes everyone's public recipes on this instance.",
+          "Finds recipes by words in the title, description, tags or ingredients, optionally filtered by meal, main ingredient, diet (from the recipe's tags only) and time. scope 'mine' searches the user's own recipes; 'all' also includes everyone's public recipes on this instance.",
         inputSchema: {
           query: z.string().max(200).optional(),
           tag: z.string().max(50).optional(),
           scope: z.enum(['mine', 'all']).optional(),
           limit: z.number().int().min(1).max(100).optional(),
+          meal: z
+            .enum([
+              'breakfast',
+              'lunch',
+              'dinner',
+              'snacks',
+              'desserts',
+              'drinks',
+            ])
+            .optional(),
+          main_ingredient: z
+            .enum(['chicken', 'beef', 'pork', 'lamb', 'fish', 'pulses'])
+            .optional(),
+          diet: z
+            .enum(['vegetarian', 'vegan', 'gluten-free', 'dairy-free'])
+            .optional(),
+          time: z.enum(['under-30', 'under-60']).optional(),
         },
         annotations: { readOnlyHint: true },
       },
@@ -286,6 +303,10 @@ export function createMcpServer(ctx: McpContext): McpServer {
               tag: args.tag,
               scope: args.scope,
               limit: args.limit ?? 20,
+              meal: args.meal,
+              main: args.main_ingredient,
+              diet: args.diet,
+              time: args.time,
             })
             .map((r) => ({
               id: r.id,
