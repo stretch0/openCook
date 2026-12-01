@@ -1,21 +1,26 @@
 import './zod-config';
 // The heading typeface, bundled so it works offline (SIL Open Font Licence).
 import '@fontsource-variable/fraunces';
-import {
-  QueryClient,
-  QueryClientProvider,
-  onlineManager,
-} from '@tanstack/react-query';
+import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './app/app';
+import { CACHE_MAX_AGE, afterRestore, persistOptions } from './lib/cache';
 import { registerListChanges } from './lib/list-sync';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     // Ask even when offline: the service worker has the last copy.
-    queries: { staleTime: 30_000, retry: 1, networkMode: 'offlineFirst' },
+    // Kept as long as the saved copy on the device (lib/cache.ts), so what
+    // was shown last time is shown at once and refreshed in the background.
+    queries: {
+      staleTime: 30_000,
+      gcTime: CACHE_MAX_AGE,
+      retry: 1,
+      networkMode: 'offlineFirst',
+    },
   },
 });
 // Before anything is restored, so saved changes know how to send.
@@ -35,10 +40,14 @@ onlineManager.setEventListener((setOnline) => {
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={persistOptions}
+      onSuccess={() => afterRestore(queryClient)}
+    >
       <BrowserRouter>
         <App />
       </BrowserRouter>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   </StrictMode>,
 );
