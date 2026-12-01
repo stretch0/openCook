@@ -71,29 +71,43 @@ test.describe('signed in', () => {
       page.locator('ol').getByText('2 tbsp', { exact: true }),
     ).toBeVisible();
 
-    await page.getByRole('link', { name: 'Start cooking' }).click();
-    await expect(page.getByText('Step 1 of 2')).toBeVisible();
-    await page.getByRole('button', { name: 'Next' }).click();
-    await expect(
-      page.getByRole('button', { name: 'Start 20 minutes timer' }),
-    ).toBeVisible();
+    // Cook from the recipe page: tick ingredients and steps, start a timer.
+    const screenOn = page.getByRole('switch', { name: /Keep screen on/ });
+    await expect(screenOn).not.toBeChecked();
+    await page.getByText('Keep screen on').click();
+    await expect(screenOn).toBeChecked();
+    await page.getByLabel(/red lentils/).check();
+    await page.getByLabel('Step 1 done').check();
+    await expect(page.getByText('1/2 done')).toBeVisible();
     await page.getByRole('button', { name: 'Start 20 minutes timer' }).click();
     await expect(
       page.getByRole('button', { name: /Step 2 timer/ }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Finish' }).click();
-    await page.getByRole('button', { name: 'Log that I cooked this' }).click();
-    await expect(page.getByRole('button', { name: 'Logged ✓' })).toBeVisible();
+    // Ticks survive a reload.
+    await page.reload();
+    await expect(page.getByLabel('Step 1 done')).toBeChecked();
+    await expect(page.getByLabel(/red lentils/)).toBeChecked();
+    await page.getByRole('button', { name: 'Clear ticks' }).click();
+    await expect(page.getByLabel('Step 1 done')).not.toBeChecked();
   });
 
-  test('finds recipes by ingredient and tag', async ({ page }) => {
+  test('finds recipes by ingredient and by filters', async ({ page }) => {
     await page.goto('/');
     await page.getByLabel('Search recipes').fill('lentil');
     await expect(
       page.getByRole('link', { name: /Weeknight dal/ }),
     ).toBeVisible();
     await page.getByLabel('Search recipes').fill('');
-    await page.getByRole('button', { name: 'vegan' }).click();
+    // Filters: worked out from the recipe (dinner, beans & pulses) or its
+    // tags (vegan), and combined.
+    await page.getByRole('button', { name: 'Filter' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Filter recipes' });
+    await sheet.getByRole('button', { name: /^Vegan/ }).click();
+    await sheet.getByRole('button', { name: /^Beans & pulses/ }).click();
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Remove filter Vegan' }),
+    ).toBeVisible();
     await expect(
       page.getByRole('link', { name: /Weeknight dal/ }),
     ).toBeVisible();
@@ -107,7 +121,11 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Save note' }).click();
     await expect(page.getByText('Add a squeeze of lime')).toBeVisible();
 
-    await page.getByRole('link', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page
+      .getByRole('dialog', { name: 'More actions' })
+      .getByRole('button', { name: 'Edit', exact: true })
+      .click();
     await expect(page.getByLabel('Ingredients')).toHaveValue(
       /2 cloves garlic, crushed/,
     );
@@ -124,6 +142,7 @@ test.describe('signed in', () => {
   }) => {
     await page.goto('/');
     await page.getByRole('link', { name: /Weeknight red lentil dal/ }).click();
+    await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     await page.getByRole('button', { name: 'Anyone with the link' }).click();
     const link = await page.getByLabel('Link').inputValue();
@@ -255,9 +274,7 @@ test.describe('shared shopping list', () => {
     const page = await context.newPage();
     await page.goto('/');
     await page.getByRole('link', { name: /dal/i }).first().click();
-    await page
-      .getByRole('button', { name: 'Add ingredients to shopping list' })
-      .click();
+    await page.getByRole('button', { name: 'Add to shopping list' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add to shopping list' });
     // Salt is "to taste", so it starts unticked.
     await expect(

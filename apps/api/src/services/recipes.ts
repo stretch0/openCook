@@ -12,12 +12,18 @@ import {
   sql,
 } from 'drizzle-orm';
 import { type Db, schema } from '@opencook/db';
-import { parseIngredientLine, unitDef } from '@opencook/domain';
+import {
+  type RecipeFacets,
+  parseIngredientLine,
+  recipeFacets,
+  unitDef,
+} from '@opencook/domain';
 import {
   type CookLogEntry,
   type CookedInput,
   type Ingredient,
   type Recipe,
+  type RecipeFacetCounts,
   type RecipeListQuery,
   type RecipeSummary,
   type Step,
@@ -86,7 +92,8 @@ export function listRecipes(
       sql`exists (select 1 from json_each(${schema.recipe.tags}) where lower(value) = ${q.tag.toLowerCase()})`,
     );
   }
-  const rows = db
+  const filtering = !!(q.meal || q.main || q.diet || q.time);
+  let rows = db
     .select({
       recipe: schema.recipe,
       ownerName: schema.user.name,
@@ -97,8 +104,26 @@ export function listRecipes(
     .leftJoin(schema.image, eq(schema.image.id, schema.recipe.imageId))
     .where(and(...conditions))
     .orderBy(desc(schema.recipe.updatedAt))
-    .limit(q.limit)
+    // With filters, look at them all, then keep the first `limit` that fit.
+    .limit(filtering ? 5000 : q.limit)
     .all();
+  if (filtering) {
+    const facets = facetsFor(
+      db,
+      rows.map((r) => r.recipe),
+    );
+    rows = rows
+      .filter(({ recipe: r }) => {
+        const f = facets.get(r.id) as RecipeFacets;
+        return (
+          (!q.meal || f.meals.includes(q.meal)) &&
+          (!q.main || f.mains.includes(q.main)) &&
+          (!q.diet || f.diets.includes(q.diet)) &&
+          (!q.time || f.times.includes(q.time))
+        );
+      })
+      .slice(0, q.limit);
+  }
   const cooked = lastCooked(
     db,
     viewer.userId,
@@ -714,4 +739,66 @@ export function setVisibility(
     now: visibility,
   });
   return getRecipe(db, viewer, id);
+}
+
+type RecipeRowForFacets = {
+  id: string;
+  title: string;
+  tags: string[];
+  prepMinutes: number | null;
+  cookMinutes: number | null;
+};
+
+/** Meal, main ingredient, diets and time for each recipe. */
+function facetsFor(db: Db, recipes: RecipeRowForFacets[]) {
+  const names = new Map<string, string[]>();
+  const ids = recipes.map((r) => r.id);
+  for (let i = 0; i < ids.length; i += 500) {
+    for (const row of db
+      .select({
+        recipeId: schema.recipeIngredient.recipeId,
+        name: schema.recipeIngredient.name,
+      })
+      .from(schema.recipeIngredient)
+      .where(inArray(schema.recipeIngredient.recipeId, ids.slice(i, i + 500)))
+      .all()) {
+      const list = names.get(row.recipeId) ?? [];
+      list.push(row.name);
+      names.set(row.recipeId, list);
+    }
+  }
+  return new Map(
+    recipes.map((r) => [
+      r.id,
+      recipeFacets({
+        title: r.title,
+        tags: r.tags,
+        ingredientNames: names.get(r.id) ?? [],
+        totalMinutes:
+          r.prepMinutes == null && r.cookMinutes == null
+            ? null
+            : (r.prepMinutes ?? 0) + (r.cookMinutes ?? 0),
+      }),
+    ]),
+  );
+}
+
+/** How many of the viewer's own recipes each filter would show. */
+export function recipeFacetCounts(db: Db, viewer: Viewer): RecipeFacetCounts {
+  const recipes = db
+    .select()
+    .from(schema.recipe)
+    .where(eq(schema.recipe.ownerId, viewer.userId))
+    .all();
+  const counts: RecipeFacetCounts = { meal: {}, main: {}, diet: {}, time: {} };
+  const bump = (group: Record<string, number>, key: string) => {
+    group[key] = (group[key] ?? 0) + 1;
+  };
+  for (const f of facetsFor(db, recipes).values()) {
+    f.meals.forEach((k) => bump(counts.meal, k));
+    f.mains.forEach((k) => bump(counts.main, k));
+    f.diets.forEach((k) => bump(counts.diet, k));
+    f.times.forEach((k) => bump(counts.time, k));
+  }
+  return counts;
 }

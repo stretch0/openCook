@@ -16,6 +16,7 @@ import {
   importResultSchema,
   itemSchema,
   photoSearchResultSchema,
+  recipeFacetCountsSchema,
   recipeSchema,
   recipeSummarySchema,
 } from '@opencook/schemas';
@@ -32,6 +33,14 @@ export function useRecipes(query: RecipeListQuery) {
     queryKey: ['recipes', query],
     queryFn: () => api(`/recipes?${params}`, z.array(recipeSummarySchema)),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** How many of your recipes each filter would show. */
+export function useFacetCounts() {
+  return useQuery({
+    queryKey: ['recipes', 'facets'],
+    queryFn: () => api('/recipes/facets', recipeFacetCountsSchema),
   });
 }
 

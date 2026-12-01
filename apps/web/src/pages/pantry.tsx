@@ -52,7 +52,7 @@ export function PantryPage() {
                 </span>
                 <button
                   type="button"
-                  className="btn-secondary px-3 py-1.5 text-sm"
+                  className="btn-secondary btn-sm"
                   disabled={addToList.isPending}
                   onClick={() =>
                     addToList.mutate(
@@ -90,7 +90,7 @@ export function PantryPage() {
                 </span>
                 <button
                   type="button"
-                  className="text-sm text-brand-600"
+                  className="btn-link btn-sm"
                   onClick={() =>
                     update.mutate({
                       status: [{ item: i.itemId, status: 'have' }],

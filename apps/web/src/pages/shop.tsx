@@ -66,7 +66,7 @@ export function ShopPage() {
       <header className="flex items-center gap-3 border-b border-stone-200 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] dark:border-stone-800">
         <Link
           to={back}
-          className="text-sm text-brand-600"
+          className="btn-link btn-sm"
           aria-label="Leave shopping mode"
         >
           ✕ Done
@@ -174,7 +174,7 @@ export function ShopPage() {
             <span className="text-stone-500">Got {lastTicked.name}</span>
             <button
               type="button"
-              className="font-medium text-brand-600"
+              className="btn-link"
               onClick={() => {
                 changes.check(lastTicked.id, false);
                 setLastTicked(null);
@@ -187,7 +187,7 @@ export function ShopPage() {
         {section && next && (
           <button
             type="button"
-            className="btn-secondary w-full py-3"
+            className="btn-secondary btn-lg w-full"
             onClick={() => setCurrent(next.category)}
           >
             Next: {next.name} ›

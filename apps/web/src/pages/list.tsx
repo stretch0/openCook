@@ -73,7 +73,7 @@ export function ListPage() {
           {data.shops.length > 0 && <ShopPicker list={data} />}
           <button
             type="button"
-            className="ml-auto text-brand-600"
+            className="btn-link ml-auto"
             onClick={() => setEditingShops(true)}
           >
             {data.shops.length > 0 ? 'Edit shops' : 'Add a shop'}
@@ -118,7 +118,7 @@ export function ListPage() {
         <section className="space-y-2">
           <button
             type="button"
-            className="text-sm font-medium text-stone-500"
+            className="btn-tertiary btn-sm"
             aria-expanded={showBought}
             onClick={() => setShowBought((v) => !v)}
           >
@@ -137,7 +137,7 @@ export function ListPage() {
                   </span>
                   <button
                     type="button"
-                    className="text-sm text-brand-600"
+                    className="btn-link btn-sm"
                     onClick={() => changes.check(item.id, false)}
                   >
                     Put back
@@ -206,7 +206,7 @@ function RestockBanner() {
           </span>
         </button>
       ))}
-      <Link to="/pantry" className="ml-auto text-brand-600">
+      <Link to="/pantry" className="btn-link ml-auto">
         {due.length > 3 ? `${due.length - 3} more running low · ` : ''}Pantry
       </Link>
     </div>
@@ -334,7 +334,7 @@ function AddBox({ listId }: { listId: string }) {
                 {i > 0 && ' or '}
                 <button
                   type="button"
-                  className="font-medium text-brand-700 underline dark:text-brand-500"
+                  className="btn-link underline"
                   onClick={() =>
                     merge.mutate(
                       {
@@ -353,7 +353,7 @@ function AddBox({ listId }: { listId: string }) {
           </span>
           <button
             type="button"
-            className="ml-auto text-stone-500"
+            className="btn-link ml-auto"
             onClick={() => setDidYouMean(null)}
           >
             No, keep it
@@ -474,7 +474,7 @@ function EditSheet({
             {item.sources.map((s, i) => (
               <span key={s.recipeId}>
                 {i > 0 && ', '}
-                <Link className="text-brand-600" to={`/recipes/${s.recipeId}`}>
+                <Link className="btn-link" to={`/recipes/${s.recipeId}`}>
                   {s.title}
                 </Link>
                 {s.servings ? ` (serves ${s.servings})` : ''}
@@ -490,7 +490,7 @@ function EditSheet({
         </div>
         <button
           type="button"
-          className="w-full text-sm text-red-600"
+          className="btn-link btn-sm btn-danger w-full justify-center"
           onClick={() => {
             changes.remove(item.id);
             onClose();
@@ -557,7 +557,7 @@ function ListSwitcher({
       )}
       <button
         type="button"
-        className="text-sm text-brand-600"
+        className="btn-link btn-sm"
         onClick={() => {
           const listName = window.prompt(
             'Name for the new list (e.g. BBQ Saturday)',
@@ -574,7 +574,7 @@ function ListSwitcher({
       {kind === 'named' && (
         <button
           type="button"
-          className="text-sm text-red-600"
+          className="btn-link btn-sm btn-danger"
           onClick={() => {
             if (window.confirm(`Delete “${name}”?`)) {
               remove.mutate(current, { onSuccess: () => navigate('/list') });

@@ -42,6 +42,7 @@ test('collects recipes on shelves, in an order you choose', async ({
 
   // Start one from a recipe.
   await page.goto(`/recipes/${pie}`);
+  await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('button', { name: 'Add to collection' }).click();
   const sheet = page.getByRole('dialog', { name: 'Add to collection' });
   await sheet.getByRole('button', { name: 'New collection…' }).click();
@@ -55,6 +56,7 @@ test('collects recipes on shelves, in an order you choose', async ({
   // Tick the others into it.
   for (const id of [soup, chilli]) {
     await page.goto(`/recipes/${id}`);
+    await page.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('button', { name: 'Add to collection' }).click();
     const box = page
       .getByRole('dialog', { name: 'Add to collection' })

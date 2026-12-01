@@ -118,7 +118,7 @@ function DefaultSignIn({
       )}
       <p className="text-center text-sm text-stone-500">
         New here?{' '}
-        <Link to={`/register${search}`} className="font-medium text-brand-600">
+        <Link to={`/register${search}`} className="btn-link">
           Create an account
         </Link>
       </p>

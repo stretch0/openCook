@@ -22,6 +22,7 @@ import {
   listRecipes,
   listTags,
   logCooked,
+  recipeFacetCounts,
   setNote,
   setRecipeImage,
   setVisibility,
@@ -36,6 +37,7 @@ export const recipeRoutes = new Hono<AuthedEnv>()
     c.json(listRecipes(c.get('db'), viewerOf(c), c.req.valid('query'))),
   )
   .get('/tags', (c) => c.json(listTags(c.get('db'), viewerOf(c))))
+  .get('/facets', (c) => c.json(recipeFacetCounts(c.get('db'), viewerOf(c))))
   .post('/', zValidator('json', recipeInputSchema), async (c) =>
     c.json(
       await createRecipe(c.get('db'), viewerOf(c), c.req.valid('json'), {

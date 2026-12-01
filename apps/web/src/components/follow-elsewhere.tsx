@@ -112,7 +112,7 @@ function CookRow({ cook }: { cook: RemoteCook }) {
       {needsFediverse ? (
         <p className="text-sm text-stone-600 dark:text-stone-400">
           To follow someone on another server, you need a name there too.{' '}
-          <Link to="/settings" className="text-brand-600 underline">
+          <Link to="/settings" className="btn-link underline">
             Turn on Fediverse in Settings
           </Link>
           .

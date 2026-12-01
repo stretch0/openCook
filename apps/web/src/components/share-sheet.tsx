@@ -38,11 +38,7 @@ export function ShareSheet({
     <Sheet label="Share recipe" onClose={onClose}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Share “{recipe.title}”</h2>
-        <button
-          type="button"
-          className="text-sm text-stone-500"
-          onClick={onClose}
-        >
+        <button type="button" className="btn-tertiary btn-sm" onClick={onClose}>
           Close
         </button>
       </div>
@@ -122,7 +118,7 @@ export function ShareSheet({
           {recipe.mine && (
             <button
               type="button"
-              className="w-full text-center text-sm text-red-600"
+              className="btn-link btn-sm btn-danger w-full justify-center"
               disabled={setVisibility.isPending}
               onClick={() => setVisibility.mutate('private')}
             >

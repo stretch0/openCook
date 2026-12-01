@@ -128,7 +128,7 @@ export function AiAssistants() {
                 </div>
                 <button
                   type="button"
-                  className="text-red-600"
+                  className="btn-link btn-danger"
                   onClick={() => disconnect.mutate(g.id)}
                 >
                   Disconnect
@@ -151,7 +151,7 @@ export function AiAssistants() {
                 </div>
                 <button
                   type="button"
-                  className="text-red-600"
+                  className="btn-link btn-danger"
                   onClick={() => revoke.mutate(t.id)}
                 >
                   Revoke

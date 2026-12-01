@@ -49,7 +49,7 @@ export function CollectionPage() {
         {count > 1 && (
           <button
             type="button"
-            className="font-medium text-brand-600"
+            className="btn-link"
             aria-pressed={arranging}
             onClick={() => setArranging((a) => !a)}
           >
@@ -58,14 +58,14 @@ export function CollectionPage() {
         )}
         <button
           type="button"
-          className="text-brand-600"
+          className="btn-link"
           onClick={() => setRenaming(true)}
         >
           Rename
         </button>
         <button
           type="button"
-          className="text-red-600"
+          className="btn-link btn-danger"
           onClick={() => {
             if (
               window.confirm(
@@ -149,7 +149,7 @@ function Arrange({ collection }: { collection: Collection }) {
             </button>
             <button
               type="button"
-              className="px-1 text-sm text-red-600"
+              className="btn-link btn-sm btn-danger"
               aria-label={`Take ${r.title} out`}
               disabled={toggle.isPending}
               onClick={() =>

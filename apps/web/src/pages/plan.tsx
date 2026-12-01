@@ -53,7 +53,7 @@ export function PlanPage() {
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          className="btn-secondary px-3 py-1.5"
+          className="btn-secondary btn-sm"
           aria-label="Previous week"
           onClick={() => go(-1)}
         >
@@ -67,7 +67,7 @@ export function PlanPage() {
         </div>
         <button
           type="button"
-          className="btn-secondary px-3 py-1.5"
+          className="btn-secondary btn-sm"
           aria-label="Next week"
           onClick={() => go(1)}
         >
@@ -302,19 +302,11 @@ function MealSheet({
       {entry.recipeId && (
         <div className="flex gap-2">
           <Link
-            className="btn-secondary flex-1"
+            className="btn-primary flex-1"
             to={`/recipes/${entry.recipeId}`}
           >
             Open recipe
           </Link>
-          {!readOnly && !entry.cookedAt && (
-            <Link
-              className="btn-primary flex-1"
-              to={`/recipes/${entry.recipeId}/cook`}
-            >
-              Start cooking
-            </Link>
-          )}
         </div>
       )}
       {!readOnly && (
@@ -382,7 +374,7 @@ function MealSheet({
       {!readOnly && (
         <button
           type="button"
-          className="w-full text-sm text-red-600"
+          className="btn-link btn-sm btn-danger w-full justify-center"
           onClick={() => remove.mutate(entry.id, { onSuccess: onClose })}
         >
           Remove from plan

@@ -77,14 +77,10 @@ function RenameForm({
         autoFocus
         onChange={(e) => setText(e.target.value)}
       />
-      <button className="text-sm font-medium text-brand-600" disabled={pending}>
+      <button className="btn-link btn-sm" disabled={pending}>
         Save
       </button>
-      <button
-        type="button"
-        className="text-sm text-stone-500"
-        onClick={onCancel}
-      >
+      <button type="button" className="btn-tertiary btn-sm" onClick={onCancel}>
         Cancel
       </button>
     </form>
@@ -168,7 +164,7 @@ export function SectionOrderSheet({
   return (
     <Sheet label="Section order" onClose={onClose}>
       <h2 className="text-lg font-semibold">Section order</h2>
-      <p className="text-sm text-stone-500">
+      <p className="btn-tertiary btn-sm">
         {shop
           ? `The order you come to the sections in ${shop.name}.`
           : 'Put the sections in the order you come to them in your shop.'}{' '}
@@ -203,7 +199,7 @@ export function SectionOrderSheet({
                     <>
                       <button
                         type="button"
-                        className="rounded-lg px-2 py-1 text-sm text-brand-600"
+                        className="btn-tertiary btn-sm"
                         aria-label={`Rename ${name}`}
                         onClick={() => setRenaming(key)}
                       >
@@ -211,7 +207,7 @@ export function SectionOrderSheet({
                       </button>
                       <button
                         type="button"
-                        className="rounded-lg px-2 py-1 text-sm text-red-600"
+                        className="btn-tertiary btn-sm btn-danger"
                         aria-label={`Remove ${name}`}
                         onClick={() => {
                           if (
@@ -301,7 +297,7 @@ export function ShopsSheet({
   return (
     <Sheet label="Shops" onClose={onClose}>
       <h2 className="text-lg font-semibold">Shops</h2>
-      <p className="text-sm text-stone-500">
+      <p className="btn-tertiary btn-sm">
         Each shop keeps its own section order. Pick the one you’re at on your
         list; everyone picks their own.
       </p>
@@ -327,7 +323,7 @@ export function ShopsSheet({
                   <span className="min-w-0 flex-1 truncate">{s.name}</span>
                   <button
                     type="button"
-                    className="rounded-lg px-2 py-1 text-sm text-brand-600"
+                    className="btn-tertiary btn-sm"
                     aria-label={`Rename ${s.name}`}
                     onClick={() => setRenaming(s.id)}
                   >
@@ -335,7 +331,7 @@ export function ShopsSheet({
                   </button>
                   <button
                     type="button"
-                    className="rounded-lg px-2 py-1 text-sm text-red-600"
+                    className="btn-tertiary btn-sm btn-danger"
                     aria-label={`Remove ${s.name}`}
                     onClick={() => {
                       if (window.confirm(`Remove “${s.name}”?`))

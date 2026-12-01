@@ -16,7 +16,10 @@ import { AddToCollectionSheet } from '../components/collection-sheet';
 import { RecipeThumb } from '../components/recipe-card';
 import { formatAgo, formatMinutes } from '../lib/format';
 import { useAddPlanEntry } from '../lib/planner';
+import { Icon } from '../components/icons';
 import { Sheet } from '../components/sheet';
+import { StepTimers, TimerBar, useTimers } from '../components/cook-timers';
+import { canKeepScreenOn, useWakeLock } from '../lib/wake-lock';
 import { PhotoCredit, PhotoSearchSheet } from '../components/photo-search';
 import { ShareSheet } from '../components/share-sheet';
 import { useInstance, useMe } from '../lib/queries';
@@ -24,7 +27,6 @@ import { useRecipeToList } from '../lib/shopping';
 import {
   useDeleteRecipe,
   useForkRecipe,
-  useLogCooked,
   useRecipe,
   useSaveNote,
   useSetRecipeImage,
@@ -57,6 +59,38 @@ export function useServings(recipe: Recipe | undefined) {
   return [servings, set] as const;
 }
 
+/** Ticked ingredients and steps, kept for this tab so a reload keeps them. */
+function useCookProgress(recipeId: string | undefined) {
+  const key = `opencook:cooking:${recipeId}`;
+  type Progress = { ingredients: string[]; steps: number[] };
+  const read = (): Progress => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+      if (
+        saved &&
+        Array.isArray(saved.ingredients) &&
+        Array.isArray(saved.steps)
+      )
+        return saved;
+    } catch {
+      // Nothing saved, or storage is off.
+    }
+    return { ingredients: [], steps: [] };
+  };
+  const [state, setState] = useState<Progress>(read);
+  const set = (update: Progress | ((p: Progress) => Progress)) =>
+    setState((p) => {
+      const next = typeof update === 'function' ? update(p) : update;
+      try {
+        sessionStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // Storage is off: ticks last until the page closes.
+      }
+      return next;
+    });
+  return [state, set] as const;
+}
+
 export function RecipePage() {
   const { id } = useParams();
   const { data: me } = useMe();
@@ -65,9 +99,28 @@ export function RecipePage() {
   const setImage = useSetRecipeImage(id ?? '');
   const [findingPhoto, setFindingPhoto] = useState(false);
   const [servings, setServings] = useServings(recipe);
-  const [measure, setMeasure] = useState<MeasurePreference | undefined>(
-    undefined,
-  );
+  // Cooking from this page: ticks are kept, timers run, and the screen stays
+  // on when you ask.
+  const [screenOn, setScreenOn] = useState(false);
+  useWakeLock(screenOn);
+  const timers = useTimers();
+  const [progress, setProgress] = useCookProgress(id);
+  const tickedIngredients = new Set(progress.ingredients);
+  const doneSteps = new Set(progress.steps);
+  const toggleIngredient = (ingredientId: string) =>
+    setProgress((p) => ({
+      ...p,
+      ingredients: p.ingredients.includes(ingredientId)
+        ? p.ingredients.filter((x) => x !== ingredientId)
+        : [...p.ingredients, ingredientId],
+    }));
+  const toggleStep = (n: number) =>
+    setProgress((p) => ({
+      ...p,
+      steps: p.steps.includes(n)
+        ? p.steps.filter((x) => x !== n)
+        : [...p.steps, n],
+    }));
 
   if (isPending) return <p className="text-stone-500">Loading…</p>;
   if (error || !recipe) {
@@ -80,11 +133,17 @@ export function RecipePage() {
   }
 
   const factor = servingsFactor(recipe.servings, servings);
-  const preference = measure ?? me?.units;
+  // Metric or US measures, from Settings.
+  const preference = me?.units;
 
   return (
     <>
       <BackLink to="/">Recipes</BackLink>
+      <TimerBar
+        timers={timers.timers}
+        now={timers.now}
+        onDismiss={timers.dismiss}
+      />
       <div className="relative">
         <RecipeThumb
           url={recipe.imageUrl}
@@ -135,7 +194,7 @@ export function RecipePage() {
         {!recipe.mine && (
           <p className="text-sm text-stone-500">
             By{' '}
-            <Link className="text-brand-600" to={`/cooks/${recipe.owner.id}`}>
+            <Link className="btn-link" to={`/cooks/${recipe.owner.id}`}>
               {recipe.owner.name}
             </Link>
           </p>
@@ -143,15 +202,12 @@ export function RecipePage() {
         {recipe.forkedFrom && (
           <p className="text-sm text-stone-500">
             Adapted from{' '}
-            <Link
-              className="text-brand-600"
-              to={`/recipes/${recipe.forkedFrom.id}`}
-            >
+            <Link className="btn-link" to={`/recipes/${recipe.forkedFrom.id}`}>
               {recipe.forkedFrom.title}
             </Link>{' '}
             by{' '}
             <Link
-              className="text-brand-600"
+              className="btn-link"
               to={`/cooks/${recipe.forkedFrom.owner.id}`}
             >
               {recipe.forkedFrom.owner.name}
@@ -161,7 +217,7 @@ export function RecipePage() {
         {recipe.sourceUrl && (
           <p className="text-sm">
             <a
-              className="text-brand-600"
+              className="btn-link"
               href={recipe.sourceUrl}
               target="_blank"
               rel="noreferrer noopener"
@@ -178,49 +234,111 @@ export function RecipePage() {
       </header>
 
       <Actions recipe={recipe} servings={servings} />
+      {canKeepScreenOn() && (
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-stone-100 px-4 py-2.5 text-sm dark:bg-stone-900">
+          <span>
+            <span className="font-medium">Keep screen on</span>
+            <span className="block text-stone-500">
+              So it doesn't go dark while you cook
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="peer sr-only"
+            checked={screenOn}
+            onChange={(e) => setScreenOn(e.target.checked)}
+          />
+          <span
+            aria-hidden
+            className="relative h-6 w-11 shrink-0 rounded-full bg-stone-300 transition peer-checked:bg-brand-600 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5 dark:bg-stone-700"
+          />
+        </label>
+      )}
 
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Ingredients</h2>
           <ServingsStepper value={servings} onChange={setServings} />
         </div>
-        <div className="flex justify-end">
-          <MeasureToggle value={preference ?? 'metric'} onChange={setMeasure} />
-        </div>
         <IngredientList
           ingredients={recipe.ingredients}
           factor={factor}
           preference={preference}
+          ticked={tickedIngredients}
+          onToggle={toggleIngredient}
         />
       </section>
 
       {recipe.steps.length > 0 && (
-        <section className="card space-y-3">
-          <h2 className="text-lg font-semibold">Method</h2>
-          <ol className="space-y-4">
-            {recipe.steps.map((s, n) => (
-              <li key={n}>
-                {s.section &&
-                  (n === 0 || recipe.steps[n - 1].section !== s.section) && (
-                    <h3 className="mb-2 font-semibold">{s.section}</h3>
-                  )}
-                <div className="flex gap-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-500">
-                    {n + 1}
-                  </span>
-                  <p className="whitespace-pre-line pt-0.5">
-                    <StepText
-                      text={s.text}
-                      factor={factor}
-                      preference={preference}
-                      ingredients={recipe.ingredients}
+        <section className="card space-y-3" aria-label="Method">
+          <h2 className="text-lg font-semibold">
+            Method{' '}
+            {doneSteps.size > 0 && (
+              <span className="text-sm font-normal text-stone-500">
+                {doneSteps.size}/{recipe.steps.length} done
+              </span>
+            )}
+          </h2>
+          <ol className="space-y-3">
+            {recipe.steps.map((s, n) => {
+              const done = doneSteps.has(n);
+              return (
+                <li key={n}>
+                  {s.section &&
+                    (n === 0 || recipe.steps[n - 1].section !== s.section) && (
+                      <h3 className="mb-2 font-semibold">{s.section}</h3>
+                    )}
+                  <label className="flex cursor-pointer gap-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1 h-5 w-5 shrink-0 accent-brand-600"
+                      checked={done}
+                      onChange={() => toggleStep(n)}
+                      aria-label={`Step ${n + 1} done`}
                     />
-                  </p>
-                </div>
-              </li>
-            ))}
+                    <span
+                      className={`whitespace-pre-line ${done ? 'text-stone-400' : ''}`}
+                    >
+                      <span className="mr-1 font-semibold text-brand-700 dark:text-brand-500">
+                        {n + 1}.
+                      </span>
+                      <StepText
+                        text={s.text}
+                        factor={factor}
+                        preference={preference}
+                        ingredients={recipe.ingredients}
+                      />
+                    </span>
+                  </label>
+                  {!done && (
+                    <div className="mt-2 pl-8">
+                      <StepTimers
+                        text={s.text}
+                        timerSeconds={s.timerSeconds}
+                        onStart={(seconds) =>
+                          timers.start(`Step ${n + 1}`, seconds)
+                        }
+                      />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         </section>
+      )}
+
+      {(doneSteps.size > 0 || tickedIngredients.size > 0) && (
+        <p className="text-center">
+          <button
+            type="button"
+            className="btn-link btn-sm"
+            onClick={() => setProgress({ ingredients: [], steps: [] })}
+          >
+            Clear ticks
+          </button>
+        </p>
       )}
 
       <Notes recipe={recipe} />
@@ -261,19 +379,27 @@ export function IngredientList({
   ingredients,
   factor,
   preference,
+  ticked: tickedProp,
+  onToggle,
 }: {
   ingredients: Ingredient[];
   factor: number;
   preference?: MeasurePreference;
+  /** Which are ticked, when the caller keeps track (cooking mode). */
+  ticked?: Set<string>;
+  onToggle?: (id: string) => void;
 }) {
-  const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const toggle = (id: string) =>
-    setTicked((t) => {
-      const next = new Set(t);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const [own, setOwn] = useState<Set<string>>(new Set());
+  const ticked = tickedProp ?? own;
+  const toggle =
+    onToggle ??
+    ((id: string) =>
+      setOwn((t) => {
+        const next = new Set(t);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }));
   if (!ingredients.length)
     return <p className="text-stone-500">No ingredients yet.</p>;
   return (
@@ -355,48 +481,15 @@ export function ServingsStepper({
   );
 }
 
-export function MeasureToggle({
-  value,
-  onChange,
-}: {
-  value: MeasurePreference;
-  onChange: (v: MeasurePreference) => void;
-}) {
-  return (
-    <div
-      className="flex rounded-lg bg-stone-100 p-0.5 text-xs dark:bg-stone-800"
-      role="group"
-      aria-label="Measures"
-    >
-      {(
-        [
-          ['metric', 'Metric'],
-          ['imperial', 'US'],
-        ] as const
-      ).map(([v, label]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value === v}
-          onClick={() => onChange(v)}
-          className={`rounded-md px-2.5 py-1 ${value === v ? 'bg-white font-medium shadow-sm dark:bg-stone-700' : 'text-stone-500'}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
   const navigate = useNavigate();
   const fork = useForkRecipe();
   const remove = useDeleteRecipe();
-  const cooked = useLogCooked(recipe.id);
   const [shopping, setShopping] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [collecting, setCollecting] = useState(false);
+  const [menu, setMenu] = useState(false);
 
   return (
     <div className="space-y-2">
@@ -414,105 +507,107 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
           onClose={() => setShopping(false)}
         />
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <Link to={`/recipes/${recipe.id}/cook`} className="btn-primary">
-          Start cooking
-        </Link>
+      <div className="flex gap-2">
         <button
           type="button"
-          className="btn-secondary"
-          disabled={cooked.isPending}
-          onClick={() => cooked.mutate({ servings })}
-        >
-          {cooked.isSuccess ? 'Logged ✓' : 'I cooked this'}
-        </button>
-        <button
-          type="button"
-          className="btn-secondary col-span-2"
+          className="btn-secondary btn-sm flex-1"
           disabled={!recipe.ingredients.length}
           onClick={() => setShopping(true)}
+          aria-label="Add to shopping list"
         >
-          Add ingredients to shopping list
+          <Icon name="list" className="h-5 w-5" />
+          Shopping list
         </button>
         <button
           type="button"
-          className="btn-secondary col-span-2"
+          className="btn-secondary btn-sm flex-1"
           onClick={() => setPlanning(true)}
+          aria-label="Add to meal plan"
         >
-          Add to meal plan
+          <Icon name="plan" className="h-5 w-5" />
+          Meal plan
         </button>
-      </div>
-      <p className="text-center text-xs text-stone-500">
-        {recipe.timesCooked
-          ? `Cooked ${recipe.timesCooked} time${recipe.timesCooked === 1 ? '' : 's'}, last ${formatAgo(recipe.lastCookedAt as string)}`
-          : 'Not cooked yet'}
-      </p>
-      <div className="flex flex-wrap justify-center gap-4 text-sm">
         <button
           type="button"
-          className="text-brand-600"
-          onClick={() => setCollecting(true)}
+          className="btn-secondary btn-sm"
+          onClick={() => setMenu(true)}
+          aria-haspopup="dialog"
+          aria-label="More actions"
         >
-          Add to collection
+          <Icon name="more" className="h-5 w-5" />
         </button>
-        {recipe.mine ? (
-          <>
-            <Link className="text-brand-600" to={`/recipes/${recipe.id}/edit`}>
-              Edit
-            </Link>
-            <button
-              type="button"
-              className="text-brand-600"
-              onClick={() =>
-                fork.mutate(recipe.id, {
-                  onSuccess: (r) => navigate(`/recipes/${r.id}/edit`),
-                })
-              }
-            >
-              Make a variation
-            </button>
-            <button
-              type="button"
-              className="text-red-600"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    `Delete “${recipe.title}”? This can't be undone.`,
-                  )
-                ) {
-                  remove.mutate(recipe.id, {
-                    onSuccess: () => navigate('/', { replace: true }),
-                  });
-                }
-              }}
-            >
-              Delete
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="text-brand-600"
-            disabled={fork.isPending}
-            onClick={() =>
-              fork.mutate(recipe.id, {
-                onSuccess: (r) => navigate(`/recipes/${r.id}`),
-              })
-            }
-          >
-            Copy to my recipes
-          </button>
-        )}
-        {(recipe.mine || recipe.visibility !== 'private') && (
-          <button
-            type="button"
-            className="text-brand-600"
-            onClick={() => setSharing(true)}
-          >
-            Share
-          </button>
-        )}
       </div>
+      {recipe.timesCooked > 0 && (
+        <p className="text-center text-xs text-stone-500">
+          Cooked {recipe.timesCooked} time
+          {recipe.timesCooked === 1 ? '' : 's'}, last{' '}
+          {formatAgo(recipe.lastCookedAt as string)}
+        </p>
+      )}
+      {menu && (
+        <Sheet label="More actions" onClose={() => setMenu(false)}>
+          <div className="flex flex-col">
+            {[
+              { label: 'Add to collection', run: () => setCollecting(true) },
+              ...(recipe.mine || recipe.visibility !== 'private'
+                ? [{ label: 'Share', run: () => setSharing(true) }]
+                : []),
+              ...(recipe.mine
+                ? [
+                    {
+                      label: 'Edit',
+                      run: () => navigate(`/recipes/${recipe.id}/edit`),
+                    },
+                    {
+                      label: 'Delete',
+                      danger: true,
+                      run: () => {
+                        if (
+                          window.confirm(
+                            `Delete “${recipe.title}”? This can't be undone.`,
+                          )
+                        ) {
+                          remove.mutate(recipe.id, {
+                            onSuccess: () => navigate('/', { replace: true }),
+                          });
+                        }
+                      },
+                    },
+                  ]
+                : [
+                    {
+                      label: 'Copy to my recipes',
+                      disabled: fork.isPending,
+                      run: () =>
+                        fork.mutate(recipe.id, {
+                          onSuccess: (r) => navigate(`/recipes/${r.id}`),
+                        }),
+                    },
+                  ]),
+            ].map(
+              (item: {
+                label: string;
+                run: () => void;
+                danger?: boolean;
+                disabled?: boolean;
+              }) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  disabled={item.disabled}
+                  className={`btn-tertiary justify-start ${item.danger ? 'btn-danger' : ''}`}
+                  onClick={() => {
+                    setMenu(false);
+                    item.run();
+                  }}
+                >
+                  {item.label}
+                </button>
+              ),
+            )}
+          </div>
+        </Sheet>
+      )}
       {sharing && (
         <ShareSheet recipe={recipe} onClose={() => setSharing(false)} />
       )}
@@ -542,7 +637,7 @@ function Notes({ recipe }: { recipe: Recipe }) {
         {!editing && (
           <button
             type="button"
-            className="text-sm text-brand-600"
+            className="btn-link btn-sm"
             onClick={startEditing}
           >
             {recipe.note ? 'Edit' : 'Add a note'}

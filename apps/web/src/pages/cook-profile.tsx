@@ -119,14 +119,14 @@ function Counts({ cook }: { cook: CookProfile }) {
       <p className="flex gap-4 text-sm">
         <button
           type="button"
-          className="text-brand-600"
+          className="btn-link"
           onClick={() => setOpen('followers')}
         >
           {followers}
         </button>
         <button
           type="button"
-          className="text-brand-600"
+          className="btn-link"
           onClick={() => setOpen('following')}
         >
           {following}
@@ -150,11 +150,7 @@ function CooksSheet({
     <Sheet label={title} onClose={onClose}>
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">{title}</h2>
-        <button
-          type="button"
-          className="text-sm text-brand-600"
-          onClick={onClose}
-        >
+        <button type="button" className="btn-link btn-sm" onClick={onClose}>
           Done
         </button>
       </div>

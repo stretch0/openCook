@@ -104,7 +104,7 @@ export function FediverseSettings() {
           )}
           <button
             type="button"
-            className="text-sm text-red-600"
+            className="btn-link btn-sm btn-danger"
             disabled={save.isPending}
             onClick={() => {
               if (

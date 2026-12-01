@@ -94,7 +94,7 @@ export function SettingsPage() {
           />
           <p className="mt-1 text-sm text-stone-500">
             Shown on{' '}
-            <Link className="text-brand-600" to={`/cooks/${me.id}`}>
+            <Link className="btn-link" to={`/cooks/${me.id}`}>
               your profile
             </Link>
             , with your public recipes.
@@ -206,7 +206,7 @@ function Passkeys() {
           <li key={p.id} className="flex items-center justify-between py-2">
             <span>{p.name || 'Passkey'}</span>
             <button
-              className="text-sm text-red-600"
+              className="btn-link btn-sm btn-danger"
               onClick={() => remove(p.id)}
             >
               Remove
