@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { cardClass, cx, Notice } from '@opencook/ui';
 
 export function AuthCard({
   title,
@@ -14,7 +15,7 @@ export function AuthCard({
           <img src="/favicon.svg" alt="" className="h-14 w-14" />
           <h1 className="text-2xl font-semibold">{title}</h1>
         </div>
-        <div className="card space-y-4">{children}</div>
+        <div className={cx(cardClass(), 'space-y-4')}>{children}</div>
       </div>
     </div>
   );
@@ -22,12 +23,5 @@ export function AuthCard({
 
 export function FormError({ message }: { message?: string | null }) {
   if (!message) return null;
-  return (
-    <p
-      role="alert"
-      className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300"
-    >
-      {message}
-    </p>
-  );
+  return <Notice tone="error">{message}</Notice>;
 }

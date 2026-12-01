@@ -1,0 +1,118 @@
+/* Generated from libs/design-tokens. Do not edit: change tokens.ts and run
+   `npx nx run design-tokens:generate`. */
+
+@theme {
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-stone-50: #f5f0e6;
+  --color-stone-100: #ece5d6;
+  --color-stone-200: #ded5c2;
+  --color-stone-300: #c7bda7;
+  --color-stone-400: #a39a85;
+  --color-stone-500: #7e7766;
+  --color-stone-600: #615b4d;
+  --color-stone-700: #4a463b;
+  --color-stone-800: #2e332d;
+  --color-stone-900: #232a24;
+  --color-stone-950: #1a1f1b;
+  --color-brand-50: #eaf2ec;
+  --color-brand-100: #d3e5d8;
+  --color-brand-500: #6fa383;
+  --color-brand-600: #3e6b4e;
+  --color-brand-700: #2f5440;
+  --color-clay-100: #f3e0d6;
+  --color-clay-300: #e3a585;
+  --color-clay-600: #a5532f;
+  --color-clay-900: #3d2a22;
+  --color-butter-100: #f5ead0;
+  --color-butter-300: #e3c37a;
+  --color-butter-600: #8f6b1c;
+  --color-butter-900: #3a3220;
+  --color-sage-100: #e3eee5;
+  --color-sage-300: #9cc7a9;
+  --color-sage-900: #26382c;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.12);
+}
+
+:root, [data-theme='light'] {
+  --oc-bg: #f5f0e6;
+  --oc-surface: #ffffff;
+  --oc-surface-muted: #ece5d6;
+  --oc-text: #232a24;
+  --oc-text-muted: #7e7766;
+  --oc-text-faint: #a39a85;
+  --oc-border: #ded5c2;
+  --oc-border-strong: #c7bda7;
+  --oc-accent: #3e6b4e;
+  --oc-accent-hover: #2f5440;
+  --oc-accent-text: #3e6b4e;
+  --oc-accent-soft: #eaf2ec;
+  --oc-on-accent: #ffffff;
+  --oc-danger: #dc2626;
+  --oc-danger-soft: #fdecea;
+  --oc-focus: #6fa383;
+  --oc-scrim: rgb(0 0 0 / 0.4);
+  --oc-art-sage: #e3eee5;
+  --oc-art-sage-ink: #3e6b4e;
+  --oc-art-clay: #f3e0d6;
+  --oc-art-clay-ink: #a5532f;
+  --oc-art-butter: #f5ead0;
+  --oc-art-butter-ink: #8f6b1c;
+}
+
+[data-theme='dark'] {
+  --oc-bg: #1a1f1b;
+  --oc-surface: #232a24;
+  --oc-surface-muted: #2e332d;
+  --oc-text: #ece5d6;
+  --oc-text-muted: #a39a85;
+  --oc-text-faint: #7e7766;
+  --oc-border: #2e332d;
+  --oc-border-strong: #4a463b;
+  --oc-accent: #3e6b4e;
+  --oc-accent-hover: #2f5440;
+  --oc-accent-text: #6fa383;
+  --oc-accent-soft: rgb(111 163 131 / 0.12);
+  --oc-on-accent: #ffffff;
+  --oc-danger: #f87171;
+  --oc-danger-soft: rgb(248 113 113 / 0.12);
+  --oc-focus: #6fa383;
+  --oc-scrim: rgb(0 0 0 / 0.6);
+  --oc-art-sage: #26382c;
+  --oc-art-sage-ink: #9cc7a9;
+  --oc-art-clay: #3d2a22;
+  --oc-art-clay-ink: #e3a585;
+  --oc-art-butter: #3a3220;
+  --oc-art-butter-ink: #e3c37a;
+}
+
+@theme inline {
+  --color-bg: var(--oc-bg);
+  --color-surface: var(--oc-surface);
+  --color-surface-muted: var(--oc-surface-muted);
+  --color-text: var(--oc-text);
+  --color-muted: var(--oc-text-muted);
+  --color-faint: var(--oc-text-faint);
+  --color-border: var(--oc-border);
+  --color-border-strong: var(--oc-border-strong);
+  --color-accent: var(--oc-accent);
+  --color-accent-hover: var(--oc-accent-hover);
+  --color-accent-text: var(--oc-accent-text);
+  --color-accent-soft: var(--oc-accent-soft);
+  --color-on-accent: var(--oc-on-accent);
+  --color-danger: var(--oc-danger);
+  --color-danger-soft: var(--oc-danger-soft);
+  --color-focus: var(--oc-focus);
+  --color-scrim: var(--oc-scrim);
+  --color-art-sage: var(--oc-art-sage);
+  --color-art-sage-ink: var(--oc-art-sage-ink);
+  --color-art-clay: var(--oc-art-clay);
+  --color-art-clay-ink: var(--oc-art-clay-ink);
+  --color-art-butter: var(--oc-art-butter);
+  --color-art-butter-ink: var(--oc-art-butter-ink);
+}

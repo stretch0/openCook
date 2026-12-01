@@ -4,7 +4,7 @@ import { formatQuantity } from '@opencook/domain';
 import type { ShoppingNeed } from '@opencook/schemas';
 import { useAddNeeds, useShoppingPreview } from '../lib/planner';
 import { FormError } from './auth-card';
-import { Sheet } from './sheet';
+import { Button, buttonClass, Sheet } from '@opencook/ui';
 
 const GROUPS: {
   status: ShoppingNeed['status'];
@@ -55,7 +55,7 @@ export function ShopSheet({
     <Sheet label="Shop for these meals" onClose={onClose}>
       <h2 className="text-lg font-semibold">Shopping for these meals</h2>
       {preview.isPending ? (
-        <p className="text-stone-500">Working out what you need…</p>
+        <p className="text-muted">Working out what you need…</p>
       ) : add.isSuccess ? (
         <div className="space-y-3">
           <p>
@@ -63,16 +63,16 @@ export function ShopSheet({
             the list.
           </p>
           <div className="flex gap-2">
-            <Link className="btn-primary" to="/list">
+            <Link className={buttonClass({ variant: 'primary' })} to="/list">
               View list
             </Link>
-            <button type="button" className="btn-secondary" onClick={onClose}>
+            <Button variant="secondary" onClick={onClose}>
               Done
-            </button>
+            </Button>
           </div>
         </div>
       ) : !needs.length ? (
-        <p className="text-stone-500">
+        <p className="text-muted">
           These meals don't need anything (or have no ingredients yet).
         </p>
       ) : (
@@ -82,10 +82,10 @@ export function ShopSheet({
             if (!items.length) return null;
             return (
               <section key={g.status} aria-label={g.title}>
-                <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-500">
+                <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">
                   {g.title}
                 </h3>
-                {g.hint && <p className="text-xs text-stone-500">{g.hint}</p>}
+                {g.hint && <p className="text-xs text-muted">{g.hint}</p>}
                 <ul className="mt-1">
                   {items.map((n) => {
                     const amount = formatQuantity(n.quantity, n.unit);
@@ -94,7 +94,7 @@ export function ShopSheet({
                         <label className="flex cursor-pointer items-start gap-3 py-1.5">
                           <input
                             type="checkbox"
-                            className="mt-1 h-4 w-4 accent-brand-600"
+                            className="mt-1 h-4 w-4 accent-accent"
                             checked={chosen.has(n.key)}
                             onChange={() => toggle(n.key)}
                           />
@@ -105,7 +105,7 @@ export function ShopSheet({
                               </strong>
                             )}
                             {n.name}
-                            <span className="block text-xs text-stone-500">
+                            <span className="block text-xs text-muted">
                               {[
                                 n.reason,
                                 `for ${n.sources.map((s) => s.title).join(', ')}`,
@@ -126,17 +126,17 @@ export function ShopSheet({
             message={add.error?.message ?? preview.error?.message ?? null}
           />
           <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn-primary flex-1"
+            <Button
+              variant="primary"
+              className="flex-1"
               disabled={!chosen.size || add.isPending}
               onClick={() => add.mutate({ selection, include: [...chosen] })}
             >
               Add {chosen.size} to list
-            </button>
-            <button type="button" className="btn-secondary" onClick={onClose}>
+            </Button>
+            <Button variant="secondary" onClick={onClose}>
               Cancel
-            </button>
+            </Button>
           </div>
         </>
       )}

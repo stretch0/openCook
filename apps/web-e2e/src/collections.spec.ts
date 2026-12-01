@@ -22,7 +22,7 @@ async function recipe(page: Page, title: string) {
 }
 
 const titlesIn = (page: Page) =>
-  page.locator('main ol li, main a.card').locator('h3, span.truncate');
+  page.locator('main ol li, main a.oc-card').locator('h3, span.truncate');
 
 test('collects recipes on shelves, in an order you choose', async ({
   page,

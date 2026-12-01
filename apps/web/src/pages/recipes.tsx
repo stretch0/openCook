@@ -13,6 +13,7 @@ import {
 import type { RecipeListQuery } from '@opencook/schemas';
 import { useAddPlanEntry, usePlan, useRemovePlanEntry } from '../lib/planner';
 import { today, weekStart } from '@opencook/domain';
+import { Button, buttonClass, cardClass, cx, Input } from '@opencook/ui';
 
 /** The signed-in cook's own recipes: search, and filter by meal, main ingredient, diet and time. */
 export function RecipesPage() {
@@ -58,7 +59,7 @@ export function RecipesPage() {
     <>
       {picking ? (
         <div
-          className="sticky top-16 z-20 flex items-center gap-3 rounded-2xl bg-brand-600 px-4 py-3 text-white shadow-sm"
+          className="sticky top-16 z-20 flex items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-on-accent shadow-sm"
           role="status"
         >
           <span className="flex-1">
@@ -70,7 +71,7 @@ export function RecipesPage() {
           </span>
           <button
             type="button"
-            className="rounded-xl bg-white px-4 py-2 font-medium text-brand-700"
+            className="rounded-xl bg-surface px-4 py-2 font-medium text-accent-text"
             onClick={() => setPicking(false)}
           >
             Done
@@ -83,36 +84,40 @@ export function RecipesPage() {
         <h1 className="text-2xl font-semibold">Recipes</h1>
         {!picking && (
           <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn-secondary btn-sm"
+            <Button
+              variant="secondary"
+              size="sm"
+
               onClick={() => setPicking(true)}
             >
               Plan the week
-            </button>
-            <Link to="/recipes/new" className="btn-primary btn-sm">
+            </Button>
+            <Link
+              to="/recipes/new"
+              className={buttonClass({ variant: 'primary', size: 'sm' })}
+            >
               Add recipe
             </Link>
           </div>
         )}
       </div>
       <div className="flex gap-2">
-        <input
-          className="input flex-1"
+        <Input
+          className="flex-1"
           type="search"
           placeholder="Search recipes or ingredients"
           aria-label="Search recipes"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <button
-          type="button"
-          className="btn-secondary shrink-0"
+        <Button
+          variant="secondary"
+          className="shrink-0"
           onClick={() => setFiltering(true)}
         >
           Filter
           {filtered ? ` · ${Object.keys(filters).length}` : ''}
-        </button>
+        </Button>
       </div>
       <ActiveFilters value={filters} onChange={setFilters} />
       {filtering && (
@@ -125,7 +130,7 @@ export function RecipesPage() {
       )}
       {!picking && !q && !filtered && <CollectionShelves />}
       {recipes.isPending ? (
-        <p className="text-stone-500">Loading…</p>
+        <p className="text-muted">Loading…</p>
       ) : list.length ? (
         <div className="space-y-2">
           {list.map((r) => (
@@ -145,7 +150,7 @@ export function RecipesPage() {
           ))}
         </div>
       ) : q || filtered ? (
-        <p className="text-stone-500">No recipes match.</p>
+        <p className="text-muted">No recipes match.</p>
       ) : (
         <EmptyState />
       )}
@@ -155,16 +160,16 @@ export function RecipesPage() {
 
 function EmptyState() {
   return (
-    <div className="card space-y-3 text-center">
+    <div className={cx(cardClass(), 'space-y-3 text-center')}>
       <div className="text-5xl" aria-hidden>
         🧑‍🍳
       </div>
       <h2 className="font-semibold">Your recipe book is empty</h2>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-muted">
         Paste a link to a recipe you love, write one down, or ask your AI
         assistant to save recipes here (Settings → AI assistants).
       </p>
-      <Link to="/recipes/new" className="btn-primary">
+      <Link to="/recipes/new" className={buttonClass({ variant: 'primary' })}>
         Add your first recipe
       </Link>
     </div>
@@ -199,7 +204,7 @@ function ThisWeekBar({ count }: { count: number }) {
   return (
     <Link
       to="/plan"
-      className="flex items-center justify-between gap-2 rounded-2xl border border-brand-600/40 bg-brand-50 px-4 py-3 text-brand-700 dark:bg-brand-500/10 dark:text-brand-500"
+      className="flex items-center justify-between gap-2 rounded-2xl border border-accent/40 bg-accent-soft px-4 py-3 text-accent-text"
     >
       <span>
         <strong>{count}</strong> {count === 1 ? 'meal' : 'meals'} this week

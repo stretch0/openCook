@@ -29,6 +29,12 @@
     },
     {
       "path": "./libs/mcp"
+    },
+    {
+      "path": "./libs/design-tokens"
+    },
+    {
+      "path": "./libs/ui"
     }
   ],
   "compilerOptions": {}

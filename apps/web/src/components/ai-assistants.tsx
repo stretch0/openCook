@@ -5,6 +5,7 @@ import { type TokenScope, apiTokenSchema } from '@opencook/schemas';
 import { api } from '../lib/api';
 import { formatAgo } from '../lib/format';
 import { useInstance } from '../lib/queries';
+import { Button, buttonClass, cardClass, cx } from '@opencook/ui';
 
 export const SCOPE_LABELS: Record<TokenScope, string> = {
   'recipes:read': 'Read and search my recipes',
@@ -77,38 +78,41 @@ export function AiAssistants() {
   };
 
   return (
-    <section className="card space-y-3">
+    <section className={cx(cardClass(), 'space-y-3')}>
       <h2 className="font-semibold">AI assistants</h2>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-muted">
         Let Claude or ChatGPT find and save recipes, plan meals and do the
         shopping list for you.
       </p>
       <a
-        className="btn-primary block w-full text-center"
+        className={cx(
+          buttonClass({ variant: 'primary' }),
+          'block w-full text-center',
+        )}
         href={claudeInstallLink(instance?.name ?? 'openCook', endpoint)}
         target="_blank"
         rel="noreferrer noopener"
       >
         Add to Claude
       </a>
-      <div className="flex items-center gap-2 rounded-xl bg-brand-50 p-2 pl-3 dark:bg-brand-500/10">
-        <code className="min-w-0 flex-1 break-all text-sm font-medium text-brand-700">
+      <div className="flex items-center gap-2 rounded-xl bg-accent-soft p-2 pl-3">
+        <code className="min-w-0 flex-1 break-all text-sm font-medium text-accent-text">
           {endpoint}
         </code>
-        <button type="button" className="btn-secondary shrink-0" onClick={copy}>
+        <Button variant="secondary" className="shrink-0" onClick={copy}>
           {copied ? 'Copied' : 'Copy'}
-        </button>
+        </Button>
       </div>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-muted">
         For ChatGPT, or if the button doesn't open: add a custom connector
         (ChatGPT: Settings → Apps & Connectors) and paste this address. You'll
         sign in to openCook and choose what it may do.
       </p>
 
       <div>
-        <h3 className="label">Connected</h3>
+        <h3 className="oc-label">Connected</h3>
         {grants.data?.length || tokens.data?.length ? (
-          <ul className="divide-y divide-stone-200 dark:divide-stone-800">
+          <ul className="divide-y divide-border">
             {grants.data?.map((g) => (
               <li
                 key={g.id}
@@ -116,7 +120,7 @@ export function AiAssistants() {
               >
                 <div>
                   <p className="font-medium">{g.clientName}</p>
-                  <p className="text-stone-500">
+                  <p className="text-muted">
                     {g.scopes.some((x) => x.endsWith(':write'))
                       ? 'read & write'
                       : 'read only'}{' '}
@@ -126,13 +130,14 @@ export function AiAssistants() {
                       : `connected ${formatAgo(g.connectedAt)}`}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="btn-link btn-danger"
+                <Button
+                  variant="link"
+                  danger
+
                   onClick={() => disconnect.mutate(g.id)}
                 >
                   Disconnect
-                </button>
+                </Button>
               </li>
             ))}
             {tokens.data?.map((t) => (
@@ -142,25 +147,26 @@ export function AiAssistants() {
               >
                 <div>
                   <p className="font-medium">{t.name}</p>
-                  <p className="text-stone-500">
+                  <p className="text-muted">
                     Token {t.prefix}… ·{' '}
                     {t.lastUsedAt
                       ? `used ${formatAgo(t.lastUsedAt)}`
                       : 'never used'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="btn-link btn-danger"
+                <Button
+                  variant="link"
+                  danger
+
                   onClick={() => revoke.mutate(t.id)}
                 >
                   Revoke
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-stone-500">Nothing connected yet.</p>
+          <p className="text-sm text-muted">Nothing connected yet.</p>
         )}
       </div>
     </section>

@@ -1,0 +1,95 @@
+/*
+ * openCook's components, built only from design tokens (theme.css, generated
+ * from libs/design-tokens). The app imports this once, after Tailwind, and
+ * uses the React components in libs/ui rather than these classes directly.
+ */
+@import './theme.css';
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html[data-theme='dark'] {
+    color-scheme: dark;
+  }
+  body {
+    @apply min-h-svh bg-bg text-text antialiased;
+  }
+  /* Cookbook-style headings; small all-caps labels stay in the body font. */
+  :is(h1, h2, h3):not(.uppercase) {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    letter-spacing: -0.01em;
+  }
+}
+
+@layer components {
+  /* Button: four kinds, three sizes (medium is the default). */
+  .oc-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-base font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60 disabled:pointer-events-none disabled:opacity-50;
+  }
+  .oc-btn-primary {
+    @apply bg-accent text-on-accent hover:bg-accent-hover;
+  }
+  .oc-btn-secondary {
+    @apply border border-border-strong bg-surface text-text hover:bg-surface-muted;
+  }
+  .oc-btn-tertiary {
+    @apply text-accent-text hover:bg-accent-soft;
+  }
+  .oc-btn-sm {
+    @apply rounded-lg px-3 py-1.5 text-sm;
+  }
+  .oc-btn-lg {
+    @apply px-5 py-3.5 text-lg;
+  }
+  .oc-btn-link {
+    @apply inline-flex items-center gap-1 rounded-sm p-0 font-medium text-accent-text underline-offset-2 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60 disabled:pointer-events-none disabled:opacity-50;
+  }
+  .oc-btn-danger {
+    @apply text-danger;
+  }
+  .oc-btn-primary.oc-btn-danger {
+    @apply bg-danger text-on-accent hover:bg-danger;
+  }
+
+  .oc-card {
+    @apply rounded-2xl border border-border bg-surface shadow-sm;
+  }
+
+  .oc-input {
+    @apply w-full rounded-xl border border-border-strong bg-surface px-3 py-2.5 text-base text-text outline-none placeholder:text-faint focus:border-focus focus:ring-2 focus:ring-focus/30;
+  }
+  /* After someone has tried to send the form, not before. */
+  .oc-input:user-invalid {
+    border-color: var(--oc-danger);
+  }
+  .oc-label {
+    @apply mb-1 block text-sm font-medium text-muted;
+  }
+
+  .oc-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition;
+  }
+  .oc-chip-off {
+    @apply border-border-strong bg-surface text-text hover:bg-surface-muted;
+  }
+  .oc-chip-on {
+    @apply border-accent bg-accent text-on-accent;
+  }
+  .oc-tag {
+    @apply rounded-full bg-surface-muted px-2 py-0.5 text-xs text-muted;
+  }
+
+  /* Drawings for recipes without a photo. */
+  .oc-art-sage {
+    @apply bg-art-sage text-art-sage-ink;
+  }
+  .oc-art-clay {
+    @apply bg-art-clay text-art-clay-ink;
+  }
+  .oc-art-butter {
+    @apply bg-art-butter text-art-butter-ink;
+  }
+}

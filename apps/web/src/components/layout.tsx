@@ -1,17 +1,17 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useInstance } from '../lib/queries';
-import { Icon } from './icons';
+import { Icon } from '@opencook/ui';
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
   `flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium ${
-    isActive ? 'text-brand-600' : 'text-stone-500'
+    isActive ? 'text-accent-text' : 'text-muted'
   }`;
 
 export function Layout() {
   const { data: instance } = useInstance();
   return (
     <div className="mx-auto flex min-h-svh max-w-2xl flex-col">
-      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-stone-200 bg-stone-50/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur dark:border-stone-800 dark:bg-stone-950/90">
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-border bg-bg/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur">
         <Link
           to="/"
           className="flex items-center gap-2"
@@ -21,15 +21,13 @@ export function Layout() {
           <span className="text-xl font-semibold">openCook</span>
         </Link>
         {instance && instance.name !== 'openCook' && (
-          <span className="ml-auto text-sm text-stone-500">
-            {instance.name}
-          </span>
+          <span className="ml-auto text-sm text-muted">{instance.name}</span>
         )}
       </header>
       <main className="flex-1 space-y-4 px-4 py-4 pb-24">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur dark:border-stone-800 dark:bg-stone-900/95">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto flex max-w-2xl">
           <NavLink to="/" end className={tabClass}>
             <Icon name="recipes" />

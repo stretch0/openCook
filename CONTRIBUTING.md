@@ -44,7 +44,7 @@ The API runs on http://localhost:3000 and the web app on http://localhost:4200. 
 - Relative imports in the Node libraries use `.js` extensions.
 - Privacy first: recipes are private by default. If a change touches what other people can see, say so in the pull request.
 - Interface text is plain and short, in British English.
-- The look: sage green (`brand-*`) on warm parchment neutrals (`stone-*`, redefined in `apps/web/src/styles.css`), Fraunces for headings and the system font for everything else. Use those classes rather than new colours. The app icon is `apps/web/public/favicon.svg`; if you change it, regenerate the PNG sizes next to it.
+- The look comes from the design system ([docs/DESIGN.md](docs/DESIGN.md)): tokens in `libs/design-tokens`, components in `libs/ui`. Build screens from `@opencook/ui` components and role colours (`bg-surface`, `text-muted`, `bg-accent`…); lint rejects palette colours and `dark:` classes in the app. Change colours in `libs/design-tokens/src/tokens.ts`, then run `npx nx run design-tokens:generate`. The app icon is `apps/web/public/favicon.svg`; if you change it, regenerate the PNG sizes next to it.
 
 ## Before you open a pull request
 

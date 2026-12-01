@@ -7,6 +7,7 @@ import { AuthCard, FormError } from '../components/auth-card';
 import { SCOPE_LABELS } from '../components/ai-assistants';
 import { api } from '../lib/api';
 import { useMe } from '../lib/queries';
+import { Button } from '@opencook/ui';
 
 const requestSchema = z.union([
   z.object({ redirectTo: z.string() }),
@@ -62,7 +63,7 @@ export function ConnectPage() {
   if (request.isPending) {
     return (
       <AuthCard title="Connecting…">
-        <p className="text-center text-stone-500">Checking the app…</p>
+        <p className="text-center text-muted">Checking the app…</p>
       </AuthCard>
     );
   }
@@ -72,9 +73,7 @@ export function ConnectPage() {
         <FormError
           message={request.error?.message ?? 'Something went wrong.'}
         />
-        <p className="text-sm text-stone-500">
-          Go back to the app and try again.
-        </p>
+        <p className="text-sm text-muted">Go back to the app and try again.</p>
       </AuthCard>
     );
   }
@@ -84,7 +83,7 @@ export function ConnectPage() {
 
   return (
     <AuthCard title={`Connect ${client.name}?`}>
-      <p className="text-sm text-stone-600 dark:text-stone-300">
+      <p className="text-sm text-muted">
         <strong>{client.name}</strong> wants to use your openCook as{' '}
         <strong>{me?.name}</strong>. You'll be sent back to{' '}
         <strong>{client.redirectHost}</strong>.
@@ -97,12 +96,12 @@ export function ConnectPage() {
         )}
       </p>
       <fieldset className="space-y-1">
-        <legend className="label">It may</legend>
+        <legend className="oc-label">It may</legend>
         {scopes.map((s) => (
           <label key={s} className="flex items-center gap-2 py-1 text-sm">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-brand-600"
+              className="h-4 w-4 accent-accent"
               checked={!unticked.has(s)}
               onChange={() =>
                 setUnticked((u) => {
@@ -117,27 +116,27 @@ export function ConnectPage() {
           </label>
         ))}
       </fieldset>
-      <p className="text-xs text-stone-500">
+      <p className="text-xs text-muted">
         You can disconnect it at any time in Settings → AI assistants.
       </p>
       <FormError message={decide.error?.message ?? null} />
       <div className="flex gap-2">
-        <button
-          type="button"
-          className="btn-primary flex-1"
+        <Button
+          variant="primary"
+          className="flex-1"
           disabled={!allowed.length || decide.isPending}
           onClick={() => decide.mutate(true)}
         >
           Allow
-        </button>
-        <button
-          type="button"
-          className="btn-secondary flex-1"
+        </Button>
+        <Button
+          variant="secondary"
+          className="flex-1"
           disabled={decide.isPending}
           onClick={() => decide.mutate(false)}
         >
           Deny
-        </button>
+        </Button>
       </div>
     </AuthCard>
   );

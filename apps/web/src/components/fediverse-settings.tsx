@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { fediverseSettingsSchema } from '@opencook/schemas';
 import { api } from '../lib/api';
 import { FormError } from './auth-card';
+import { Button, buttonClass, cardClass, cx } from '@opencook/ui';
 
 /**
  * Let people on Mastodon and other fediverse servers follow you: your public
@@ -39,23 +40,21 @@ export function FediverseSettings() {
   };
 
   return (
-    <section className="card space-y-3">
+    <section className={cx(cardClass(), 'space-y-3')}>
       <h2 className="font-semibold">Fediverse</h2>
-      <p className="text-sm text-stone-600 dark:text-stone-400">
+      <p className="text-sm text-muted">
         Let people on Mastodon and other fediverse apps follow you. Your{' '}
         <b>public</b> recipes appear in their timelines; nothing else leaves
         this server.
       </p>
       {data.enabled && data.handle ? (
         <>
-          <div className="rounded-xl bg-brand-50 p-3 dark:bg-brand-500/10">
-            <p className="text-sm text-stone-600 dark:text-stone-400">
-              People can follow you at
-            </p>
-            <p className="break-all font-semibold text-brand-700">
+          <div className="rounded-xl bg-accent-soft p-3">
+            <p className="text-sm text-muted">People can follow you at</p>
+            <p className="break-all font-semibold text-accent-text">
               {data.handle}
             </p>
-            <p className="mt-1 text-sm text-stone-500">
+            <p className="mt-1 text-sm text-muted">
               {data.followers === 0
                 ? 'No followers elsewhere yet.'
                 : data.followers === 1
@@ -64,9 +63,9 @@ export function FediverseSettings() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn-secondary flex-1"
+            <Button
+              variant="secondary"
+              className="flex-1"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(data.handle as string);
@@ -77,9 +76,12 @@ export function FediverseSettings() {
               }}
             >
               {copied ? 'Copied' : 'Copy handle'}
-            </button>
+            </Button>
             <a
-              className="btn-secondary flex-1 text-center"
+              className={cx(
+                buttonClass({ variant: 'secondary' }),
+                'flex-1 text-center',
+              )}
               href={`/@${data.username}`}
               target="_blank"
               rel="noreferrer"
@@ -94,17 +96,21 @@ export function FediverseSettings() {
                 onChange={setUsername}
                 host={host}
               />
-              <button
-                className="btn-secondary"
+              <Button
+                type="submit"
+                variant="secondary"
+
                 disabled={save.isPending || username === data.username}
               >
                 Rename
-              </button>
+              </Button>
             </form>
           )}
-          <button
-            type="button"
-            className="btn-link btn-sm btn-danger"
+          <Button
+            variant="link"
+            size="sm"
+            danger
+
             disabled={save.isPending}
             onClick={() => {
               if (
@@ -117,14 +123,19 @@ export function FediverseSettings() {
             }}
           >
             Turn off
-          </button>
+          </Button>
         </>
       ) : (
         <form onSubmit={onSubmit} className="space-y-2">
           <UsernameInput value={username} onChange={setUsername} host={host} />
-          <button className="btn-primary w-full" disabled={save.isPending}>
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-full"
+            disabled={save.isPending}
+          >
             Turn on
-          </button>
+          </Button>
         </form>
       )}
       <FormError
@@ -144,8 +155,8 @@ function UsernameInput({
   host: string;
 }) {
   return (
-    <label className="flex flex-1 items-center gap-1 rounded-xl border border-stone-300 bg-white px-3 focus-within:border-brand-500 dark:border-stone-700 dark:bg-stone-900">
-      <span className="text-stone-500">@</span>
+    <label className="flex flex-1 items-center gap-1 rounded-xl border border-border-strong bg-surface px-3 focus-within:border-focus">
+      <span className="text-muted">@</span>
       <input
         aria-label="Fediverse username"
         className="min-w-0 flex-1 bg-transparent py-2 outline-none"
@@ -158,7 +169,7 @@ function UsernameInput({
         autoCorrect="off"
         spellCheck={false}
       />
-      <span className="truncate text-sm text-stone-500">@{host}</span>
+      <span className="truncate text-sm text-muted">@{host}</span>
     </label>
   );
 }

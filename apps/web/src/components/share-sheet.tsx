@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Recipe } from '@opencook/schemas';
 import { useSetVisibility } from '../lib/recipes';
 import { FormError } from './auth-card';
-import { Sheet } from './sheet';
+import { Button, buttonClass, cx, Input, Sheet } from '@opencook/ui';
 
 /** The page anyone can open, signed in or not (served by the API at /r/:id). */
 export function shareLink(recipeId: string) {
@@ -38,48 +38,48 @@ export function ShareSheet({
     <Sheet label="Share recipe" onClose={onClose}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Share “{recipe.title}”</h2>
-        <button type="button" className="btn-tertiary btn-sm" onClick={onClose}>
+        <Button variant="tertiary" size="sm" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
       {recipe.visibility === 'private' ? (
         <>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+          <p className="text-sm text-muted">
             Only you and your household can see this recipe. To share it, choose
             who can open the link:
           </p>
           <div className="space-y-2">
-            <button
-              type="button"
-              className="btn-primary w-full"
+            <Button
+              variant="primary"
+              className="w-full"
               disabled={setVisibility.isPending}
               onClick={() => setVisibility.mutate('unlisted')}
             >
               Anyone with the link
-            </button>
-            <button
-              type="button"
-              className="btn-secondary w-full"
+            </Button>
+            <Button
+              variant="secondary"
+              className="w-full"
               disabled={setVisibility.isPending}
               onClick={() => setVisibility.mutate('public')}
             >
               Anyone, and list it in Discover
-            </button>
+            </Button>
           </div>
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-muted">
             They don't need an account to read it, and can save it into their
             own recipe app by its link.
           </p>
         </>
       ) : (
         <>
-          <p className="text-sm text-stone-600 dark:text-stone-400">
+          <p className="text-sm text-muted">
             {recipe.visibility === 'public'
               ? 'Anyone can open this recipe, and it’s listed in Discover.'
               : 'Anyone with the link can open this recipe, no account needed.'}
           </p>
-          <input
-            className="input w-full text-sm"
+          <Input
+            className="w-full text-sm"
             readOnly
             aria-label="Link"
             value={link}
@@ -87,9 +87,9 @@ export function ShareSheet({
           />
           <div className="flex flex-wrap gap-2">
             {canShare && (
-              <button
-                type="button"
-                className="btn-primary flex-1"
+              <Button
+                variant="primary"
+                className="flex-1"
                 onClick={() =>
                   void navigator
                     .share({ title: recipe.title, url: link })
@@ -97,17 +97,20 @@ export function ShareSheet({
                 }
               >
                 Share…
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className={`${canShare ? 'btn-secondary' : 'btn-primary'} flex-1`}
+            <Button
+              variant={canShare ? 'secondary' : 'primary'}
+              className="flex-1"
               onClick={copy}
             >
               {copied ? 'Copied' : 'Copy link'}
-            </button>
+            </Button>
             <a
-              className="btn-secondary flex-1 text-center"
+              className={cx(
+                buttonClass({ variant: 'secondary' }),
+                'flex-1 text-center',
+              )}
               href={link}
               target="_blank"
               rel="noreferrer"
@@ -116,14 +119,16 @@ export function ShareSheet({
             </a>
           </div>
           {recipe.mine && (
-            <button
-              type="button"
-              className="btn-link btn-sm btn-danger w-full justify-center"
+            <Button
+              variant="link"
+              size="sm"
+              danger
+              className="w-full justify-center"
               disabled={setVisibility.isPending}
               onClick={() => setVisibility.mutate('private')}
             >
               Stop sharing (the link stops working)
-            </button>
+            </Button>
           )}
         </>
       )}

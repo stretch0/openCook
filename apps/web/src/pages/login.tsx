@@ -6,6 +6,7 @@ import { authClient } from '../lib/auth-client';
 import { authErrorMessage } from '../lib/auth-errors';
 import { nextPath } from '../lib/next';
 import { useInstance, useMe } from '../lib/queries';
+import { Button, buttonClass, Input, Label } from '@opencook/ui';
 
 export function LoginPage() {
   const { data: instance } = useInstance();
@@ -73,23 +74,20 @@ function DefaultSignIn({
   const { search } = useLocation();
   return (
     <>
-      <button type="button" className="btn-primary w-full" onClick={onPasskey}>
+      <Button variant="primary" className="w-full" onClick={onPasskey}>
         Sign in with a passkey
-      </button>
+      </Button>
       {passwordLogin && (
         <>
-          <div className="flex items-center gap-3 text-xs uppercase text-stone-400">
-            <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
+          <div className="flex items-center gap-3 text-xs uppercase text-faint">
+            <span className="h-px flex-1 bg-surface-muted" />
             or
-            <span className="h-px flex-1 bg-stone-200 dark:bg-stone-800" />
+            <span className="h-px flex-1 bg-surface-muted" />
           </div>
           <form onSubmit={onSubmit} className="space-y-3">
             <div>
-              <label className="label" htmlFor="email">
-                Email
-              </label>
-              <input
-                className="input"
+              <Label htmlFor="email">Email</Label>
+              <Input
                 id="email"
                 name="email"
                 type="email"
@@ -98,11 +96,8 @@ function DefaultSignIn({
               />
             </div>
             <div>
-              <label className="label" htmlFor="password">
-                Password
-              </label>
-              <input
-                className="input"
+              <Label htmlFor="password">Password</Label>
+              <Input
                 id="password"
                 name="password"
                 type="password"
@@ -110,15 +105,23 @@ function DefaultSignIn({
                 required
               />
             </div>
-            <button className="btn-secondary w-full" disabled={busy}>
+            <Button
+              type="submit"
+              variant="secondary"
+              className="w-full"
+              disabled={busy}
+            >
               Sign in with password
-            </button>
+            </Button>
           </form>
         </>
       )}
-      <p className="text-center text-sm text-stone-500">
+      <p className="text-center text-sm text-muted">
         New here?{' '}
-        <Link to={`/register${search}`} className="btn-link">
+        <Link
+          to={`/register${search}`}
+          className={buttonClass({ variant: 'link' })}
+        >
           Create an account
         </Link>
       </p>

@@ -16,17 +16,19 @@ The layout copies [openRun](https://github.com/stretch0/openRun) on purpose: the
 
 ## Monorepo layout
 
-| Project              | Purpose                                                                                       |
-| -------------------- | --------------------------------------------------------------------------------------------- |
-| `apps/api`           | Hono server. Bundled with esbuild into one file; third-party packages stay external.          |
-| `apps/web`           | React 19 + Vite PWA (`vite-plugin-pwa`), React Router, TanStack Query, Tailwind CSS 4         |
-| `apps/web-e2e`       | Playwright tests run against the production build (API serving the PWA)                       |
-| `libs/schemas`       | Zod schemas and types shared by the API, the web app and the MCP server                       |
-| `libs/db`            | Drizzle schema and database client                                                            |
-| `libs/db-migrations` | Generated SQL migrations and the `generate` / `check` / `migrate` targets                     |
-| `libs/domain`        | Pure, unit-tested cooking logic: units, ingredient parsing, scaling, item identity, timers    |
-| `libs/recipe-import` | Reads recipes from web pages (schema.org JSON-LD), with a fetch that refuses private networks |
-| `libs/mcp`           | The MCP server: tools, instructions and the Streamable HTTP handler                           |
+| Project              | Purpose                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `apps/api`           | Hono server. Bundled with esbuild into one file; third-party packages stay external.           |
+| `apps/web`           | React 19 + Vite PWA (`vite-plugin-pwa`), React Router, TanStack Query, Tailwind CSS 4          |
+| `apps/web-e2e`       | Playwright tests run against the production build (API serving the PWA)                        |
+| `libs/schemas`       | Zod schemas and types shared by the API, the web app and the MCP server                        |
+| `libs/db`            | Drizzle schema and database client                                                             |
+| `libs/db-migrations` | Generated SQL migrations and the `generate` / `check` / `migrate` targets                      |
+| `libs/domain`        | Pure, unit-tested cooking logic: units, ingredient parsing, scaling, item identity, timers     |
+| `libs/recipe-import` | Reads recipes from web pages (schema.org JSON-LD), with a fetch that refuses private networks  |
+| `libs/mcp`           | The MCP server: tools, instructions and the Streamable HTTP handler                            |
+| `libs/design-tokens` | Colours, type, spacing and radii as data; generates the web theme CSS ([DESIGN.md](DESIGN.md)) |
+| `libs/ui`            | React components (Button, Card, fields, Sheet…) built from the tokens                          |
 
 Libraries are not buildable. They export TypeScript source (`package.json` `exports` → `src/index.ts`), and the consuming app's bundler compiles it. Projects are configured in each `package.json`'s `"nx"` key; there are no `project.json` files.
 

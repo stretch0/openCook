@@ -12,13 +12,13 @@ export function Sheet({
 }) {
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-scrim sm:items-center"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-label={label}
-        className="max-h-[85svh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-stone-900 sm:rounded-2xl"
+        className="max-h-[85svh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {children}

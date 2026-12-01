@@ -13,6 +13,16 @@ import { authClient } from '../lib/auth-client';
 import { authErrorMessage } from '../lib/auth-errors';
 import { useMe } from '../lib/queries';
 import { type ThemeChoice, useTheme } from '../lib/theme';
+import {
+  Button,
+  buttonClass,
+  cardClass,
+  cx,
+  Input,
+  Label,
+  Select,
+  Textarea,
+} from '@opencook/ui';
 
 export function SettingsPage() {
   const { data: me } = useMe();
@@ -65,26 +75,15 @@ export function SettingsPage() {
     <>
       <h1 className="text-2xl font-semibold">Settings</h1>
 
-      <form onSubmit={onSubmit} className="card space-y-3">
+      <form onSubmit={onSubmit} className={cx(cardClass(), 'space-y-3')}>
         <h2 className="font-semibold">Profile</h2>
         <div>
-          <label className="label" htmlFor="name">
-            Name
-          </label>
-          <input
-            className="input"
-            id="name"
-            name="name"
-            defaultValue={me.name}
-            required
-          />
+          <Label htmlFor="name">Name</Label>
+          <Input id="name" name="name" defaultValue={me.name} required />
         </div>
         <div>
-          <label className="label" htmlFor="bio">
-            About you
-          </label>
-          <textarea
-            className="input"
+          <Label htmlFor="bio">About you</Label>
+          <Textarea
             id="bio"
             name="bio"
             rows={2}
@@ -92,50 +91,42 @@ export function SettingsPage() {
             placeholder="What do you like to cook?"
             defaultValue={me.bio ?? ''}
           />
-          <p className="mt-1 text-sm text-stone-500">
+          <p className="mt-1 text-sm text-muted">
             Shown on{' '}
-            <Link className="btn-link" to={`/cooks/${me.id}`}>
+            <Link
+              className={buttonClass({ variant: 'link' })}
+              to={`/cooks/${me.id}`}
+            >
               your profile
             </Link>
             , with your public recipes.
           </p>
         </div>
         <div>
-          <label className="label" htmlFor="units">
-            Show amounts in
-          </label>
-          <select
-            className="input"
-            id="units"
-            name="units"
-            defaultValue={me.units}
-          >
+          <Label htmlFor="units">Show amounts in</Label>
+          <Select id="units" name="units" defaultValue={me.units}>
             <option value="metric">Metric (g, ml)</option>
             <option value="imperial">US (oz, cups)</option>
-          </select>
+          </Select>
         </div>
         <div>
-          <label className="label" htmlFor="timezone">
-            Time zone
-          </label>
-          <select
-            className="input"
-            id="timezone"
-            name="timezone"
-            defaultValue={me.timezone}
-          >
+          <Label htmlFor="timezone">Time zone</Label>
+          <Select id="timezone" name="timezone" defaultValue={me.timezone}>
             {timeZones(me.timezone).map((tz: string) => (
               <option key={tz}>{tz}</option>
             ))}
-          </select>
+          </Select>
         </div>
-        <button className="btn-primary" disabled={updateMe.isPending}>
+        <Button type="submit" variant="primary" disabled={updateMe.isPending}>
           {updateMe.isSuccess ? 'Saved' : 'Save'}
-        </button>
+        </Button>
       </form>
 
       {me.role === 'admin' && (
-        <Link to="/admin" className="card block font-medium text-brand-600">
+        <Link
+          to="/admin"
+          className={cx(cardClass(), 'block font-medium text-accent-text')}
+        >
           Admin: invites to this openCook →
         </Link>
       )}
@@ -152,17 +143,18 @@ export function SettingsPage() {
 
       <ChangePassword />
 
-      <section className="card space-y-3">
+      <section className={cx(cardClass(), 'space-y-3')}>
         <h2 className="font-semibold">This device</h2>
         <Appearance />
         <InstallButton />
-        <button
-          className="btn-secondary w-full"
+        <Button
+          variant="secondary"
+          className="w-full"
           onClick={signOut}
           disabled={signingOut}
         >
           {signingOut ? 'Signing out…' : 'Sign out'}
-        </button>
+        </Button>
         <FormError message={signOutError} />
       </section>
     </>
@@ -194,29 +186,32 @@ function Passkeys() {
   };
 
   return (
-    <section className="card space-y-3">
+    <section className={cx(cardClass(), 'space-y-3')}>
       <h2 className="font-semibold">Passkeys</h2>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-muted">
         Sign in with Face ID, Touch ID, Windows Hello or a security key instead
         of a password.
       </p>
       <FormError message={error} />
-      <ul className="divide-y divide-stone-200 dark:divide-stone-800">
+      <ul className="divide-y divide-border">
         {passkeys?.map((p) => (
           <li key={p.id} className="flex items-center justify-between py-2">
             <span>{p.name || 'Passkey'}</span>
-            <button
-              className="btn-link btn-sm btn-danger"
+            <Button
+              variant="link"
+              size="sm"
+              danger
+
               onClick={() => remove(p.id)}
             >
               Remove
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
-      <button className="btn-secondary w-full" onClick={add}>
+      <Button variant="secondary" className="w-full" onClick={add}>
         Add a passkey
-      </button>
+      </Button>
     </section>
   );
 }
@@ -257,14 +252,11 @@ function ChangePassword() {
   };
 
   return (
-    <form onSubmit={onSubmit} className="card space-y-3">
+    <form onSubmit={onSubmit} className={cx(cardClass(), 'space-y-3')}>
       <h2 className="font-semibold">Password</h2>
       <div>
-        <label className="label" htmlFor="currentPassword">
-          Current password
-        </label>
-        <input
-          className="input"
+        <Label htmlFor="currentPassword">Current password</Label>
+        <Input
           id="currentPassword"
           name="currentPassword"
           type="password"
@@ -273,11 +265,8 @@ function ChangePassword() {
         />
       </div>
       <div>
-        <label className="label" htmlFor="newPassword">
-          New password
-        </label>
-        <input
-          className="input"
+        <Label htmlFor="newPassword">New password</Label>
+        <Input
           id="newPassword"
           name="newPassword"
           type="password"
@@ -288,13 +277,13 @@ function ChangePassword() {
       </div>
       <FormError message={error} />
       {done && (
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-muted">
           Password changed. Other devices have been signed out.
         </p>
       )}
-      <button className="btn-secondary" disabled={busy}>
+      <Button type="submit" variant="secondary" disabled={busy}>
         Change password
-      </button>
+      </Button>
     </form>
   );
 }
@@ -309,11 +298,11 @@ function Appearance() {
   const [theme, setTheme] = useTheme();
   return (
     <div>
-      <p className="label" id="appearance">
+      <p className="oc-label" id="appearance">
         Appearance
       </p>
       <div
-        className="flex rounded-lg bg-stone-100 p-1 text-sm dark:bg-stone-800"
+        className="flex rounded-lg bg-surface-muted p-1 text-sm"
         role="group"
         aria-labelledby="appearance"
       >
@@ -323,8 +312,8 @@ function Appearance() {
             type="button"
             className={`flex-1 rounded-md px-3 py-1.5 ${
               theme === t.value
-                ? 'bg-white font-medium shadow-sm dark:bg-stone-700'
-                : 'text-stone-500'
+                ? 'bg-surface font-medium shadow-sm'
+                : 'text-muted'
             }`}
             aria-pressed={theme === t.value}
             onClick={() => setTheme(t.value)}
@@ -333,6 +322,12 @@ function Appearance() {
           </button>
         ))}
       </div>
+      <Link
+        to="/design"
+        className={cx(buttonClass({ variant: 'link', size: 'sm' }), 'mt-2')}
+      >
+        See the design system
+      </Link>
     </div>
   );
 }

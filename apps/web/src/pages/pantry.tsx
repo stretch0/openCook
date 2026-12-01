@@ -4,6 +4,7 @@ import { FormError } from '../components/auth-card';
 import { formatQuantity } from '@opencook/domain';
 import { usePantry, useRestock, useUpdatePantry } from '../lib/planner';
 import { useAddToList } from '../lib/shopping';
+import { Button, cardClass, cx, Input } from '@opencook/ui';
 
 /**
  * What the household keeps in: staples it always has (so the planner
@@ -18,7 +19,7 @@ export function PantryPage() {
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
-  if (!pantry.data) return <p className="text-stone-500">Loading…</p>;
+  if (!pantry.data) return <p className="text-muted">Loading…</p>;
   const staples = pantry.data.items.filter((i) => i.staple);
   const low = pantry.data.items.filter((i) => i.status !== 'have');
   const suggested = pantry.data.suggestedStaples;
@@ -38,21 +39,25 @@ export function PantryPage() {
       <h1 className="text-2xl font-semibold">Pantry</h1>
 
       {!!restock.data?.length && (
-        <section className="card space-y-2" aria-label="Usually bought by now">
+        <section
+          className={cx(cardClass(), 'space-y-2')}
+          aria-label="Usually bought by now"
+        >
           <h2 className="font-semibold">Usually bought by now</h2>
-          <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+          <ul className="divide-y divide-border">
             {restock.data.map((r) => (
               <li key={r.itemId} className="flex items-center gap-3 py-2">
                 <span className="flex-1">
                   {r.name}
-                  <span className="block text-xs text-stone-500">
+                  <span className="block text-xs text-muted">
                     Every {r.intervalDays} days; last bought {r.daysSince} days
                     ago
                   </span>
                 </span>
-                <button
-                  type="button"
-                  className="btn-secondary btn-sm"
+                <Button
+                  variant="secondary"
+                  size="sm"
+
                   disabled={addToList.isPending}
                   onClick={() =>
                     addToList.mutate(
@@ -69,7 +74,7 @@ export function PantryPage() {
                   }
                 >
                   Add {formatQuantity(r.lastQuantity, r.lastUnit)}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -77,20 +82,24 @@ export function PantryPage() {
       )}
 
       {low.length > 0 && (
-        <section className="card space-y-2" aria-label="Running low">
+        <section
+          className={cx(cardClass(), 'space-y-2')}
+          aria-label="Running low"
+        >
           <h2 className="font-semibold">Running low</h2>
-          <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+          <ul className="divide-y divide-border">
             {low.map((i) => (
               <li key={i.itemId} className="flex items-center gap-3 py-2">
                 <span className="flex-1">
                   {i.name}{' '}
-                  <span className="text-xs text-stone-500">
+                  <span className="text-xs text-muted">
                     {i.status === 'out' ? 'run out' : 'low'}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  className="btn-link btn-sm"
+                <Button
+                  variant="link"
+                  size="sm"
+
                   onClick={() =>
                     update.mutate({
                       status: [{ item: i.itemId, status: 'have' }],
@@ -98,16 +107,16 @@ export function PantryPage() {
                   }
                 >
                   Got it
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <section className="card space-y-3" aria-label="Staples">
+      <section className={cx(cardClass(), 'space-y-3')} aria-label="Staples">
         <h2 className="font-semibold">Staples you always have</h2>
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-muted">
           When you shop for the week, these are put under “probably got” instead
           of on the list. Mark one as running low and it goes back on.
         </p>
@@ -116,12 +125,12 @@ export function PantryPage() {
             {staples.map((s) => (
               <li
                 key={s.itemId}
-                className="flex items-center gap-1 rounded-full border border-stone-300 py-1 pl-3 pr-1 text-sm dark:border-stone-700"
+                className="flex items-center gap-1 rounded-full border border-border-strong py-1 pl-3 pr-1 text-sm"
               >
                 {s.name}
                 <button
                   type="button"
-                  className="rounded-full px-2 text-stone-500"
+                  className="rounded-full px-2 text-muted"
                   aria-label={`${s.name} is running low`}
                   title="Running low"
                   onClick={() =>
@@ -134,7 +143,7 @@ export function PantryPage() {
                 </button>
                 <button
                   type="button"
-                  className="rounded-full px-2 text-stone-500"
+                  className="rounded-full px-2 text-muted"
                   aria-label={`Not a staple: ${s.name}`}
                   onClick={() => update.mutate({ removeStaples: [s.itemId] })}
                 >
@@ -145,23 +154,30 @@ export function PantryPage() {
           </ul>
         )}
         <form onSubmit={addStaple} className="flex gap-2">
-          <input
-            className="input"
+          <Input
             aria-label="Add a staple"
             placeholder="Add a staple, e.g. fish sauce"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <button className="btn-secondary shrink-0" disabled={!name.trim()}>
+          <Button
+            type="submit"
+            variant="secondary"
+            className="shrink-0"
+            disabled={!name.trim()}
+          >
             Add
-          </button>
+          </Button>
         </form>
       </section>
 
       {suggested.length > 0 && (
-        <section className="card space-y-3" aria-label="Common staples">
+        <section
+          className={cx(cardClass(), 'space-y-3')}
+          aria-label="Common staples"
+        >
           <h2 className="font-semibold">Common staples</h2>
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-muted">
             Tick the ones you always keep in.
           </p>
           <ul className="grid grid-cols-2 gap-1">
@@ -170,7 +186,7 @@ export function PantryPage() {
                 <label className="flex items-center gap-2 py-1 text-sm">
                   <input
                     type="checkbox"
-                    className="h-4 w-4 accent-brand-600"
+                    className="h-4 w-4 accent-accent"
                     checked={picked.has(s.itemId)}
                     onChange={() =>
                       setPicked((p) => {
@@ -186,9 +202,9 @@ export function PantryPage() {
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            className="btn-primary"
+          <Button
+            variant="primary"
+
             disabled={!picked.size || update.isPending}
             onClick={() =>
               update.mutate(
@@ -198,7 +214,7 @@ export function PantryPage() {
             }
           >
             Save {picked.size || ''} staple{picked.size === 1 ? '' : 's'}
-          </button>
+          </Button>
         </section>
       )}
       <FormError

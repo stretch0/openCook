@@ -8,6 +8,7 @@ import { formatMinutes } from '../lib/format';
 import { useMe } from '../lib/queries';
 import { useCopyRemote, useRemoteRecipe } from '../lib/remote';
 import { IngredientList, ServingsStepper, StepText } from './recipe';
+import { Button, buttonClass, cardClass, cx } from '@opencook/ui';
 
 /**
  * A recipe from a cook on another server: read it here, scaled to your
@@ -21,7 +22,7 @@ export function RemoteRecipePage() {
   const copy = useCopyRemote();
   const [servings, setServings] = useState<number | null>(null);
 
-  if (isPending) return <p className="text-stone-500">Loading…</p>;
+  if (isPending) return <p className="text-muted">Loading…</p>;
   if (error || !recipe) {
     return (
       <>
@@ -48,7 +49,7 @@ export function RemoteRecipePage() {
       />
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">{recipe.title}</h1>
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-muted">
           {[
             recipe.prepMinutes
               ? `Prep ${formatMinutes(recipe.prepMinutes)}`
@@ -64,19 +65,17 @@ export function RemoteRecipePage() {
         <p className="text-sm">
           By{' '}
           <a
-            className="btn-link"
+            className={buttonClass({ variant: 'link' })}
             href={owner.url ?? owner.uri}
             target="_blank"
             rel="noreferrer noopener"
           >
             {owner.name}
           </a>
-          {owner.handle && (
-            <span className="text-stone-500"> {owner.handle}</span>
-          )}{' '}
+          {owner.handle && <span className="text-muted"> {owner.handle}</span>}{' '}
           ·{' '}
           <a
-            className="btn-link"
+            className={buttonClass({ variant: 'link' })}
             href={recipe.url}
             target="_blank"
             rel="noreferrer noopener"
@@ -85,15 +84,15 @@ export function RemoteRecipePage() {
           </a>
         </p>
         {recipe.description && (
-          <p className="whitespace-pre-line pt-1 text-stone-700 dark:text-stone-300">
+          <p className="whitespace-pre-line pt-1 text-text">
             {recipe.description}
           </p>
         )}
       </header>
 
-      <button
-        type="button"
-        className="btn-primary w-full"
+      <Button
+        variant="primary"
+        className="w-full"
         disabled={copy.isPending}
         onClick={() =>
           copy.mutate(recipe.id, {
@@ -102,12 +101,12 @@ export function RemoteRecipePage() {
         }
       >
         {copy.isPending ? 'Copying…' : 'Copy to my recipes'}
-      </button>
+      </Button>
       <FormError
         message={copy.error instanceof Error ? copy.error.message : null}
       />
 
-      <section className="card space-y-3">
+      <section className={cx(cardClass(), 'space-y-3')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Ingredients</h2>
           <ServingsStepper value={serves} onChange={setServings} />
@@ -120,12 +119,12 @@ export function RemoteRecipePage() {
       </section>
 
       {recipe.steps.length > 0 && (
-        <section className="card space-y-3">
+        <section className={cx(cardClass(), 'space-y-3')}>
           <h2 className="text-lg font-semibold">Method</h2>
           <ol className="space-y-4">
             {recipe.steps.map((text, n) => (
               <li key={n} className="flex gap-3">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-500">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent-text">
                   {n + 1}
                 </span>
                 <p className="whitespace-pre-line pt-0.5">

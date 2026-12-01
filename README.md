@@ -59,7 +59,7 @@ npx nx affected -t lint typecheck test build
 npm run e2e
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the conventions, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the conventions, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, and [docs/DESIGN.md](docs/DESIGN.md) covers the design system (tokens and components, also at `/design` in the app).
 
 ## Licence
 

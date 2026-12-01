@@ -42,6 +42,12 @@
     },
     {
       "path": "../../libs/domain/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/ui/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/design-tokens/tsconfig.lib.json"
     }
   ]
 }

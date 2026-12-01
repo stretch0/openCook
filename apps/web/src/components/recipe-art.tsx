@@ -145,7 +145,7 @@ export function RecipeArt({
   const { tone, d } = ART[kind];
   return (
     <div
-      className={`recipe-art recipe-art-${tone} grid place-items-center overflow-hidden ${className}`}
+      className={`oc-art-${tone} grid place-items-center overflow-hidden ${className}`}
       data-kind={kind}
       aria-hidden
     >

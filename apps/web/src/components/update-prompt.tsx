@@ -9,16 +9,16 @@ export function UpdatePrompt() {
 
   if (!needRefresh) return null;
   return (
-    <div className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-stone-900 p-3 text-sm text-white shadow-lg">
+    <div className="fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-text p-3 text-sm text-bg shadow-lg">
       <span className="flex-1">A new version of openCook is available.</span>
       <button
-        className="font-semibold text-brand-500"
+        className="font-semibold underline underline-offset-2"
         onClick={() => setNeedRefresh(false)}
       >
         Later
       </button>
       <button
-        className="rounded-lg bg-brand-600 px-3 py-1.5 font-semibold"
+        className="rounded-lg bg-accent px-3 py-1.5 font-semibold"
         onClick={() => updateServiceWorker(true)}
       >
         Reload

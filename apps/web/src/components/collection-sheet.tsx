@@ -6,7 +6,7 @@ import {
   useToggleInCollection,
 } from '../lib/collections';
 import { FormError } from './auth-card';
-import { Sheet } from './sheet';
+import { Button, Input, Sheet } from '@opencook/ui';
 
 /** Ticks a recipe into collections, or starts a new one with it. */
 export function AddToCollectionSheet({
@@ -36,12 +36,12 @@ export function AddToCollectionSheet({
     <Sheet label="Add to collection" onClose={onClose}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Add to collection</h2>
-        <button type="button" className="btn-tertiary btn-sm" onClick={onClose}>
+        <Button variant="tertiary" size="sm" onClick={onClose}>
           Done
-        </button>
+        </Button>
       </div>
       {collections.isPending ? (
-        <p className="text-stone-500">Loading…</p>
+        <p className="text-muted">Loading…</p>
       ) : (
         list.length > 0 && (
           <ul className="space-y-1">
@@ -50,7 +50,7 @@ export function AddToCollectionSheet({
                 <label className="flex cursor-pointer items-center gap-3 py-1.5">
                   <input
                     type="checkbox"
-                    className="h-5 w-5 accent-brand-600"
+                    className="h-5 w-5 accent-accent"
                     checked={ticked[c.id] ?? !!c.hasRecipe}
                     onChange={(e) => tick(c.id, e.target.checked)}
                   />
@@ -77,8 +77,7 @@ export function AddToCollectionSheet({
             );
           }}
         >
-          <input
-            className="input"
+          <Input
             aria-label="Collection name"
             placeholder="Weeknight, Christmas, Batch cook…"
             maxLength={60}
@@ -88,29 +87,31 @@ export function AddToCollectionSheet({
             onChange={(e) => setName(e.target.value)}
           />
           <div className="flex gap-2">
-            <button
-              className="btn-primary flex-1"
+            <Button
+              type="submit"
+              variant="primary"
+              className="flex-1"
               disabled={!name.trim() || create.isPending}
             >
               Create
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
+            </Button>
+            <Button
+              variant="secondary"
+
               onClick={() => setNaming(false)}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
-        <button
-          type="button"
-          className="btn-secondary w-full"
+        <Button
+          variant="secondary"
+          className="w-full"
           onClick={() => setNaming(true)}
         >
           New collection…
-        </button>
+        </Button>
       )}
       <FormError
         message={create.error?.message ?? toggle.error?.message ?? null}

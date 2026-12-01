@@ -4,7 +4,6 @@ import { addDays, today, weekStart } from '@opencook/domain';
 import type { PlanEntry } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
 import { RecipeThumb } from '../components/recipe-card';
-import { Sheet } from '../components/sheet';
 import { ShopSheet } from '../components/shop-sheet';
 import { formatDay } from '../lib/format';
 import {
@@ -15,6 +14,16 @@ import {
 } from '../lib/planner';
 import { useMe } from '../lib/queries';
 import { useRecipes } from '../lib/recipes';
+import {
+  Button,
+  buttonClass,
+  cardClass,
+  cx,
+  Input,
+  Label,
+  Select,
+  Sheet,
+} from '@opencook/ui';
 
 /** "This week", "Next week", "Last week" or "Week of 7 Dec". */
 export function weekLabel(week: string, current: string) {
@@ -51,54 +60,56 @@ export function PlanPage() {
   return (
     <>
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          className="btn-secondary btn-sm"
+        <Button
+          variant="secondary"
+          size="sm"
+
           aria-label="Previous week"
           onClick={() => go(-1)}
         >
           ‹
-        </button>
+        </Button>
         <div className="text-center">
           <h1 className="text-2xl font-semibold">{weekLabel(week, current)}</h1>
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-muted">
             {formatDay(week)} – {formatDay(addDays(week, 6))}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn-secondary btn-sm"
+        <Button
+          variant="secondary"
+          size="sm"
+
           aria-label="Next week"
           onClick={() => go(1)}
         >
           ›
-        </button>
+        </Button>
       </div>
 
       {!past && (
         <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className="btn-secondary"
+          <Button
+            variant="secondary"
+
             onClick={() => setAdding(true)}
           >
             + Add meals
-          </button>
-          <button
-            type="button"
-            className="btn-primary"
+          </Button>
+          <Button
+            variant="primary"
+
             disabled={!toShop}
             onClick={() => setShopping(true)}
           >
             Shop for {toShop || ''} {toShop === 1 ? 'meal' : 'meals'}
-          </button>
+          </Button>
         </div>
       )}
 
       {plan.isPending ? (
-        <p className="text-stone-500">Loading…</p>
+        <p className="text-muted">Loading…</p>
       ) : meals.length === 0 ? (
-        <div className="card space-y-2 text-center text-stone-500">
+        <div className={cx(cardClass(), 'space-y-2 text-center text-muted')}>
           {past ? (
             <p>Nothing was planned that week.</p>
           ) : (
@@ -120,7 +131,10 @@ export function PlanPage() {
             <li key={m.id}>
               <button
                 type="button"
-                className="card flex w-full items-center gap-3 p-2 text-left"
+                className={cx(
+                  cardClass('none'),
+                  'flex w-full items-center gap-3 p-2 text-left',
+                )}
                 onClick={() => setOpen(m)}
               >
                 <RecipeThumb
@@ -130,11 +144,11 @@ export function PlanPage() {
                 />
                 <span className="min-w-0 flex-1">
                   <span
-                    className={`block truncate font-medium ${m.cookedAt ? 'text-stone-400 line-through' : ''}`}
+                    className={`block truncate font-medium ${m.cookedAt ? 'text-faint line-through' : ''}`}
                   >
                     {m.title}
                   </span>
-                  <span className="block text-xs text-stone-500">
+                  <span className="block text-xs text-muted">
                     {[
                       m.day ? formatDay(m.day) : null,
                       (m.servings ?? m.recipeServings)
@@ -215,21 +229,20 @@ function AddMealsSheet({
     <Sheet label="Add meals" onClose={onClose}>
       <h2 className="text-lg font-semibold">Add meals</h2>
       <form onSubmit={addNote}>
-        <input
-          className="input"
+        <Input
           aria-label="Find a recipe"
           placeholder="Find a recipe"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
       </form>
-      <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+      <ul className="divide-y divide-border">
         {(recipes.data ?? []).map((r) => (
           <li key={r.id}>
             <label className="flex cursor-pointer items-center gap-3 py-2">
               <input
                 type="checkbox"
-                className="h-5 w-5 accent-brand-600"
+                className="h-5 w-5 accent-accent"
                 checked={picked.has(r.id)}
                 onChange={() =>
                   setPicked((p) => {
@@ -248,30 +261,26 @@ function AddMealsSheet({
               />
               <span className="min-w-0 flex-1 truncate">{r.title}</span>
               {already.has(r.id) && (
-                <span className="text-xs text-stone-500">planned</span>
+                <span className="text-xs text-muted">planned</span>
               )}
             </label>
           </li>
         ))}
       </ul>
       {q.trim() && !recipes.data?.length && (
-        <button
-          type="button"
-          className="btn-secondary w-full"
-          onClick={addNote}
-        >
+        <Button variant="secondary" className="w-full" onClick={addNote}>
           Add “{q.trim()}” as a note
-        </button>
+        </Button>
       )}
       <FormError message={add.error?.message ?? null} />
-      <button
-        type="button"
-        className="btn-primary w-full"
+      <Button
+        variant="primary"
+        className="w-full"
         disabled={!picked.size || busy}
         onClick={addPicked}
       >
         Add {picked.size || ''} {picked.size === 1 ? 'meal' : 'meals'}
-      </button>
+      </Button>
     </Sheet>
   );
 }
@@ -302,7 +311,7 @@ function MealSheet({
       {entry.recipeId && (
         <div className="flex gap-2">
           <Link
-            className="btn-primary flex-1"
+            className={cx(buttonClass({ variant: 'primary' }), 'flex-1')}
             to={`/recipes/${entry.recipeId}`}
           >
             Open recipe
@@ -314,11 +323,8 @@ function MealSheet({
           <div className="grid grid-cols-2 gap-2">
             {entry.recipeId && (
               <div>
-                <label className="label" htmlFor="meal-servings">
-                  People
-                </label>
-                <input
-                  className="input"
+                <Label htmlFor="meal-servings">People</Label>
+                <Input
                   id="meal-servings"
                   type="number"
                   min={1}
@@ -331,11 +337,8 @@ function MealSheet({
               </div>
             )}
             <div>
-              <label className="label" htmlFor="meal-day">
-                Day
-              </label>
-              <select
-                className="input"
+              <Label htmlFor="meal-day">Day</Label>
+              <Select
                 id="meal-day"
                 value={day}
                 onChange={(e) => setDay(e.target.value)}
@@ -346,12 +349,12 @@ function MealSheet({
                     {formatDay(d)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
-          <button
-            type="button"
-            className="btn-primary w-full"
+          <Button
+            variant="primary"
+            className="w-full"
             disabled={update.isPending}
             onClick={() =>
               save({
@@ -361,24 +364,26 @@ function MealSheet({
             }
           >
             Save
-          </button>
+          </Button>
         </>
       )}
-      <button
-        type="button"
-        className="btn-secondary w-full"
+      <Button
+        variant="secondary"
+        className="w-full"
         onClick={() => save({ cooked: !entry.cookedAt })}
       >
         {entry.cookedAt ? 'Not cooked yet' : 'Mark as cooked'}
-      </button>
+      </Button>
       {!readOnly && (
-        <button
-          type="button"
-          className="btn-link btn-sm btn-danger w-full justify-center"
+        <Button
+          variant="link"
+          size="sm"
+          danger
+          className="w-full justify-center"
           onClick={() => remove.mutate(entry.id, { onSuccess: onClose })}
         >
           Remove from plan
-        </button>
+        </Button>
       )}
       <FormError
         message={update.error?.message ?? remove.error?.message ?? null}

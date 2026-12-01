@@ -15,7 +15,7 @@ export function BackLink({
   return (
     <Link
       to={to}
-      className="inline-flex max-w-full items-center gap-1.5 text-sm text-brand-600"
+      className="inline-flex max-w-full items-center gap-1.5 text-sm text-accent-text"
     >
       <svg
         viewBox="0 0 16 16"

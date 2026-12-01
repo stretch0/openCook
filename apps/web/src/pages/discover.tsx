@@ -5,6 +5,7 @@ import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useRecipes } from '../lib/recipes';
 import { useFeed } from '../lib/social';
+import { Button, Input } from '@opencook/ui';
 
 type Tab = 'everyone' | 'following';
 
@@ -20,7 +21,7 @@ export function DiscoverPage() {
       <div
         role="tablist"
         aria-label="Whose recipes"
-        className="flex gap-1 rounded-xl bg-stone-100 p-1 dark:bg-stone-800"
+        className="flex gap-1 rounded-xl bg-surface-muted p-1"
       >
         {(['everyone', 'following'] as const).map((t) => (
           <button
@@ -30,9 +31,7 @@ export function DiscoverPage() {
             aria-selected={tab === t}
             onClick={() => choose(t)}
             className={`flex-1 rounded-lg py-1.5 text-sm font-medium ${
-              tab === t
-                ? 'bg-white text-stone-900 shadow-sm dark:bg-stone-900 dark:text-stone-100'
-                : 'text-stone-500'
+              tab === t ? 'bg-surface text-text shadow-sm' : 'text-muted'
             }`}
           >
             {t === 'everyone' ? 'Everyone' : 'Following'}
@@ -51,11 +50,10 @@ function Everyone() {
   const others = (recipes.data ?? []).filter((r) => r.owner.id !== me?.id);
   return (
     <>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-muted">
         Recipes other cooks here have made public. Copy one to make it your own.
       </p>
-      <input
-        className="input"
+      <Input
         type="search"
         placeholder="Search public recipes"
         aria-label="Search public recipes"
@@ -63,7 +61,7 @@ function Everyone() {
         onChange={(e) => setQ(e.target.value)}
       />
       {recipes.isPending ? (
-        <p className="text-stone-500">Loading…</p>
+        <p className="text-muted">Loading…</p>
       ) : others.length ? (
         <div className="space-y-2">
           {others.map((r) => (
@@ -71,7 +69,7 @@ function Everyone() {
           ))}
         </div>
       ) : (
-        <p className="text-stone-500">
+        <p className="text-muted">
           Nothing public yet. When someone shares a recipe, it shows up here.
         </p>
       )}
@@ -84,33 +82,33 @@ function Following() {
   const recipes = feed.data?.pages.flatMap((p) => p.recipes) ?? [];
   return (
     <>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-muted">
         New public recipes from cooks you follow, here and on other servers,
         newest first.
       </p>
       <FollowElsewhere />
       {feed.isPending ? (
-        <p className="text-stone-500">Loading…</p>
+        <p className="text-muted">Loading…</p>
       ) : feed.isError ? (
-        <p className="text-stone-500">Couldn't load your feed. Try again.</p>
+        <p className="text-muted">Couldn't load your feed. Try again.</p>
       ) : recipes.length ? (
         <div className="space-y-2">
           {recipes.map((r) => (
             <RecipeCard key={r.id} recipe={r} showOwner />
           ))}
           {feed.hasNextPage && (
-            <button
-              type="button"
-              className="btn-secondary w-full"
+            <Button
+              variant="secondary"
+              className="w-full"
               disabled={feed.isFetchingNextPage}
               onClick={() => void feed.fetchNextPage()}
             >
               {feed.isFetchingNextPage ? 'Loading…' : 'Show more'}
-            </button>
+            </Button>
           )}
         </div>
       ) : (
-        <p className="text-stone-500">
+        <p className="text-muted">
           Nothing here yet. Tap a cook's name on a recipe to see their profile
           and follow them.
         </p>
