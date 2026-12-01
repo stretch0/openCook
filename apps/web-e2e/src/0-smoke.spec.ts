@@ -505,26 +505,26 @@ test.describe('shopping by section', () => {
     );
 
     await page.getByRole('link', { name: 'Start shopping' }).click();
-    await expect(page.getByRole('heading', { name: /^Bakery/ })).toBeVisible();
+    // Everything at once, by section in the shop's order; new items were
+    // sorted into fruit & veg.
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      /^Bakery/,
+      /^Fruit & veg/,
+      /^Dairy & eggs/,
+    ]);
+    // Skip ahead: milk first.
+    await page.getByRole('button', { name: 'Got Milk' }).click();
     await page.getByRole('button', { name: 'Got Sourdough' }).click();
-    await page.getByRole('button', { name: 'Undo' }).click();
+    const trolley = page.getByRole('region', { name: 'In the trolley' });
+    await trolley.getByRole('button', { name: 'Put back Sourdough' }).click();
     await expect(
       page.getByRole('button', { name: 'Got Sourdough' }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Got Sourdough' }).click();
-
-    // The bakery's done, so fruit & veg comes up; new items were sorted into it.
-    await expect(
-      page.getByRole('heading', { name: /^Fruit & veg/ }),
-    ).toBeVisible();
     await page.getByRole('button', { name: 'Got Apples' }).click();
     await page
       .getByRole('button', { name: 'Got Cherry vine tomatoes' })
       .click();
-    await expect(
-      page.getByRole('heading', { name: /^Dairy & eggs/ }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Got Milk' }).click();
     await expect(page.getByRole('heading', { name: 'All done' })).toBeVisible();
   });
 });
