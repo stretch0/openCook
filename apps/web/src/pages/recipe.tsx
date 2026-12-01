@@ -16,6 +16,7 @@ import { AddToCollectionSheet } from '../components/collection-sheet';
 import { RecipeThumb } from '../components/recipe-card';
 import { formatAgo, formatMinutes } from '../lib/format';
 import { useAddPlanEntry } from '../lib/planner';
+import { Icon } from '../components/icons';
 import { Sheet } from '../components/sheet';
 import { StepTimers, TimerBar, useTimers } from '../components/cook-timers';
 import { canKeepScreenOn, useWakeLock } from '../lib/wake-lock';
@@ -506,21 +507,25 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
           onClose={() => setShopping(false)}
         />
       )}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="flex gap-2">
         <button
           type="button"
-          className="btn-secondary btn-sm"
+          className="btn-secondary btn-sm flex-1"
           disabled={!recipe.ingredients.length}
           onClick={() => setShopping(true)}
+          aria-label="Add to shopping list"
         >
-          Add to list
+          <Icon name="list" className="h-5 w-5" />
+          Shopping list
         </button>
         <button
           type="button"
-          className="btn-secondary btn-sm"
+          className="btn-secondary btn-sm flex-1"
           onClick={() => setPlanning(true)}
+          aria-label="Add to meal plan"
         >
-          Add to plan
+          <Icon name="plan" className="h-5 w-5" />
+          Meal plan
         </button>
         <button
           type="button"
@@ -529,7 +534,7 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
           aria-haspopup="dialog"
           aria-label="More actions"
         >
-          More
+          <Icon name="more" className="h-5 w-5" />
         </button>
       </div>
       {recipe.timesCooked > 0 && (

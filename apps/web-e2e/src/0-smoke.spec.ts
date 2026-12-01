@@ -269,7 +269,7 @@ test.describe('shared shopping list', () => {
     const page = await context.newPage();
     await page.goto('/');
     await page.getByRole('link', { name: /dal/i }).first().click();
-    await page.getByRole('button', { name: 'Add to list' }).click();
+    await page.getByRole('button', { name: 'Add to shopping list' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add to shopping list' });
     // Salt is "to taste", so it starts unticked.
     await expect(
