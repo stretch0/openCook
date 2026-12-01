@@ -142,7 +142,33 @@ export type NeedContext = {
   purchases: Date[];
   /** Already waiting on the shopping list. */
   onList: boolean;
+  /** Salt, pepper, cooking oil: in nearly every kitchen (isCupboardBasic). */
+  basic?: boolean;
 };
+
+/** Things nearly every kitchen has, even before anyone sets up a pantry. */
+const CUPBOARD_BASICS = new Set(
+  [
+    'salt',
+    'sea salt',
+    'table salt',
+    'black pepper',
+    'white pepper',
+    'salt and pepper',
+    'olive oil',
+    'extra virgin olive oil',
+    'vegetable oil',
+    'sunflower oil',
+    'rapeseed oil',
+    'cooking oil',
+    'oil',
+    'water',
+  ].map(normalItemKey),
+);
+
+export function isCupboardBasic(name: string): boolean {
+  return CUPBOARD_BASICS.has(normalItemKey(name));
+}
 
 /**
  * Whether something a recipe needs has to be bought, with the reason in
@@ -189,6 +215,10 @@ export function classifyNeed(
     } else if (r.daysSince <= 3) {
       return { status: 'probably_have', reason: `Bought ${ago(r.daysSince)}` };
     }
+  }
+  // Untouched in the pantry and not due by your buying: assume the basics.
+  if (ctx.basic && !ctx.pantry && !r.due) {
+    return { status: 'probably_have', reason: 'Most kitchens have this' };
   }
   return { status: 'need', reason: null };
 }

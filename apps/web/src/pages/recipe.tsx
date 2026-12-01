@@ -18,7 +18,7 @@ import { BackLink } from '../components/back-link';
 import { AddToCollectionSheet } from '../components/collection-sheet';
 import { RecipeThumb } from '../components/recipe-card';
 import { formatAgo, formatMinutes } from '../lib/format';
-import { useAddPlanEntry } from '../lib/planner';
+import { useAddPlanEntry, useShoppingPreview } from '../lib/planner';
 import { StepTimers, TimerBar, useTimers } from '../components/cook-timers';
 import { canKeepScreenOn, useWakeLock } from '../lib/wake-lock';
 import { PhotoCredit, PhotoSearchSheet } from '../components/photo-search';
@@ -710,24 +710,31 @@ function AddToListSheet({
       };
     }),
   );
-  const [picked, setPicked] = useState(
-    () =>
-      new Set(
-        groups
-          .filter((g) =>
-            g.lines.some((i) => !i.optional && i.scaling !== 'to_taste'),
-          )
-          .map((g) => g.key),
-      ),
-  );
   const add = useRecipeToList();
+  // What you probably have already (pantry staples, bought lately, the
+  // basics), as Shop for this week works it out: unticked to start with.
+  const preview = useShoppingPreview({
+    recipes: [{ recipeId: recipe.id, servings }],
+  });
+  const why = new Map(
+    (preview.data ?? [])
+      .filter((n) => n.status !== 'need')
+      .map((n) => [n.key, n.reason]),
+  );
+  // Your own ticks and unticks, over those guesses.
+  const [choices, setChoices] = useState<Map<string, boolean>>(new Map());
+  const picked = new Set(
+    groups
+      .filter(
+        (g) =>
+          choices.get(g.key) ??
+          (g.lines.some((i) => !i.optional && i.scaling !== 'to_taste') &&
+            !why.has(g.key)),
+      )
+      .map((g) => g.key),
+  );
   const toggle = (key: string) =>
-    setPicked((p) => {
-      const next = new Set(p);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+    setChoices((c) => new Map(c).set(key, !picked.has(key)));
 
   return (
     <Sheet label="Add to shopping list" onClose={onClose}>
@@ -780,6 +787,11 @@ function AddToListSheet({
                     )}
                     {g.lines.every((i) => i.optional) && (
                       <span className="text-muted"> (optional)</span>
+                    )}
+                    {why.get(g.key) && (
+                      <span className="block text-sm text-muted">
+                        {why.get(g.key)}
+                      </span>
                     )}
                   </Checkbox>
                 </li>

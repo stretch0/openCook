@@ -245,7 +245,12 @@ describe('shopping for the plan', () => {
       reason: 'Bought 2 days ago; usually lasts about 7 days',
     });
     expect(byName['Coconut milk'].status).toBe('already_on_list');
-    expect(byName.Salt).toMatchObject({ quantity: null, status: 'need' });
+    // Nearly every kitchen has salt: a guess the cook can overrule.
+    expect(byName.Salt).toMatchObject({
+      quantity: null,
+      status: 'probably_have',
+      reason: 'Most kitchens have this',
+    });
 
     // Adding takes the "need" lines unless told otherwise.
     const added = (await (
@@ -259,7 +264,7 @@ describe('shopping for the plan', () => {
         sources: { title: string }[];
       };
     }[];
-    expect(added.map((a) => a.listItem.name).sort()).toEqual(['Onion', 'Salt']);
+    expect(added.map((a) => a.listItem.name).sort()).toEqual(['Onion']);
     expect(
       added
         .find((a) => a.listItem.name === 'Onion')
