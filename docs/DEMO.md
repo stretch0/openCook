@@ -52,3 +52,17 @@ Keep it to **one machine, always on**:
 
 - Each machine has its own database. Two machines would show visitors different demos, and they'd lose their sign-in as requests moved between them.
 - A stopped machine would seed again when it woke, resetting the demo in the middle of someone's visit.
+
+## README screenshots
+
+`scripts/screenshots.mjs` signs in to a running demo and saves light and dark screenshots to `docs/images/`:
+
+```bash
+docker build -t opencook .
+docker run --rm -p 3000:3000 -e DEMO_MODE=true -e BETTER_AUTH_SECRET="$(openssl rand -base64 32)" opencook
+node scripts/screenshots.mjs http://localhost:3000
+```
+
+It needs Playwright's Chromium (`npx playwright install chromium`), or set `CHROMIUM_PATH`.
+
+The repository's social preview card comes from the same screenshots. After retaking them, run `node scripts/social-preview.mjs` and upload `docs/images/social-preview.png` under Settings → General → Social preview (GitHub has no API for it).

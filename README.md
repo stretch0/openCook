@@ -1,5 +1,11 @@
 # openCook
 
+[![CI](https://github.com/stretch0/openCook/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stretch0/openCook/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/stretch0/openCook/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/stretch0/openCook/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/stretch0/openCook/badge)](https://scorecard.dev/viewer/?uri=github.com/stretch0/openCook)
+[![Docker image](https://img.shields.io/badge/image-ghcr.io%2Fstretch0%2Fopencook-3e6b4e?logo=docker&logoColor=white)](https://github.com/stretch0/openCook/pkgs/container/opencook)
+[![Licence: AGPL-3.0](https://img.shields.io/github/license/stretch0/openCook)](LICENSE)
+
 **A self-hosted recipe book for home cooks**, with an AI assistant if you like.
 
 Keep your recipes in one place, scale them to however many people you're feeding, and cook from a screen that stays on. Paste a link and openCook reads the recipe for you. Connect Claude (or any MCP client) and just ask: _"save this recipe"_, _"what can I make with chickpeas?"_, _"read me the dal for six"_.
@@ -7,6 +13,17 @@ Keep your recipes in one place, scale them to however many people you're feeding
 It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.io](docs/FLY.md) machine, and installs on your phone as an app (PWA). Inspired by [openGym](https://github.com/DuarteSantos8/openGym); built like [openRun](https://github.com/stretch0/openRun).
 
 **Try it:** [opencook-demo.fly.dev](https://opencook-demo.fly.dev) signs you in as Sam, who cooks for a household of two: recipes, this week's plan and a shared shopping list. It resets every night.
+
+> **Status: early development.** Recipes, cooking, the shared list, meal planning, sharing, the fediverse and the MCP server all work, and it's in daily use. There's no tagged release yet: `latest` follows `main`. See [ROADMAP.md](ROADMAP.md).
+
+<table>
+  <tr>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/recipes-dark.png"><img src="docs/images/recipes-light.png" alt="Your recipes: this week's meals, search, filters, collections and the recipe list" width="200"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/recipe-dark.png"><img src="docs/images/recipe-light.png" alt="Cooking a recipe: ingredients ticked off as you go, servings to scale, steps with timers" width="200"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/plan-dark.png"><img src="docs/images/plan-light.png" alt="This week's meal plan, with a button to shop for it" width="200"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/list-dark.png"><img src="docs/images/list-light.png" alt="The shared shopping list, sorted by section, saying which recipe wanted each thing" width="200"></picture></td>
+  </tr>
+</table>
 
 ## What it does today
 
@@ -28,41 +45,120 @@ It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.i
 
 **Coming next:** likes and replies between servers. See [ROADMAP.md](ROADMAP.md) for more.
 
-## Run it
+## Self-hosting with Docker
 
 ```bash
 mkdir opencook && cd opencook
 curl -O https://raw.githubusercontent.com/stretch0/openCook/main/docker-compose.yml
 curl -o .env https://raw.githubusercontent.com/stretch0/openCook/main/.env.example
-# Set BETTER_AUTH_SECRET (openssl rand -base64 32) and ORIGIN in .env
+```
+
+Set `BETTER_AUTH_SECRET` (`openssl rand -base64 32`) and `ORIGIN` (the URL people will use) in `.env`, then:
+
+```bash
 docker compose up -d
 ```
 
-Open your `ORIGIN` and create an account: the first one becomes the admin. Your data lives in `./data`.
+Open the URL. The first account you create becomes the admin. Everything is stored in `./data` (see [Backups](#backups)).
 
-On Fly.io instead: see [docs/FLY.md](docs/FLY.md).
+No server of your own? [docs/FLY.md](docs/FLY.md) runs it on Fly.io for a few dollars a month.
+
+Passkeys need HTTPS (or `localhost`), so put openCook behind a reverse proxy such as Caddy or Traefik for anything beyond local use. When you do, set `TRUST_PROXY=true`. All settings are listed in [.env.example](.env.example). To run a public demo with sample data instead, see [docs/DEMO.md](docs/DEMO.md).
 
 ### Upgrading
 
+Back up first, then:
+
 ```bash
-docker compose pull && docker compose up -d
+docker compose pull
+docker compose up -d
 ```
 
-Database updates are applied on start. Back up first: `docker compose exec opencook node backup.js`.
+Database changes are applied when openCook starts; `docker compose logs opencook` shows how many. There's no way back to an older version except restoring the backup you made before upgrading.
 
-## Develop
+### Backups
 
-Node 22 or later.
+Everything lives in two places: the `./data` folder and your `.env`. Keep `.env` safe as well, because `BETTER_AUTH_SECRET` signs everyone's sessions. A database restored without it works, but everyone has to sign in again.
+
+`./data` holds:
+
+| Path                                   | What it is                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------------ |
+| `opencook.db` (plus `-wal` and `-shm`) | The database: accounts, recipes, notes, lists, plans, settings, fediverse keys |
+| `uploads/`                             | Recipe photos                                                                  |
+| `backups/`                             | Copies made by `backup.js`                                                     |
+
+The simplest backup is to stop openCook, copy the folder and start it again:
+
+```bash
+docker compose stop
+tar czf opencook-$(date +%F).tar.gz data .env
+docker compose start
+```
+
+To back up without stopping, copy the database with the built-in command first (copying `opencook.db` itself while openCook runs can miss recent changes), then archive the folder:
+
+```bash
+docker compose exec opencook node backup.js
+tar czf opencook-$(date +%F).tar.gz --exclude='data/opencook.db*' data .env
+```
+
+The archive then holds the database copy from `data/backups/`. Delete old copies from `data/backups/` now and then.
+
+To restore, stop openCook, unpack the archive, and if it came from `backup.js`, put that copy in place as `opencook.db`:
+
+```bash
+docker compose stop
+tar xzf opencook-2026-12-01.tar.gz
+rm -f data/opencook.db-wal data/opencook.db-shm
+cp data/backups/opencook-2026-12-01T0915.db data/opencook.db   # only for backup.js copies
+docker compose start
+```
+
+A backup from an older version is upgraded when openCook starts. Each person can also download their own recipes, with photos and notes, from Settings.
+
+### Forgotten passwords
+
+There's no password reset by email, and admins can't reset passwords from inside the app. Whoever runs the server can:
+
+```bash
+docker compose exec opencook node reset-password.js someone@example.com
+```
+
+It prints a temporary password and signs that person out everywhere. Send it to them privately; they can change it in Settings.
+
+## Your data and privacy
+
+- Recipes are private to you and your household unless you choose otherwise: unlisted (anyone signed in here with the link) or public (in Discover, by share link, and to followers on other servers if you turn the fediverse on).
+- Your household shares a shopping list, a meal plan and a pantry, and can open each other's private recipes. Notes, collections and your cooking history are yours alone.
+- AI assistants only get what you allow when you connect them, and you can disconnect them in Settings at any time.
+- Admins manage invites; they can't see other people's private recipes in the app.
+- Whoever runs the server can read what's stored on it, as with any server. Set `INSTANCE_CONTACT` so members know who that is, and only host data for people who trust you.
+
+## Development
+
+You need Node 22 or later.
 
 ```bash
 npm install
-npm run dev        # API on :3000, web app on :4200
-npx nx affected -t lint typecheck test build
-npm run e2e
+npm run dev
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the conventions, [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, and [docs/DESIGN.md](docs/DESIGN.md) covers the design system (tokens and components, also at `/design` in the app).
+The API runs on http://localhost:3000 and the PWA on http://localhost:4200, which proxies `/api` to the API. The development database is created at `./data/opencook.db`.
+
+| Command                                        | What it does                                             |
+| ---------------------------------------------- | -------------------------------------------------------- |
+| `npm run dev`                                  | API and web app in watch mode                            |
+| `npm run lint`                                 | ESLint and type checks                                   |
+| `npm test`                                     | Unit tests (Vitest)                                      |
+| `npm run e2e`                                  | Playwright tests against the production build            |
+| `npm run db:generate -- --name=<description>`  | Generate a migration after changing `libs/db/src/schema` |
+| `npx nx affected -t lint typecheck test build` | Only what your change affects                            |
+
+The repo is an [Nx](https://nx.dev) monorepo. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together, and [docs/DESIGN.md](docs/DESIGN.md) for the design system (also at `/design` in the app). To retake the screenshots above, run the demo and `node scripts/screenshots.mjs`, then `node scripts/social-preview.mjs` for the repository's social preview card (see [docs/DEMO.md](docs/DEMO.md)).
+
+Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-[AGPL-3.0-or-later](LICENSE).
+[AGPL-3.0-or-later](LICENSE). If you run a modified openCook for other people, you must share your changes.
