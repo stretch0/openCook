@@ -5,7 +5,7 @@ import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useFacetCounts, useRecipes } from '../lib/recipes';
 import {
-  FilterPanel,
+  FilterSheet,
   type Filters,
   SelectedFilters,
   filterCount,
@@ -123,22 +123,12 @@ export function RecipesPage() {
         <Button
           variant="secondary"
           size="sm"
-          aria-expanded={filtering}
-          aria-controls="recipe-filters"
-          onClick={() => setFiltering(!filtering)}
+          onClick={() => setFiltering(true)}
         >
-          {filtering ? 'Hide filters' : 'Filter'}
-          {active > 0 && ` (${active} selected)`}
-          <span
-            aria-hidden
-            className={cx('transition', filtering && 'rotate-180')}
-          >
-            ▾
-          </span>
+          Filter{active > 0 && ` (${active} selected)`}
         </Button>
         {filtering && (
-          <FilterPanel
-            id="recipe-filters"
+          <FilterSheet
             value={filters}
             counts={counts.data}
             results={recipes.isPending ? undefined : list.length}

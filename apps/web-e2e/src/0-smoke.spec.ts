@@ -101,21 +101,19 @@ test.describe('signed in', () => {
     // Filters: worked out from the recipe (dinner, beans & pulses) or its
     // tags (vegan), and combined.
     await page.getByRole('button', { name: 'Filter' }).click();
-    await expect(
-      page.getByRole('button', { name: 'Hide filters' }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    const panel = page.getByRole('group', { name: 'Diet' });
+    const sheet = page.getByRole('dialog', { name: 'Filter recipes' });
+    const panel = sheet.getByRole('group', { name: 'Diet' });
     // The filters live in the address, so a tick lands a moment later.
     const vegan = panel.getByRole('checkbox', { name: /^Vegan/ });
     await vegan.click();
     await expect(vegan).toBeChecked();
-    const beans = page
+    const beans = sheet
       .getByRole('group', { name: 'Main ingredient' })
       .getByRole('checkbox', { name: /^Beans & pulses/ });
     await beans.click();
     await expect(beans).toBeChecked();
-    await page.getByRole('button', { name: /^Show \d+ recipes?$/ }).click();
-    await expect(page.getByRole('group', { name: 'Diet' })).toHaveCount(0);
+    await sheet.getByRole('button', { name: /^Show \d+ recipes?$/ }).click();
+    await expect(sheet).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: /Filter \(2 selected\)/ }),
     ).toBeVisible();
