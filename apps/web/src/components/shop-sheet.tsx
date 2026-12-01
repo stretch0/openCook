@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { formatQuantity } from '@opencook/domain';
+import { buyingAmount } from '@opencook/domain';
 import type { ShoppingNeed } from '@opencook/schemas';
 import { useAddNeeds, useShoppingPreview } from '../lib/planner';
 import { FormError } from './auth-card';
@@ -88,7 +88,11 @@ export function ShopSheet({
                 {g.hint && <p className="text-xs text-muted">{g.hint}</p>}
                 <ul className="mt-1">
                   {items.map((n) => {
-                    const amount = formatQuantity(n.quantity, n.unit);
+                    const { amount, needed } = buyingAmount(
+                      n.name,
+                      n.quantity,
+                      n.unit,
+                    );
                     return (
                       <li key={n.key}>
                         <label className="flex cursor-pointer items-start gap-3 py-1.5">
@@ -105,6 +109,9 @@ export function ShopSheet({
                               </strong>
                             )}
                             {n.name}
+                            {needed && (
+                              <span className="text-muted"> ({needed})</span>
+                            )}
                             <span className="block text-xs text-muted">
                               {[
                                 n.reason,

@@ -3,7 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   type MeasurePreference,
   addDays,
+  buyingAmount,
   displayAmount,
+  groupIngredients,
+  scaleAmount,
   scaleStep,
   servingsFactor,
   today,
@@ -32,6 +35,7 @@ import {
 import {
   Button,
   Switch,
+  Checkbox,
   buttonClass,
   cardClass,
   cx,
@@ -695,20 +699,33 @@ function AddToListSheet({
   onClose: () => void;
 }) {
   const factor = servingsFactor(recipe.servings, servings);
+  // One line per thing to buy: garlic in two sections is one line.
+  const groups = groupIngredients(
+    recipe.ingredients.map((i) => {
+      const scaled = scaleAmount(i, factor);
+      return {
+        ...i,
+        // A range means buying the larger amount.
+        quantity: scaled.quantityMax ?? scaled.quantity,
+      };
+    }),
+  );
   const [picked, setPicked] = useState(
     () =>
       new Set(
-        recipe.ingredients
-          .filter((i) => !i.optional && i.scaling !== 'to_taste')
-          .map((i) => i.id),
+        groups
+          .filter((g) =>
+            g.lines.some((i) => !i.optional && i.scaling !== 'to_taste'),
+          )
+          .map((g) => g.key),
       ),
   );
   const add = useRecipeToList();
-  const toggle = (id: string) =>
+  const toggle = (key: string) =>
     setPicked((p) => {
       const next = new Set(p);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
 
@@ -740,30 +757,31 @@ function AddToListSheet({
       ) : (
         <>
           <ul className="space-y-1">
-            {recipe.ingredients.map((i) => {
-              const amount = displayAmount(i, factor);
+            {groups.map((g) => {
+              const { amount, needed } = buyingAmount(
+                g.name,
+                g.quantity,
+                g.unit,
+              );
               return (
-                <li key={i.id}>
-                  <label className="flex cursor-pointer items-start gap-3 py-1">
-                    <input
-                      type="checkbox"
-                      className="mt-1 h-4 w-4 accent-accent"
-                      checked={picked.has(i.id)}
-                      onChange={() => toggle(i.id)}
-                    />
-                    <span>
-                      {amount && (
-                        <strong className="font-semibold">{amount} </strong>
-                      )}
-                      {i.name}
-                      {i.scaling === 'to_taste' && (
-                        <span className="text-muted"> (to taste)</span>
-                      )}
-                      {i.optional && (
-                        <span className="text-muted"> (optional)</span>
-                      )}
-                    </span>
-                  </label>
+                <li key={g.key}>
+                  <Checkbox
+                    className="py-1"
+                    checked={picked.has(g.key)}
+                    onChange={() => toggle(g.key)}
+                  >
+                    {amount && (
+                      <strong className="font-semibold">{amount} </strong>
+                    )}
+                    {g.name}
+                    {needed && <span className="text-muted"> ({needed})</span>}
+                    {g.lines.every((i) => i.scaling === 'to_taste') && (
+                      <span className="text-muted"> (to taste)</span>
+                    )}
+                    {g.lines.every((i) => i.optional) && (
+                      <span className="text-muted"> (optional)</span>
+                    )}
+                  </Checkbox>
                 </li>
               );
             })}
@@ -778,7 +796,9 @@ function AddToListSheet({
                 add.mutate({
                   recipeId: recipe.id,
                   servings,
-                  ingredientIds: [...picked],
+                  ingredientIds: groups
+                    .filter((g) => picked.has(g.key))
+                    .flatMap((g) => g.lines.map((i) => i.id)),
                 })
               }
             >

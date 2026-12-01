@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import {
   aisleOrder,
   aisleRank,
-  formatQuantity,
+  buyingAmount,
   groupByAisle,
 } from '@opencook/domain';
 import type { ListItem } from '@opencook/schemas';
@@ -132,7 +132,11 @@ export function ShopPage() {
             </h2>
             <ul className="space-y-2">
               {section.items.map((item) => {
-                const amount = formatQuantity(item.quantity, item.unit);
+                const { amount, needed } = buyingAmount(
+                  item.name,
+                  item.quantity,
+                  item.unit,
+                );
                 return (
                   <li key={item.id}>
                     <button
@@ -153,6 +157,9 @@ export function ShopPage() {
                           <strong className="font-semibold">{amount} </strong>
                         )}
                         {item.name}
+                        {needed && (
+                          <span className="text-muted"> ({needed})</span>
+                        )}
                         {item.note && (
                           <span className="block text-sm text-muted">
                             {item.note}

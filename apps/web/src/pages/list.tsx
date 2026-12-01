@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  buyingAmount,
   formatQuantity,
   groupByAisle,
   parseIngredientLine,
@@ -145,7 +146,8 @@ export function ListPage() {
               {data.recentlyBought.map((item) => (
                 <li key={item.id} className="flex items-center gap-3 px-4 py-2">
                   <span className="flex-1 text-muted line-through">
-                    {amountOf(item)} {item.name}
+                    {buyingAmount(item.name, item.quantity, item.unit).amount}{' '}
+                    {item.name}
                   </span>
                   <span className="text-xs text-faint">
                     {item.checkedAt ? formatAgo(item.checkedAt) : ''}
@@ -242,7 +244,7 @@ function ListRow({
   onToggle: () => void;
   onEdit: () => void;
 }) {
-  const amount = amountOf(item);
+  const { amount, needed } = buyingAmount(item.name, item.quantity, item.unit);
   return (
     <li className="flex items-center gap-3 px-4 py-2.5">
       <input
@@ -260,6 +262,7 @@ function ListRow({
         <span className="block">
           {amount && <strong className="font-semibold">{amount} </strong>}
           {item.name}
+          {needed && <span className="text-muted"> ({needed})</span>}
           {item.note && <span className="text-muted"> · {item.note}</span>}
         </span>
         {item.sources.length > 0 && (
