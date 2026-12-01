@@ -32,6 +32,12 @@ export function Chip({
 }
 
 /** A small label that isn't interactive (a recipe's tags). */
-export function Tag({ children }: { children: ReactNode }) {
-  return <span className="oc-tag">{children}</span>;
+export function Tag({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <span className={cx('oc-tag', className)}>{children}</span>;
 }

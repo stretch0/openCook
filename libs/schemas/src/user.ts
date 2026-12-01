@@ -38,5 +38,7 @@ export const instanceInfoSchema = z.object({
   needsSetup: z.boolean(),
   /** Whether this server can search a photo library for recipe pictures. */
   photoSearch: z.boolean(),
+  /** On a public demo, the login everyone shares; null otherwise. */
+  demo: z.object({ email: z.string(), password: z.string() }).nullable(),
 });
 export type InstanceInfo = z.infer<typeof instanceInfoSchema>;

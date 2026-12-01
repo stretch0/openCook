@@ -6,6 +6,8 @@ Keep your recipes in one place, scale them to however many people you're feeding
 
 It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.io](docs/FLY.md) machine, and installs on your phone as an app (PWA). Inspired by [openGym](https://github.com/DuarteSantos8/openGym); built like [openRun](https://github.com/stretch0/openRun).
 
+**Try it:** [opencook-demo.fly.dev](https://opencook-demo.fly.dev) signs you in as Sam, who cooks for a household of two: recipes, this week's plan and a shared shopping list. It resets every night.
+
 ## What it does today
 
 - **Recipes that scale.** Ingredients are stored as amounts and units, so changing the servings rescales everything (in the method too) and shows it the way a cook would write it: 6 tsp becomes 2 tbsp, ⅓ cup stays ⅓ cup. Choose metric or US measures once, in Settings.
@@ -24,7 +26,7 @@ It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.i
 - **AI assistants over MCP.** Search, read (scaled), save, edit, note and import recipes; organise collections, follow cooks; read and change the shopping list, meal plan and pantry ("plan dinners for this week from my recipes, then put what we need on the list"). Press **Add to Claude** in Settings (or paste the address into ChatGPT as a connector) and sign in; you choose what it may do and can disconnect it any time. See [docs/MCP.md](docs/MCP.md).
 - Passkeys or passwords, invite-only sign-up, light and dark themes, works offline for recipes you've opened.
 
-**Coming next:** likes and replies between servers. See [ROADMAP.md](ROADMAP.md) for more. See [ROADMAP.md](ROADMAP.md).
+**Coming next:** likes and replies between servers. See [ROADMAP.md](ROADMAP.md) for more.
 
 ## Run it
 

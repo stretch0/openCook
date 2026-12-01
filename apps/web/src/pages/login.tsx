@@ -39,6 +39,16 @@ export function LoginPage() {
     else await signedIn();
   };
 
+  const onDemo = async () => {
+    if (!instance?.demo) return;
+    setBusy(true);
+    setError(null);
+    const { error } = await authClient.signIn.email(instance.demo);
+    setBusy(false);
+    if (error) setError(authErrorMessage(error, 'Could not sign in'));
+    else await signedIn();
+  };
+
   const onPasskey = async () => {
     setError(null);
     const result = await authClient.signIn.passkey();
@@ -50,12 +60,30 @@ export function LoginPage() {
   return (
     <AuthCard title={`Sign in to ${instance?.name ?? 'openCook'}`}>
       <FormError message={error} />
-      <DefaultSignIn
-        passwordLogin={instance?.passwordLogin !== false}
-        busy={busy}
-        onPasskey={onPasskey}
-        onSubmit={onSubmit}
-      />
+      {instance?.demo ? (
+        <div className="space-y-3">
+          <p className="text-sm text-muted">
+            This is a demo. Sign in as Sam, who cooks for a household of two,
+            and look around: recipes, this week's plan, the shared shopping
+            list. Everyone shares this login, and it all resets every night.
+          </p>
+          <Button
+            variant="primary"
+            className="w-full"
+            onClick={onDemo}
+            disabled={busy}
+          >
+            Try the demo
+          </Button>
+        </div>
+      ) : (
+        <DefaultSignIn
+          passwordLogin={instance?.passwordLogin !== false}
+          busy={busy}
+          onPasskey={onPasskey}
+          onSubmit={onSubmit}
+        />
+      )}
     </AuthCard>
   );
 }

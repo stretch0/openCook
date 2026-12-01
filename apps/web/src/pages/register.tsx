@@ -27,6 +27,8 @@ export function RegisterPage() {
   const [busy, setBusy] = useState(false);
 
   if (me) return <Navigate to={nextPath(location.search)} replace />;
+  // Nobody signs up on the demo: everyone shares one login.
+  if (instance?.demo) return <Navigate to="/login" replace />;
 
   const needsSetup = instance?.needsSetup ?? false;
   const needsInvite = !needsSetup && (instance?.inviteOnly ?? false);
