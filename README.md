@@ -11,7 +11,7 @@ It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.i
 - **Recipes that scale.** Ingredients are stored as amounts and units, so changing the servings rescales everything (in the method too) and shows it the way a cook would write it: 6 tsp becomes 2 tbsp, ⅓ cup stays ⅓ cup. Switch between metric and US measures.
 - **Write recipes the easy way.** Paste or type ingredients one per line ("2-3 cloves garlic, crushed") and openCook works out the amount, unit and preparation.
 - **Import from a link.** Most recipe sites publish their recipe in a structured form, and openCook reads it directly, photo included. For social media posts, your AI assistant reads the caption and saves the recipe.
-- **Cook from the recipe.** The screen stays on while a recipe is open; tick off ingredients and steps as you go (kept if you reload), and start a timer from any step that has a time.
+- **Cook from the recipe.** Switch on **Keep screen on** so it doesn't go dark while you cook; tick off ingredients and steps as you go (kept if you reload), and start a timer from any step that has a time.
 - **Photos** from your camera or files, resized and stripped of location data. No photo? A drawing that suits the dish stands in, or add a free [Pexels](https://www.pexels.com/api/) key and pick one from "Find a photo" (the photographer is credited).
 - **Notes and history.** Private notes on any recipe, and a record of when you cooked it.
 - **Collections.** Group recipes into shelves like "Weeknight", "Christmas" or "Batch cook", in the order you choose, including your household's and public recipes.

@@ -72,6 +72,10 @@ test.describe('signed in', () => {
     ).toBeVisible();
 
     // Cook from the recipe page: tick ingredients and steps, start a timer.
+    const screenOn = page.getByRole('switch', { name: /Keep screen on/ });
+    await expect(screenOn).not.toBeChecked();
+    await page.getByText('Keep screen on').click();
+    await expect(screenOn).toBeChecked();
     await page.getByLabel(/red lentils/).check();
     await page.getByLabel('Step 1 done').check();
     await expect(page.getByText('1/2 done')).toBeVisible();

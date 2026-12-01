@@ -18,7 +18,7 @@ import { formatAgo, formatMinutes } from '../lib/format';
 import { useAddPlanEntry } from '../lib/planner';
 import { Sheet } from '../components/sheet';
 import { StepTimers, TimerBar, useTimers } from '../components/cook-timers';
-import { useWakeLock } from '../lib/wake-lock';
+import { canKeepScreenOn, useWakeLock } from '../lib/wake-lock';
 import { PhotoCredit, PhotoSearchSheet } from '../components/photo-search';
 import { ShareSheet } from '../components/share-sheet';
 import { useInstance, useMe } from '../lib/queries';
@@ -101,8 +101,10 @@ export function RecipePage() {
   const [measure, setMeasure] = useState<MeasurePreference | undefined>(
     undefined,
   );
-  // Cooking from this page: the screen stays on, ticks are kept, timers run.
-  useWakeLock();
+  // Cooking from this page: ticks are kept, timers run, and the screen stays
+  // on when you ask.
+  const [screenOn, setScreenOn] = useState(false);
+  useWakeLock(screenOn);
   const timers = useTimers();
   const [progress, setProgress] = useCookProgress(id);
   const tickedIngredients = new Set(progress.ingredients);
@@ -233,6 +235,27 @@ export function RecipePage() {
       </header>
 
       <Actions recipe={recipe} servings={servings} />
+      {canKeepScreenOn() && (
+        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-stone-100 px-4 py-2.5 text-sm dark:bg-stone-900">
+          <span>
+            <span className="font-medium">Keep screen on</span>
+            <span className="block text-stone-500">
+              So it doesn't go dark while you cook
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            className="peer sr-only"
+            checked={screenOn}
+            onChange={(e) => setScreenOn(e.target.checked)}
+          />
+          <span
+            aria-hidden
+            className="relative h-6 w-11 shrink-0 rounded-full bg-stone-300 transition peer-checked:bg-brand-600 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5 dark:bg-stone-700"
+          />
+        </label>
+      )}
 
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
