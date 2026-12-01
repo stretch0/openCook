@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { findDurations, formatTimer } from '@opencook/domain';
+import { formatTimer, stepTimers } from '@opencook/domain';
 import { Button } from '@opencook/ui';
 
 export type Timer = { id: number; label: string; endsAt: number };
@@ -66,10 +66,7 @@ export function StepTimers({
   timerSeconds: number | null;
   onStart: (seconds: number) => void;
 }) {
-  const found = findDurations(text);
-  const options = timerSeconds
-    ? [{ text: formatTimer(timerSeconds), seconds: timerSeconds }, ...found]
-    : found;
+  const options = stepTimers(text, timerSeconds);
   if (!options.length) return null;
   return (
     <div className="flex flex-wrap gap-2">
@@ -78,7 +75,6 @@ export function StepTimers({
           variant="secondary"
           size="sm"
           key={i}
-
           onClick={() => onStart(d.seconds)}
         >
           ⏱ Start {d.text} timer

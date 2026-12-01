@@ -36,3 +36,35 @@ export function formatTimer(seconds: number): string {
   const sec = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
 }
+
+/** 300 → "5 minutes", 90 → "1:30", 5400 → "1 hour 30 minutes". */
+export function durationLabel(seconds: number): string {
+  if (seconds % 60) return formatTimer(seconds);
+  const h = Math.floor(seconds / 3600);
+  const m = (seconds % 3600) / 60;
+  const part = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  if (!h) return part(m, 'minute');
+  return m ? `${part(h, 'hour')} ${part(m, 'minute')}` : part(h, 'hour');
+}
+
+/**
+ * The timers to offer for a step: the times its text mentions, plus the
+ * step's own timer when the text doesn't already say it. One per length of
+ * time, worded as the recipe words it ("8 to 10 minutes") where it can be.
+ */
+export function stepTimers(
+  text: string,
+  timerSeconds: number | null | undefined,
+): FoundDuration[] {
+  const out: FoundDuration[] = [];
+  const seen = new Set<number>();
+  for (const d of findDurations(text)) {
+    if (seen.has(d.seconds)) continue;
+    seen.add(d.seconds);
+    out.push(d);
+  }
+  if (timerSeconds && !seen.has(timerSeconds)) {
+    out.unshift({ text: durationLabel(timerSeconds), seconds: timerSeconds });
+  }
+  return out;
+}
