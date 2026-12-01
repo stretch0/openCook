@@ -10,6 +10,7 @@ import { RecipeTransfer } from '../components/recipe-transfer';
 import { FediverseSettings } from '../components/fediverse-settings';
 import { api } from '../lib/api';
 import { authClient } from '../lib/auth-client';
+import { forgetCache } from '../lib/cache';
 import { authErrorMessage } from '../lib/auth-errors';
 import { useMe } from '../lib/queries';
 import { type ThemeChoice, useTheme } from '../lib/theme';
@@ -65,7 +66,7 @@ export function SettingsPage() {
       setSigningOut(false);
       return;
     }
-    queryClient.clear();
+    await forgetCache(queryClient);
     navigate('/login', { replace: true });
   };
 

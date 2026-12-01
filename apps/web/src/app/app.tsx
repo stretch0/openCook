@@ -10,6 +10,9 @@ import { RemoteRecipePage } from '../pages/remote-recipe';
 import { FormHint } from '../components/form-hint';
 import { Layout } from '../components/layout';
 import { UpdatePrompt } from '../components/update-prompt';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { claimCache, useCacheOwner } from '../lib/cache';
 import { useListSync } from '../lib/list-sync';
 import { useMe } from '../lib/queries';
 import { AdminPage } from '../pages/admin';
@@ -31,12 +34,25 @@ import { ShopPage } from '../pages/shop';
 import { SettingsPage } from '../pages/settings';
 
 function RequireUser({ admin = false }: { admin?: boolean }) {
-  const { data: me, isPending } = useMe();
+  const { data: me, isPending, isFetching } = useMe();
   const location = useLocation();
   // Keeps and sends shopping-list changes made offline, from any page
   // (once: the admin pages sit inside another RequireUser).
   useListSync(admin ? undefined : me?.id);
-  if (isPending) return <Splash />;
+  // The cache on the device is theirs alone (lib/cache.ts).
+  const queryClient = useQueryClient();
+  const known = isPending ? undefined : (me?.id ?? null);
+  const owner = useCacheOwner();
+  useEffect(() => {
+    if (known !== undefined) claimCache(queryClient, known);
+  }, [known, queryClient]);
+  // Someone else's cached recipes never show, even for a moment.
+  // Not signed in by the last answer: wait for a fresh one before sending
+  // anyone to sign in.
+  if (isPending || (!me && isFetching)) return <Splash />;
+  if (me && owner !== null && owner !== me.id) {
+    return <Splash />;
+  }
   if (!me) {
     // Come back here after signing in, e.g. to accept a household invite.
     const here = location.pathname + location.search;
