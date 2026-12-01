@@ -345,6 +345,17 @@ describe('recipe filters', () => {
       'Easy chicken fajitas',
     ]);
     expect(await titles('q=dal&meal=dinner')).toEqual(['Red lentil dal']);
+    // Several in a group: any of them.
+    expect(await titles('main=chicken,pulses')).toEqual(
+      expect.arrayContaining(['Easy chicken fajitas', 'Red lentil dal']),
+    );
+    expect(await titles('main=chicken,pulses')).toHaveLength(2);
+    expect(await titles('meal=desserts,dinner&main=chicken')).toEqual([
+      'Easy chicken fajitas',
+    ]);
+    expect(
+      (await get(app, '/api/recipes?main=chicken,cake', cookie)).status,
+    ).toBe(400);
 
     const counts = await json(await get(app, '/api/recipes/facets', cookie));
     expect(counts).toMatchObject({

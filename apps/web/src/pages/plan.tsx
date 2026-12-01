@@ -105,6 +105,14 @@ export function PlanPage() {
           </Button>
         </div>
       )}
+      {!past && week === current && (
+        <Link
+          to="/?plan=1"
+          className={buttonClass({ variant: 'link', size: 'sm' })}
+        >
+          Pick meals from your recipe book ›
+        </Link>
+      )}
 
       {plan.isPending ? (
         <p className="text-muted">Loading…</p>

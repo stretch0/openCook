@@ -1,30 +1,37 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CollectionShelves } from '../components/collection-shelves';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useFacetCounts, useRecipes } from '../lib/recipes';
 import {
-  ActiveFilters,
-  FILTER_GROUPS,
-  FilterSheet,
+  FilterPanel,
   type Filters,
+  SelectedFilters,
+  filterCount,
+  filtersFromParams,
+  filtersToParams,
 } from '../components/recipe-filters';
 import type { RecipeListQuery } from '@opencook/schemas';
 import { useAddPlanEntry, usePlan, useRemovePlanEntry } from '../lib/planner';
 import { today, weekStart } from '@opencook/domain';
-import { Button, buttonClass, cardClass, cx, Input } from '@opencook/ui';
+import {
+  Button,
+  buttonClass,
+  cardClass,
+  cx,
+  Icon,
+  Input,
+  Label,
+} from '@opencook/ui';
 
 /** The signed-in cook's own recipes: search, and filter by meal, main ingredient, diet and time. */
 export function RecipesPage() {
   const { data: me } = useMe();
   const [params, setParams] = useSearchParams();
-  const filters: Filters = {};
-  for (const { group } of FILTER_GROUPS) {
-    const v = params.get(group);
-    if (v) filters[group] = v;
-  }
-  const filtered = Object.keys(filters).length > 0;
+  const filters = filtersFromParams(params);
+  const active = filterCount(filters);
+  const filtered = active > 0;
   // Picking this week's meals; in the address so Back leaves it.
   const picking = params.get('plan') === '1';
   const setPicking = (on: boolean) => {
@@ -42,15 +49,10 @@ export function RecipesPage() {
   });
   const counts = useFacetCounts();
   const [filtering, setFiltering] = useState(false);
+  const resultsRef = useRef<HTMLParagraphElement>(null);
 
-  const setFilters = (next: Filters) => {
-    const p = new URLSearchParams(params);
-    for (const { group } of FILTER_GROUPS) {
-      if (next[group]) p.set(group, next[group] as string);
-      else p.delete(group);
-    }
-    setParams(p, { replace: true });
-  };
+  const setFilters = (next: Filters) =>
+    setParams(filtersToParams(params, next), { replace: true });
 
   if (!me) return null;
   const list = recipes.data ?? [];
@@ -83,55 +85,86 @@ export function RecipesPage() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Recipes</h1>
         {!picking && (
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-
-              onClick={() => setPicking(true)}
-            >
-              Plan the week
-            </Button>
-            <Link
-              to="/recipes/new"
-              className={buttonClass({ variant: 'primary', size: 'sm' })}
-            >
-              Add recipe
-            </Link>
-          </div>
+          <Link
+            to="/recipes/new"
+            className={buttonClass({ variant: 'primary', size: 'sm' })}
+          >
+            Add recipe
+          </Link>
         )}
       </div>
-      <div className="flex gap-2">
-        <Input
-          className="flex-1"
-          type="search"
-          placeholder="Search recipes or ingredients"
-          aria-label="Search recipes"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          // Results update as you type; this puts the keyboard away.
+          (document.activeElement as HTMLElement | null)?.blur();
+        }}
+      >
+        <Label htmlFor="recipe-search">Search your recipes</Label>
+        <div className="flex gap-2">
+          <Input
+            id="recipe-search"
+            className="flex-1"
+            type="search"
+            enterKeyHint="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <Button type="submit" variant="secondary" aria-label="Search">
+            <Icon name="discover" className="h-5 w-5" />
+          </Button>
+        </div>
+        <p className="mt-1 text-sm text-muted">
+          By name, tag or ingredient, like “chicken”
+        </p>
+      </form>
+      <div className="space-y-3">
         <Button
           variant="secondary"
-          className="shrink-0"
-          onClick={() => setFiltering(true)}
+          size="sm"
+          aria-expanded={filtering}
+          aria-controls="recipe-filters"
+          onClick={() => setFiltering(!filtering)}
         >
-          Filter
-          {filtered ? ` · ${Object.keys(filters).length}` : ''}
+          {filtering ? 'Hide filters' : 'Filter'}
+          {active > 0 && ` (${active} selected)`}
+          <span
+            aria-hidden
+            className={cx('transition', filtering && 'rotate-180')}
+          >
+            ▾
+          </span>
         </Button>
+        {filtering && (
+          <FilterPanel
+            id="recipe-filters"
+            value={filters}
+            counts={counts.data}
+            results={recipes.isPending ? undefined : list.length}
+            onChange={setFilters}
+            onDone={() => {
+              setFiltering(false);
+              resultsRef.current?.focus();
+            }}
+          />
+        )}
+        <SelectedFilters value={filters} onChange={setFilters} />
       </div>
-      <ActiveFilters value={filters} onChange={setFilters} />
-      {filtering && (
-        <FilterSheet
-          value={filters}
-          counts={counts.data}
-          onChange={setFilters}
-          onClose={() => setFiltering(false)}
-        />
-      )}
       {!picking && !q && !filtered && <CollectionShelves />}
-      {recipes.isPending ? (
-        <p className="text-muted">Loading…</p>
-      ) : list.length ? (
+      <p
+        ref={resultsRef}
+        tabIndex={-1}
+        role="status"
+        className="font-semibold outline-none"
+      >
+        {recipes.isPending
+          ? 'Loading…'
+          : list.length || q || filtered
+            ? `${list.length} ${list.length === 1 ? 'recipe' : 'recipes'}`
+            : ''}
+      </p>
+      {recipes.isPending ? null : list.length ? (
         <div className="space-y-2">
           {list.map((r) => (
             <RecipeCard
@@ -150,7 +183,17 @@ export function RecipesPage() {
           ))}
         </div>
       ) : q || filtered ? (
-        <p className="text-muted">No recipes match.</p>
+        <p className="text-muted">
+          No recipes match. Try fewer words or{' '}
+          {filtered ? (
+            <Button variant="link" onClick={() => setFilters({})}>
+              clear the filters
+            </Button>
+          ) : (
+            'another word'
+          )}
+          .
+        </p>
       ) : (
         <EmptyState />
       )}

@@ -92,7 +92,12 @@ export function listRecipes(
       sql`exists (select 1 from json_each(${schema.recipe.tags}) where lower(value) = ${q.tag.toLowerCase()})`,
     );
   }
-  const filtering = !!(q.meal || q.main || q.diet || q.time);
+  const filtering = !!(
+    q.meal?.length ||
+    q.main?.length ||
+    q.diet?.length ||
+    q.time?.length
+  );
   let rows = db
     .select({
       recipe: schema.recipe,
@@ -116,10 +121,10 @@ export function listRecipes(
       .filter(({ recipe: r }) => {
         const f = facets.get(r.id) as RecipeFacets;
         return (
-          (!q.meal || f.meals.includes(q.meal)) &&
-          (!q.main || f.mains.includes(q.main)) &&
-          (!q.diet || f.diets.includes(q.diet)) &&
-          (!q.time || f.times.includes(q.time))
+          anyIn(q.meal, f.meals) &&
+          anyIn(q.main, f.mains) &&
+          anyIn(q.diet, f.diets) &&
+          anyIn(q.time, f.times)
         );
       })
       .slice(0, q.limit);
@@ -750,6 +755,10 @@ type RecipeRowForFacets = {
 };
 
 /** Meal, main ingredient, diets and time for each recipe. */
+/** No values asked for, or the recipe has one of them. */
+const anyIn = <T extends string>(wanted: T[] | undefined, has: readonly T[]) =>
+  !wanted?.length || wanted.some((w) => has.includes(w));
+
 function facetsFor(db: Db, recipes: RecipeRowForFacets[]) {
   const names = new Map<string, string[]>();
   const ids = recipes.map((r) => r.id);

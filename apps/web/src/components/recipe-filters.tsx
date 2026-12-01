@@ -1,9 +1,10 @@
 import { FACET_LABELS } from '@opencook/domain';
 import type { RecipeFacetCounts } from '@opencook/schemas';
-import { Button, Chip, Sheet } from '@opencook/ui';
+import { Button, Checkbox, cardClass, cx } from '@opencook/ui';
 
 export type FilterGroup = keyof typeof FACET_LABELS;
-export type Filters = Partial<Record<FilterGroup, string>>;
+/** The values ticked in each group. */
+export type Filters = Partial<Record<FilterGroup, string[]>>;
 
 export const FILTER_GROUPS: { group: FilterGroup; title: string }[] = [
   { group: 'meal', title: 'Meal' },
@@ -15,102 +16,132 @@ export const FILTER_GROUPS: { group: FilterGroup; title: string }[] = [
 export const filterLabel = (group: FilterGroup, value: string) =>
   (FACET_LABELS[group] as Record<string, string>)[value] ?? value;
 
+export const filterCount = (value: Filters) =>
+  Object.values(value).reduce((n, v) => n + (v?.length ?? 0), 0);
+
+/** Filters in the address: ?meal=dinner,lunch&time=under-30. */
+export function filtersFromParams(params: URLSearchParams): Filters {
+  const filters: Filters = {};
+  for (const { group } of FILTER_GROUPS) {
+    const v = params.get(group)?.split(',').filter(Boolean);
+    if (v?.length) filters[group] = v;
+  }
+  return filters;
+}
+
+export function filtersToParams(params: URLSearchParams, value: Filters) {
+  const next = new URLSearchParams(params);
+  for (const { group } of FILTER_GROUPS) {
+    const v = value[group];
+    if (v?.length) next.set(group, v.join(','));
+    else next.delete(group);
+  }
+  return next;
+}
+
 /**
- * Filter recipes by meal, main ingredient, diet and time: one choice per
- * group, combined. Options with no recipes are left out.
+ * Filter recipes by meal, main ingredient, diet and time, shown in the page
+ * (not a pop-up), as groups of tick boxes. Within a group a recipe matches
+ * any box ticked; across groups, all of them. Choices with no recipes are
+ * left out.
  */
-export function FilterSheet({
+export function FilterPanel({
+  id,
   value,
   counts,
+  results,
   onChange,
-  onClose,
+  onDone,
 }: {
+  id: string;
   value: Filters;
   counts: RecipeFacetCounts | undefined;
+  /** How many recipes the filters show now. */
+  results: number | undefined;
   onChange: (next: Filters) => void;
-  onClose: () => void;
+  onDone: () => void;
 }) {
-  const active = Object.values(value).filter(Boolean).length;
+  const toggle = (group: FilterGroup, k: string, on: boolean) => {
+    const current = value[group] ?? [];
+    onChange({
+      ...value,
+      [group]: on ? [...current, k] : current.filter((v) => v !== k),
+    });
+  };
   return (
-    <Sheet label="Filter recipes" onClose={onClose}>
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Filter</h2>
-        <Button variant="link" onClick={onClose}>
-          Done
-        </Button>
-      </div>
+    <div id={id} className={cx(cardClass(), 'space-y-5')}>
       {FILTER_GROUPS.map(({ group, title }) => {
+        const ticked = value[group] ?? [];
         const options = Object.keys(FACET_LABELS[group]).filter(
-          (k) => (counts?.[group][k] ?? 0) > 0 || value[group] === k,
+          (k) => (counts?.[group][k] ?? 0) > 0 || ticked.includes(k),
         );
         if (!options.length) return null;
         return (
-          <fieldset key={group} className="space-y-2">
-            <legend className="oc-label">{title}</legend>
-            <div className="flex flex-wrap gap-2">
-              {options.map((k) => {
-                const on = value[group] === k;
-                return (
-                  <Chip
-                    key={k}
-                    selected={on}
-                    count={counts?.[group][k] ?? 0}
-                    onClick={() =>
-                      onChange({ ...value, [group]: on ? undefined : k })
-                    }
-                  >
-                    {filterLabel(group, k)}
-                  </Chip>
-                );
-              })}
-            </div>
+          <fieldset key={group} className="space-y-3">
+            <legend className="mb-2 font-semibold">{title}</legend>
+            {options.map((k) => (
+              <Checkbox
+                key={k}
+                checked={ticked.includes(k)}
+                onChange={(e) => toggle(group, k, e.target.checked)}
+              >
+                {filterLabel(group, k)}{' '}
+                <span className="text-muted">({counts?.[group][k] ?? 0})</span>
+              </Checkbox>
+            ))}
           </fieldset>
         );
       })}
-      {dietNote(counts)}
-      {active > 0 && (
-        <Button variant="link" onClick={() => onChange({})}>
-          Clear filters
-        </Button>
+      {counts && !Object.keys(counts.diet).length && (
+        <p className="text-sm text-muted">
+          Diet filters show recipes tagged vegetarian, vegan, gluten-free or
+          dairy-free.
+        </p>
       )}
-    </Sheet>
+      <Button variant="primary" className="w-full" onClick={onDone}>
+        {results === undefined
+          ? 'Show recipes'
+          : `Show ${results} ${results === 1 ? 'recipe' : 'recipes'}`}
+      </Button>
+    </div>
   );
 }
 
-function dietNote(counts: RecipeFacetCounts | undefined) {
-  if (!counts || Object.keys(counts.diet).length) return null;
-  return (
-    <p className="text-sm text-muted">
-      Diet filters show recipes tagged vegetarian, vegan, gluten-free or
-      dairy-free.
-    </p>
-  );
-}
-
-/** The filters in use, each removable. */
-export function ActiveFilters({
+/** The filters in use, each removable, and a way to clear them all. */
+export function SelectedFilters({
   value,
   onChange,
 }: {
   value: Filters;
   onChange: (next: Filters) => void;
 }) {
-  const active = FILTER_GROUPS.filter(({ group }) => value[group]);
-  if (!active.length) return null;
+  const selected = FILTER_GROUPS.flatMap(({ group }) =>
+    (value[group] ?? []).map((k) => ({ group, k })),
+  );
+  if (!selected.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {active.map(({ group }) => (
+      <h2 className="sr-only">Selected filters</h2>
+      {selected.map(({ group, k }) => (
         <Button
+          key={`${group}-${k}`}
           variant="secondary"
           size="sm"
-          key={group}
-
-          onClick={() => onChange({ ...value, [group]: undefined })}
-          aria-label={`Remove filter ${filterLabel(group, value[group] as string)}`}
+          aria-label={`Remove filter: ${filterLabel(group, k)}`}
+          onClick={() =>
+            onChange({
+              ...value,
+              [group]: (value[group] ?? []).filter((v) => v !== k),
+            })
+          }
         >
-          {filterLabel(group, value[group] as string)} ×
+          {filterLabel(group, k)}
+          <span aria-hidden>✕</span>
         </Button>
       ))}
+      <Button variant="link" size="sm" onClick={() => onChange({})}>
+        Clear filters
+      </Button>
     </div>
   );
 }
