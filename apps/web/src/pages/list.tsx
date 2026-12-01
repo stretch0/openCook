@@ -30,6 +30,7 @@ import {
   Input,
   Label,
   Select,
+  Sheet,
 } from '@opencook/ui';
 
 /**
@@ -421,16 +422,8 @@ function EditSheet({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-scrim sm:items-center"
-      onClick={onClose}
-    >
-      <form
-        onSubmit={onSave}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md space-y-3 rounded-t-2xl bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-2xl"
-        aria-label={`Edit ${item.name}`}
-      >
+    <Sheet label={`Edit ${item.name}`} onClose={onClose}>
+      <form onSubmit={onSave} className="space-y-3">
         <h2 className="text-lg font-semibold">{item.name}</h2>
         <div>
           <Label htmlFor="edit-name">Name</Label>
@@ -513,7 +506,7 @@ function EditSheet({
           Remove from list
         </Button>
       </form>
-    </div>
+    </Sheet>
   );
 }
 

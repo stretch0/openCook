@@ -713,94 +713,84 @@ function AddToListSheet({
     });
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-scrim sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        className="max-h-[85svh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-2xl"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label="Add to shopping list"
-      >
-        <h2 className="text-lg font-semibold">Add to shopping list</h2>
-        <p className="text-sm text-muted">
-          For {servings} {servings === 1 ? 'person' : 'people'}. Untick anything
-          you already have.
-        </p>
-        {add.isSuccess ? (
-          <div className="space-y-3">
-            <p>
-              Added {add.data.length} item{add.data.length === 1 ? '' : 's'}
-              {add.data.some((a) => a.combined)
-                ? ', adding to some already on the list'
-                : ''}
-              .
-            </p>
-            <div className="flex gap-2">
-              <Link className={buttonClass({ variant: 'primary' })} to="/list">
-                View list
-              </Link>
-              <Button variant="secondary" onClick={onClose}>
-                Done
-              </Button>
-            </div>
+    <Sheet label="Add to shopping list" onClose={onClose}>
+      <h2 className="text-lg font-semibold">Add to shopping list</h2>
+      <p className="text-sm text-muted">
+        For {servings} {servings === 1 ? 'person' : 'people'}. Untick anything
+        you already have.
+      </p>
+      {add.isSuccess ? (
+        <div className="space-y-3">
+          <p>
+            Added {add.data.length} item{add.data.length === 1 ? '' : 's'}
+            {add.data.some((a) => a.combined)
+              ? ', adding to some already on the list'
+              : ''}
+            .
+          </p>
+          <div className="flex gap-2">
+            <Link className={buttonClass({ variant: 'primary' })} to="/list">
+              View list
+            </Link>
+            <Button variant="secondary" onClick={onClose}>
+              Done
+            </Button>
           </div>
-        ) : (
-          <>
-            <ul className="space-y-1">
-              {recipe.ingredients.map((i) => {
-                const amount = displayAmount(i, factor);
-                return (
-                  <li key={i.id}>
-                    <label className="flex cursor-pointer items-start gap-3 py-1">
-                      <input
-                        type="checkbox"
-                        className="mt-1 h-4 w-4 accent-accent"
-                        checked={picked.has(i.id)}
-                        onChange={() => toggle(i.id)}
-                      />
-                      <span>
-                        {amount && (
-                          <strong className="font-semibold">{amount} </strong>
-                        )}
-                        {i.name}
-                        {i.scaling === 'to_taste' && (
-                          <span className="text-muted"> (to taste)</span>
-                        )}
-                        {i.optional && (
-                          <span className="text-muted"> (optional)</span>
-                        )}
-                      </span>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-            <FormError message={add.error?.message ?? null} />
-            <div className="flex gap-2">
-              <Button
-                variant="primary"
-                className="flex-1"
-                disabled={!picked.size || add.isPending}
-                onClick={() =>
-                  add.mutate({
-                    recipeId: recipe.id,
-                    servings,
-                    ingredientIds: [...picked],
-                  })
-                }
-              >
-                Add {picked.size} item{picked.size === 1 ? '' : 's'}
-              </Button>
-              <Button variant="secondary" onClick={onClose}>
-                Cancel
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+        </div>
+      ) : (
+        <>
+          <ul className="space-y-1">
+            {recipe.ingredients.map((i) => {
+              const amount = displayAmount(i, factor);
+              return (
+                <li key={i.id}>
+                  <label className="flex cursor-pointer items-start gap-3 py-1">
+                    <input
+                      type="checkbox"
+                      className="mt-1 h-4 w-4 accent-accent"
+                      checked={picked.has(i.id)}
+                      onChange={() => toggle(i.id)}
+                    />
+                    <span>
+                      {amount && (
+                        <strong className="font-semibold">{amount} </strong>
+                      )}
+                      {i.name}
+                      {i.scaling === 'to_taste' && (
+                        <span className="text-muted"> (to taste)</span>
+                      )}
+                      {i.optional && (
+                        <span className="text-muted"> (optional)</span>
+                      )}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <FormError message={add.error?.message ?? null} />
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              className="flex-1"
+              disabled={!picked.size || add.isPending}
+              onClick={() =>
+                add.mutate({
+                  recipeId: recipe.id,
+                  servings,
+                  ingredientIds: [...picked],
+                })
+              }
+            >
+              Add {picked.size} item{picked.size === 1 ? '' : 's'}
+            </Button>
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      )}
+    </Sheet>
   );
 }
 
