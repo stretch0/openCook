@@ -302,19 +302,11 @@ function MealSheet({
       {entry.recipeId && (
         <div className="flex gap-2">
           <Link
-            className="btn-secondary flex-1"
+            className="btn-primary flex-1"
             to={`/recipes/${entry.recipeId}`}
           >
             Open recipe
           </Link>
-          {!readOnly && !entry.cookedAt && (
-            <Link
-              className="btn-primary flex-1"
-              to={`/recipes/${entry.recipeId}/cook`}
-            >
-              Start cooking
-            </Link>
-          )}
         </div>
       )}
       {!readOnly && (

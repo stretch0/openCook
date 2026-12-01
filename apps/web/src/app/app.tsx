@@ -1,4 +1,11 @@
-import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+} from 'react-router-dom';
 import { RemoteRecipePage } from '../pages/remote-recipe';
 import { FormHint } from '../components/form-hint';
 import { Layout } from '../components/layout';
@@ -8,7 +15,6 @@ import { useMe } from '../lib/queries';
 import { AdminPage } from '../pages/admin';
 import { CollectionPage } from '../pages/collection';
 import { ConnectPage } from '../pages/connect';
-import { CookPage } from '../pages/cook';
 import { CookProfilePage } from '../pages/cook-profile';
 import { DiscoverPage } from '../pages/discover';
 import { JoinPage } from '../pages/join';
@@ -59,7 +65,8 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route element={<RequireUser />}>
-          <Route path="recipes/:id/cook" element={<CookPage />} />
+          {/* Cooking happens on the recipe page now. */}
+          <Route path="recipes/:id/cook" element={<CookRedirect />} />
           <Route path="connect" element={<ConnectPage />} />
           <Route path="list/shop" element={<ShopPage />} />
           <Route path="list/:listId/shop" element={<ShopPage />} />
@@ -92,3 +99,8 @@ export function App() {
 }
 
 export default App;
+
+function CookRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/recipes/${id}`} replace />;
+}

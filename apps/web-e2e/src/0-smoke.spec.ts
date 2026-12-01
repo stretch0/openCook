@@ -71,32 +71,20 @@ test.describe('signed in', () => {
       page.locator('ol').getByText('2 tbsp', { exact: true }),
     ).toBeVisible();
 
-    await page.getByRole('link', { name: 'Start cooking' }).click();
-    // One page: ingredients to tick off, and the step you're on.
-    await expect(page.getByText('0/4 ready')).toBeVisible();
+    // Cook from the recipe page: tick ingredients and steps, start a timer.
     await page.getByLabel(/red lentils/).check();
-    await expect(page.getByText('1/4 ready')).toBeVisible();
-    await expect(page.locator('li[aria-current="step"]')).toContainText(
-      'Rinse',
-    );
-    await page.getByRole('button', { name: 'Next step' }).click();
-    await expect(page.locator('li[aria-current="step"]')).toContainText(
-      'simmer',
-    );
-    await expect(
-      page.getByRole('button', { name: 'Start 20 minutes timer' }),
-    ).toBeVisible();
+    await page.getByLabel('Step 1 done').check();
+    await expect(page.getByText('1/2 done')).toBeVisible();
     await page.getByRole('button', { name: 'Start 20 minutes timer' }).click();
     await expect(
       page.getByRole('button', { name: /Step 2 timer/ }),
     ).toBeVisible();
-    // Tapping an earlier step goes back to it.
-    await page.getByRole('button', { name: /^Step 1, done/ }).click();
-    await expect(page.locator('li[aria-current="step"]')).toContainText(
-      'Rinse',
-    );
-    await page.getByRole('button', { name: 'Log that I cooked this' }).click();
-    await expect(page.getByRole('button', { name: 'Logged ✓' })).toBeVisible();
+    // Ticks survive a reload.
+    await page.reload();
+    await expect(page.getByLabel('Step 1 done')).toBeChecked();
+    await expect(page.getByLabel(/red lentils/)).toBeChecked();
+    await page.getByRole('button', { name: 'Clear ticks' }).click();
+    await expect(page.getByLabel('Step 1 done')).not.toBeChecked();
   });
 
   test('finds recipes by ingredient and tag', async ({ page }) => {
