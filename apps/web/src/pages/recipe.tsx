@@ -98,9 +98,6 @@ export function RecipePage() {
   const setImage = useSetRecipeImage(id ?? '');
   const [findingPhoto, setFindingPhoto] = useState(false);
   const [servings, setServings] = useServings(recipe);
-  const [measure, setMeasure] = useState<MeasurePreference | undefined>(
-    undefined,
-  );
   // Cooking from this page: ticks are kept, timers run, and the screen stays
   // on when you ask.
   const [screenOn, setScreenOn] = useState(false);
@@ -135,7 +132,8 @@ export function RecipePage() {
   }
 
   const factor = servingsFactor(recipe.servings, servings);
-  const preference = measure ?? me?.units;
+  // Metric or US measures, from Settings.
+  const preference = me?.units;
 
   return (
     <>
@@ -261,9 +259,6 @@ export function RecipePage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Ingredients</h2>
           <ServingsStepper value={servings} onChange={setServings} />
-        </div>
-        <div className="flex justify-end">
-          <MeasureToggle value={preference ?? 'metric'} onChange={setMeasure} />
         </div>
         <IngredientList
           ingredients={recipe.ingredients}
@@ -481,39 +476,6 @@ export function ServingsStepper({
       >
         +
       </button>
-    </div>
-  );
-}
-
-export function MeasureToggle({
-  value,
-  onChange,
-}: {
-  value: MeasurePreference;
-  onChange: (v: MeasurePreference) => void;
-}) {
-  return (
-    <div
-      className="flex rounded-lg bg-stone-100 p-0.5 text-xs dark:bg-stone-800"
-      role="group"
-      aria-label="Measures"
-    >
-      {(
-        [
-          ['metric', 'Metric'],
-          ['imperial', 'US'],
-        ] as const
-      ).map(([v, label]) => (
-        <button
-          key={v}
-          type="button"
-          aria-pressed={value === v}
-          onClick={() => onChange(v)}
-          className={`rounded-md px-2.5 py-1 ${value === v ? 'bg-white font-medium shadow-sm dark:bg-stone-700' : 'text-stone-500'}`}
-        >
-          {label}
-        </button>
-      ))}
     </div>
   );
 }

@@ -1,19 +1,13 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { servingsFactor } from '@opencook/domain';
-import type { MeasurePreference } from '@opencook/domain';
 import { FormError } from '../components/auth-card';
 import { BackLink } from '../components/back-link';
 import { RecipeThumb } from '../components/recipe-card';
 import { formatMinutes } from '../lib/format';
 import { useMe } from '../lib/queries';
 import { useCopyRemote, useRemoteRecipe } from '../lib/remote';
-import {
-  IngredientList,
-  MeasureToggle,
-  ServingsStepper,
-  StepText,
-} from './recipe';
+import { IngredientList, ServingsStepper, StepText } from './recipe';
 
 /**
  * A recipe from a cook on another server: read it here, scaled to your
@@ -26,7 +20,6 @@ export function RemoteRecipePage() {
   const { data: recipe, isPending, error } = useRemoteRecipe(id);
   const copy = useCopyRemote();
   const [servings, setServings] = useState<number | null>(null);
-  const [measure, setMeasure] = useState<MeasurePreference | undefined>();
 
   if (isPending) return <p className="text-stone-500">Loading…</p>;
   if (error || !recipe) {
@@ -40,7 +33,8 @@ export function RemoteRecipePage() {
 
   const serves = servings ?? recipe.servings;
   const factor = servingsFactor(recipe.servings, serves);
-  const preference = measure ?? me?.units;
+  // Metric or US measures, from Settings.
+  const preference = me?.units;
   const owner = recipe.owner;
 
   return (
@@ -117,9 +111,6 @@ export function RemoteRecipePage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Ingredients</h2>
           <ServingsStepper value={serves} onChange={setServings} />
-        </div>
-        <div className="flex justify-end">
-          <MeasureToggle value={preference ?? 'metric'} onChange={setMeasure} />
         </div>
         <IngredientList
           ingredients={recipe.ingredients}
