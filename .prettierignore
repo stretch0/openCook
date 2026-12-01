@@ -7,3 +7,4 @@
 /libs/db-migrations/migrations
 /.agents
 /LICENSE
+libs/ui/src/theme.css

@@ -16,7 +16,7 @@ export function SyncStatus({ className = '' }: { className?: string }) {
   return (
     <p
       role="status"
-      className={`flex items-center gap-1.5 text-sm text-stone-500 ${
+      className={`flex items-center gap-1.5 text-sm text-muted ${
         message ? '' : 'sr-only'
       } ${className}`}
     >
@@ -24,7 +24,7 @@ export function SyncStatus({ className = '' }: { className?: string }) {
         <span
           aria-hidden
           className={`h-2 w-2 rounded-full ${
-            online ? 'bg-brand-500' : 'bg-stone-400'
+            online ? 'bg-accent' : 'bg-faint'
           }`}
         />
       )}

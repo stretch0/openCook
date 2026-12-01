@@ -158,21 +158,34 @@ export const recipeSchema = z.object({
 });
 export type Recipe = z.infer<typeof recipeSchema>;
 
+/** One value or several, as a list or comma-separated; always a list after parsing. */
+function anyOf<const T extends readonly [string, ...string[]]>(values: T) {
+  const list = z.array(z.enum(values)).max(values.length);
+  return z
+    .union([
+      list,
+      z
+        .string()
+        .max(200)
+        .transform((v) => v.split(',').filter(Boolean))
+        .pipe(list),
+    ])
+    .optional();
+}
+
 export const recipeListQuerySchema = z.object({
   q: z.string().max(200).optional(),
   tag: z.string().max(50).optional(),
   /** mine: your recipes; all: yours and everyone's public ones. */
   scope: z.enum(['mine', 'all']).default('mine'),
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  // Filters worked out from each recipe (recipeFacets in libs/domain).
-  meal: z
-    .enum(['breakfast', 'lunch', 'dinner', 'snacks', 'desserts', 'drinks'])
-    .optional(),
-  main: z
-    .enum(['chicken', 'beef', 'pork', 'lamb', 'fish', 'pulses'])
-    .optional(),
-  diet: z.enum(['vegetarian', 'vegan', 'gluten-free', 'dairy-free']).optional(),
-  time: z.enum(['under-30', 'under-60']).optional(),
+  // Filters worked out from each recipe (recipeFacets in libs/domain). Each
+  // takes one value or several (a list, or "a,b" in a query string): a recipe
+  // matches any of a group's values, and every group given.
+  meal: anyOf(['breakfast', 'lunch', 'dinner', 'snacks', 'desserts', 'drinks']),
+  main: anyOf(['chicken', 'beef', 'pork', 'lamb', 'fish', 'pulses']),
+  diet: anyOf(['vegetarian', 'vegan', 'gluten-free', 'dairy-free']),
+  time: anyOf(['under-30', 'under-60']),
 });
 
 /** How many of your recipes each filter would show. */

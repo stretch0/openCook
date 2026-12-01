@@ -1,7 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { AISLE_NAMES, formatQuantity, groupByAisle } from '@opencook/domain';
+import {
+  AISLE_NAMES,
+  buyingAmount,
+  formatQuantity,
+  groupByAisle,
+} from '@opencook/domain';
 import {
   type AddedListItem,
   type ListEntry,
@@ -60,6 +65,10 @@ function line(i: ListItem, names: SectionNames = AISLE_NAMES) {
     item_id: i.itemId,
     name: i.name,
     amount: formatQuantity(i.quantity, i.unit) || null,
+    // What to pick up in the shop when it isn't the amount: "1 bulb" for 3 cloves.
+    to_buy: buyingAmount(i.name, i.quantity, i.unit).needed
+      ? buyingAmount(i.name, i.quantity, i.unit).amount
+      : undefined,
     note: i.note,
     aisle: names[i.category] ?? 'Other',
     for_recipes: i.sources.length ? i.sources.map((s) => s.title) : undefined,

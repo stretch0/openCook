@@ -8,6 +8,7 @@ import {
   useRenameHousehold,
 } from '../lib/shopping';
 import { FormError } from './auth-card';
+import { Button, cardClass, cx, Input } from '@opencook/ui';
 
 /** Who shares your shopping list, and inviting someone to. */
 export function HouseholdSettings() {
@@ -51,15 +52,14 @@ export function HouseholdSettings() {
   };
 
   return (
-    <section className="card space-y-3">
+    <section className={cx(cardClass(), 'space-y-3')}>
       <h2 className="font-semibold">Household</h2>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-muted">
         Everyone in your household shares the shopping list, meal plan and
         pantry, and can see each other's recipes. Only you can change yours.
       </p>
       <form onSubmit={onRename} className="flex gap-2">
-        <input
-          className="input"
+        <Input
           name="household-name"
           aria-label="Household name"
           defaultValue={h.name}
@@ -67,45 +67,48 @@ export function HouseholdSettings() {
           required
           maxLength={100}
         />
-        <button className="btn-secondary shrink-0" disabled={rename.isPending}>
+        <Button
+          type="submit"
+          variant="secondary"
+          className="shrink-0"
+          disabled={rename.isPending}
+        >
           Rename
-        </button>
+        </Button>
       </form>
-      <ul className="divide-y divide-stone-200 text-sm dark:divide-stone-800">
+      <ul className="divide-y divide-border text-sm">
         {h.members.map((m) => (
           <li key={m.id} className="flex justify-between py-1.5">
             <span>
               {m.name}
               {m.id === me?.id ? ' (you)' : ''}
             </span>
-            <span className="text-stone-500">
+            <span className="text-muted">
               {m.role === 'owner' ? 'Owner' : 'Member'}
             </span>
           </li>
         ))}
       </ul>
       {link ? (
-        <div className="space-y-2 rounded-xl bg-brand-50 p-3 text-sm dark:bg-brand-500/10">
+        <div className="space-y-2 rounded-xl bg-accent-soft p-3 text-sm">
           <p>
             Send this link to whoever you shop with. It works once, for 7 days.
             They'll need an account on this openCook.
           </p>
-          <code className="block break-all rounded bg-white p-2 dark:bg-stone-900">
-            {link}
-          </code>
-          <button type="button" className="btn-secondary" onClick={share}>
+          <code className="block break-all rounded bg-surface p-2">{link}</code>
+          <Button variant="secondary" onClick={share}>
             Share link
-          </button>
+          </Button>
         </div>
       ) : (
-        <button type="button" className="btn-secondary" onClick={makeInvite}>
+        <Button variant="secondary" onClick={makeInvite}>
           Invite someone
-        </button>
+        </Button>
       )}
       {h.members.length > 1 && (
         <button
           type="button"
-          className="block text-sm text-red-600"
+          className="block text-sm text-danger"
           onClick={() => {
             if (
               window.confirm(

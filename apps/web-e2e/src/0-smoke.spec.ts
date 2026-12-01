@@ -93,20 +93,35 @@ test.describe('signed in', () => {
 
   test('finds recipes by ingredient and by filters', async ({ page }) => {
     await page.goto('/');
-    await page.getByLabel('Search recipes').fill('lentil');
+    await page.getByLabel('Search your recipes').fill('lentil');
     await expect(
       page.getByRole('link', { name: /Weeknight dal/ }),
     ).toBeVisible();
-    await page.getByLabel('Search recipes').fill('');
+    await page.getByLabel('Search your recipes').fill('');
     // Filters: worked out from the recipe (dinner, beans & pulses) or its
     // tags (vegan), and combined.
     await page.getByRole('button', { name: 'Filter' }).click();
     const sheet = page.getByRole('dialog', { name: 'Filter recipes' });
-    await sheet.getByRole('button', { name: /^Vegan/ }).click();
-    await sheet.getByRole('button', { name: /^Beans & pulses/ }).click();
-    await sheet.getByRole('button', { name: 'Done' }).click();
+    const panel = sheet.getByRole('group', { name: 'Diet' });
+    // The filters live in the address, so a tick lands a moment later.
+    const vegan = panel.getByRole('checkbox', { name: /^Vegan/ });
+    await vegan.click();
+    await expect(vegan).toBeChecked();
+    const beans = sheet
+      .getByRole('group', { name: 'Main ingredient' })
+      .getByRole('checkbox', { name: /^Beans & pulses/ });
+    await beans.click();
+    await expect(beans).toBeChecked();
+    await sheet.getByRole('button', { name: /^Show \d+ recipes?$/ }).click();
+    await expect(sheet).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: 'Remove filter Vegan' }),
+      page.getByRole('button', { name: /Filter \(2 selected\)/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Remove filter: Vegan' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('status').getByText(/^1 recipe$/),
     ).toBeVisible();
     await expect(
       page.getByRole('link', { name: /Weeknight dal/ }),
@@ -319,8 +334,10 @@ test.describe('meal plan', () => {
     });
     expect(created.ok()).toBe(true);
     // Plan it for this week from the recipes list, in picking mode.
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Plan the week' }).click();
+    await page.goto('/plan');
+    await page
+      .getByRole('link', { name: /Pick meals from your recipe book/ })
+      .click();
     await expect(page.getByText("Pick this week's meals")).toBeVisible();
     const card = page.getByRole('button', { name: /Tomato spaghetti/ });
     await card.click();

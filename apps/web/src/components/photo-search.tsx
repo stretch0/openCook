@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react';
 import type { ImageInfo } from '@opencook/schemas';
 import { keepLibraryPhoto, usePhotoSearch } from '../lib/recipes';
 import { FormError } from './auth-card';
-import { Sheet } from './sheet';
+import { Button, Input, Sheet } from '@opencook/ui';
 
 /**
  * Searches Pexels for a picture of the dish. Picking one keeps a copy on
@@ -46,22 +46,22 @@ export function PhotoSearchSheet({
     <Sheet label="Find a photo" onClose={onClose}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">Find a photo</h2>
-        <button type="button" className="btn-tertiary btn-sm" onClick={onClose}>
+        <Button variant="tertiary" size="sm" onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
       <form onSubmit={onSearch} className="flex gap-2">
-        <input
-          className="input flex-1"
+        <Input
+          className="flex-1"
           aria-label="Search photos"
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="e.g. chickpea curry"
           enterKeyHint="search"
         />
-        <button className="btn-primary" disabled={!text.trim()}>
+        <Button type="submit" variant="primary" disabled={!text.trim()}>
           Search
-        </button>
+        </Button>
       </form>
       <FormError
         message={
@@ -69,7 +69,7 @@ export function PhotoSearchSheet({
         }
       />
       {data && data.photos.length === 0 && (
-        <p className="btn-tertiary btn-sm">
+        <p className="text-sm text-muted">
           No photos found. Try fewer words, like just the main ingredient.
         </p>
       )}
@@ -107,28 +107,28 @@ export function PhotoSearchSheet({
           href="https://www.pexels.com"
           target="_blank"
           rel="noreferrer noopener"
-          className="text-stone-500 underline"
+          className="text-muted underline"
         >
           Photos provided by Pexels
         </a>
         <div className="flex gap-3">
           {page > 1 && (
-            <button
-              type="button"
-              className="btn-link"
+            <Button
+              variant="link"
+
               onClick={() => setPage(page - 1)}
             >
               Back
-            </button>
+            </Button>
           )}
           {data?.hasMore && (
-            <button
-              type="button"
-              className="btn-link"
+            <Button
+              variant="link"
+
               onClick={() => setPage(page + 1)}
             >
               More
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -144,7 +144,7 @@ export function PhotoCredit({
 }) {
   if (!credit) return null;
   return (
-    <p className="-mt-1 text-right text-xs text-stone-500">
+    <p className="-mt-1 text-right text-xs text-muted">
       Photo:{' '}
       {credit.url ? (
         <a

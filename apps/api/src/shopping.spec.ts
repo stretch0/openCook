@@ -216,6 +216,36 @@ describe('shopping list', () => {
     });
   });
 
+  it('puts a recipe’s lines for the same item into one', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const recipe = (await (
+      await send(app, cookie, 'POST', '/api/recipes', {
+        title: 'Butter beans on toast',
+        servings: 2,
+        ingredients: [
+          '2 cloves garlic, thinly sliced',
+          '2 cans butter beans',
+          '1 clove garlic, halved',
+        ],
+      })
+    ).json()) as { id: string };
+    const res = await send(
+      app,
+      cookie,
+      'POST',
+      `/api/recipes/${recipe.id}/to-list`,
+      {},
+    );
+    expect(res.status).toBe(201);
+    const garlic = (await list(app, cookie)).items.filter(
+      (i) => i.name === 'Garlic',
+    );
+    expect(garlic).toEqual([
+      expect.objectContaining({ quantity: 3, unit: 'clove' }),
+    ]);
+  });
+
   it('keeps extra named lists separate and protects the ongoing one', async () => {
     const { app } = setup();
     const { cookie } = await signUp(app, 'cook@example.com');

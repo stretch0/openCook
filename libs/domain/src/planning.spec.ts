@@ -3,6 +3,7 @@ import {
   addDays,
   aggregateNeeds,
   classifyNeed,
+  isCupboardBasic,
   restockState,
   weekStart,
 } from './planning.js';
@@ -104,6 +105,37 @@ describe('aggregateNeeds', () => {
 });
 
 describe('classifyNeed', () => {
+  it('assumes the basics, unless the pantry says otherwise', () => {
+    expect(
+      classifyNeed({ onList: false, purchases: [], basic: true }, now),
+    ).toEqual({ status: 'probably_have', reason: 'Most kitchens have this' });
+    expect(
+      classifyNeed(
+        {
+          onList: false,
+          purchases: [],
+          basic: true,
+          pantry: { staple: false, status: 'out' },
+        },
+        now,
+      ).status,
+    ).toBe('need');
+  });
+
+  it('knows the basics', () => {
+    for (const n of [
+      'Salt',
+      'black pepper',
+      'Olive oil',
+      'extra virgin olive oil',
+    ]) {
+      expect(isCupboardBasic(n)).toBe(true);
+    }
+    for (const n of ['red pepper', 'sesame oil', 'garlic', 'peppers']) {
+      expect(isCupboardBasic(n)).toBe(false);
+    }
+  });
+
   it('puts what is already on the list aside', () => {
     expect(classifyNeed({ onList: true, purchases: [] }, now).status).toBe(
       'already_on_list',

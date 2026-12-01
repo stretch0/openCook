@@ -8,6 +8,7 @@ import {
   useRemoteFollowing,
 } from '../lib/remote';
 import { FormError } from './auth-card';
+import { Button, buttonClass, cardClass, cx, Input } from '@opencook/ui';
 
 /**
  * Follow a cook on another openCook server (or anywhere on the fediverse)
@@ -24,11 +25,11 @@ export function FollowElsewhere() {
   };
 
   return (
-    <section className="card space-y-3">
+    <section className={cx(cardClass(), 'space-y-3')}>
       <h2 className="font-semibold">Cooks on other servers</h2>
       <form onSubmit={onSubmit} className="flex gap-2">
-        <input
-          className="input flex-1"
+        <Input
+          className="flex-1"
           aria-label="Their handle"
           placeholder="@name@their-server"
           value={ref}
@@ -37,16 +38,16 @@ export function FollowElsewhere() {
           autoCorrect="off"
           spellCheck={false}
         />
-        <button className="btn-secondary" disabled={lookup.isPending}>
+        <Button type="submit" variant="secondary" disabled={lookup.isPending}>
           {lookup.isPending ? 'Finding…' : 'Find'}
-        </button>
+        </Button>
       </form>
       <FormError
         message={lookup.error instanceof Error ? lookup.error.message : null}
       />
       {lookup.data && <CookRow cook={lookup.data} />}
       {following.data && following.data.length > 0 && (
-        <ul className="divide-y divide-stone-200 dark:divide-stone-800">
+        <ul className="divide-y divide-border">
           {following.data
             .filter((c) => c.uri !== lookup.data?.uri)
             .map((c) => (
@@ -77,13 +78,12 @@ function CookRow({ cook }: { cook: RemoteCook }) {
           >
             {cook.name}
           </a>
-          <span className="block truncate text-sm text-stone-500">
+          <span className="block truncate text-sm text-muted">
             {cook.handle ?? new URL(cook.uri).host}
           </span>
         </div>
-        <button
-          type="button"
-          className={status ? 'btn-secondary' : 'btn-primary'}
+        <Button
+          variant={status ? 'secondary' : 'primary'}
           disabled={follow.isPending}
           onClick={() =>
             follow.mutate(
@@ -97,22 +97,21 @@ function CookRow({ cook }: { cook: RemoteCook }) {
             : status === 'pending'
               ? 'Asked'
               : 'Follow'}
-        </button>
+        </Button>
       </div>
-      {cook.summary && (
-        <p className="text-sm text-stone-600 dark:text-stone-400">
-          {cook.summary}
-        </p>
-      )}
+      {cook.summary && <p className="text-sm text-muted">{cook.summary}</p>}
       {status === 'pending' && (
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-muted">
           Waiting for their server to say yes.
         </p>
       )}
       {needsFediverse ? (
-        <p className="text-sm text-stone-600 dark:text-stone-400">
+        <p className="text-sm text-muted">
           To follow someone on another server, you need a name there too.{' '}
-          <Link to="/settings" className="btn-link underline">
+          <Link
+            to="/settings"
+            className={cx(buttonClass({ variant: 'link' }), 'underline')}
+          >
             Turn on Fediverse in Settings
           </Link>
           .

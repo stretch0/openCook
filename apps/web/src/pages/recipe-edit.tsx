@@ -22,6 +22,16 @@ import {
   useRecipe,
   useSaveRecipe,
 } from '../lib/recipes';
+import {
+  Button,
+  buttonClass,
+  cardClass,
+  cx,
+  Input,
+  Label,
+  Select,
+  Textarea,
+} from '@opencook/ui';
 
 type Draft = {
   title: string;
@@ -173,8 +183,7 @@ function toInput(d: Draft, previous?: Recipe): RecipeInput {
 export function RecipeEditPage() {
   const { id } = useParams();
   const existing = useRecipe(id);
-  if (id && existing.isPending)
-    return <p className="text-stone-500">Loading…</p>;
+  if (id && existing.isPending) return <p className="text-muted">Loading…</p>;
   if (id && !existing.data) return <p>This recipe doesn't exist.</p>;
   if (existing.data && !existing.data.mine) {
     return <p>Only the owner can edit this recipe.</p>;
@@ -232,7 +241,7 @@ function RecipeForm({
       {!id && <ImportBox onImported={(d) => setDraft({ ...EMPTY, ...d })} />}
 
       <form onSubmit={onSubmit} className="space-y-4">
-        <section className="card space-y-3">
+        <section className={cx(cardClass(), 'space-y-3')}>
           <PhotoPicker
             url={draft.imageUrl}
             title={draft.title}
@@ -246,8 +255,7 @@ function RecipeForm({
             }
           />
           <Field label="Title" id="title">
-            <input
-              className="input"
+            <Input
               id="title"
               value={draft.title}
               onChange={(e) => set('title', e.target.value)}
@@ -256,8 +264,8 @@ function RecipeForm({
             />
           </Field>
           <Field label="Description" id="description">
-            <textarea
-              className="input min-h-20"
+            <Textarea
+              className="min-h-20"
               id="description"
               value={draft.description}
               onChange={(e) => set('description', e.target.value)}
@@ -265,8 +273,7 @@ function RecipeForm({
           </Field>
           <div className="grid grid-cols-3 gap-2">
             <Field label="Serves" id="servings">
-              <input
-                className="input"
+              <Input
                 id="servings"
                 type="number"
                 min={1}
@@ -279,8 +286,7 @@ function RecipeForm({
               />
             </Field>
             <Field label="Prep (min)" id="prep">
-              <input
-                className="input"
+              <Input
                 id="prep"
                 type="number"
                 min={0}
@@ -289,8 +295,7 @@ function RecipeForm({
               />
             </Field>
             <Field label="Cook (min)" id="cook">
-              <input
-                className="input"
+              <Input
                 id="cook"
                 type="number"
                 min={0}
@@ -301,14 +306,14 @@ function RecipeForm({
           </div>
         </section>
 
-        <section className="card space-y-2">
+        <section className={cx(cardClass(), 'space-y-2')}>
           <Field
             label="Ingredients"
             id="ingredients"
             hint="One per line, amount first: “200 g butter, softened”. A line ending in a colon (“For the sauce:”) starts a section."
           >
-            <textarea
-              className="input min-h-48 font-mono text-sm"
+            <Textarea
+              className="min-h-48 font-mono text-sm"
               id="ingredients"
               value={draft.ingredients}
               onChange={(e) => set('ingredients', e.target.value)}
@@ -317,14 +322,14 @@ function RecipeForm({
           <IngredientPreview text={draft.ingredients} />
         </section>
 
-        <section className="card">
+        <section className={cardClass()}>
           <Field
             label="Method"
             id="steps"
             hint="One step per line. Amounts with units (“add 200 g flour”) scale with the servings."
           >
-            <textarea
-              className="input min-h-48"
+            <Textarea
+              className="min-h-48"
               id="steps"
               value={draft.steps}
               onChange={(e) => set('steps', e.target.value)}
@@ -332,30 +337,27 @@ function RecipeForm({
           </Field>
         </section>
 
-        <section className="card space-y-3">
+        <section className={cx(cardClass(), 'space-y-3')}>
           <Field
             label="Tags"
             id="tags"
             hint="Separated by commas: quick, vegetarian, weeknight"
           >
-            <input
-              className="input"
+            <Input
               id="tags"
               value={draft.tags}
               onChange={(e) => set('tags', e.target.value)}
             />
           </Field>
           <Field label="Cuisine" id="cuisine">
-            <input
-              className="input"
+            <Input
               id="cuisine"
               value={draft.cuisine}
               onChange={(e) => set('cuisine', e.target.value)}
             />
           </Field>
           <Field label="Who can see it" id="visibility">
-            <select
-              className="input"
+            <Select
               id="visibility"
               value={draft.visibility}
               onChange={(e) => set('visibility', e.target.value as Visibility)}
@@ -365,11 +367,10 @@ function RecipeForm({
                 Anyone with the link (no account needed)
               </option>
               <option value="public">Anyone, and listed in Discover</option>
-            </select>
+            </Select>
           </Field>
           <Field label="Source" id="sourceUrl">
-            <input
-              className="input"
+            <Input
               id="sourceUrl"
               type="url"
               placeholder="https://"
@@ -380,9 +381,14 @@ function RecipeForm({
         </section>
 
         <FormError message={error} />
-        <button className="btn-primary w-full" disabled={save.isPending}>
+        <Button
+          type="submit"
+          variant="primary"
+          className="w-full"
+          disabled={save.isPending}
+        >
           {save.isPending ? 'Saving…' : 'Save recipe'}
-        </button>
+        </Button>
       </form>
     </>
   );
@@ -401,11 +407,9 @@ function Field({
 }) {
   return (
     <div>
-      <label className="label" htmlFor={id}>
-        {label}
-      </label>
+      <Label htmlFor={id}>{label}</Label>
       {children}
-      {hint && <p className="mt-1 text-xs text-stone-500">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );
 }
@@ -419,20 +423,20 @@ function IngredientPreview({ text }: { text: string }) {
   if (!parsed.length) return null;
   return (
     <details className="text-sm">
-      <summary className="cursor-pointer text-stone-500">
+      <summary className="cursor-pointer text-muted">
         How openCook reads these
       </summary>
       <ul className="mt-2 space-y-1">
         {parsed.map((p, i) => (
           <li key={i} className="flex gap-2">
-            <span className="w-24 shrink-0 text-right font-medium text-brand-700 dark:text-brand-500">
+            <span className="w-24 shrink-0 text-right font-medium text-accent-text">
               {displayAmount(p) ||
                 (p.scaling === 'to_taste' ? 'to taste' : '—')}
             </span>
             <span>
               {p.name}
               {p.preparation && (
-                <span className="text-stone-500"> · {p.preparation}</span>
+                <span className="text-muted"> · {p.preparation}</span>
               )}
             </span>
           </li>
@@ -478,12 +482,17 @@ function PhotoPicker({
           className="aspect-[4/3] w-full rounded-xl object-cover"
         />
       ) : (
-        <div className="grid aspect-[4/3] w-full place-items-center rounded-xl border-2 border-dashed border-stone-300 text-stone-400 dark:border-stone-700">
+        <div className="grid aspect-[4/3] w-full place-items-center rounded-xl border-2 border-dashed border-border-strong text-faint">
           {busy ? 'Uploading…' : 'No photo yet'}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <label className="btn-secondary cursor-pointer">
+        <label
+          className={cx(
+            buttonClass({ variant: 'secondary' }),
+            'cursor-pointer',
+          )}
+        >
           Take a photo
           <input
             type="file"
@@ -493,7 +502,12 @@ function PhotoPicker({
             onChange={(e) => onFile(e.target.files?.[0])}
           />
         </label>
-        <label className="btn-secondary cursor-pointer">
+        <label
+          className={cx(
+            buttonClass({ variant: 'secondary' }),
+            'cursor-pointer',
+          )}
+        >
           Choose a picture
           <input
             type="file"
@@ -503,22 +517,22 @@ function PhotoPicker({
           />
         </label>
         {instance?.photoSearch && (
-          <button
-            type="button"
-            className="btn-secondary"
+          <Button
+            variant="secondary"
+
             onClick={() => setSearching(true)}
           >
             Find a photo
-          </button>
+          </Button>
         )}
         {url && (
-          <button
-            type="button"
-            className="btn-secondary"
+          <Button
+            variant="secondary"
+
             onClick={() => onChange(null, null)}
           >
             Remove
-          </button>
+          </Button>
         )}
       </div>
       <FormError message={error} />
@@ -579,13 +593,10 @@ function ImportBox({
   };
 
   return (
-    <form onSubmit={onImport} className="card space-y-2">
-      <label className="label" htmlFor="import-url">
-        Import from a link
-      </label>
+    <form onSubmit={onImport} className={cx(cardClass(), 'space-y-2')}>
+      <Label htmlFor="import-url">Import from a link</Label>
       <div className="flex gap-2">
-        <input
-          className="input"
+        <Input
           id="import-url"
           type="url"
           placeholder="https://…"
@@ -593,13 +604,16 @@ function ImportBox({
           onChange={(e) => setUrl(e.target.value)}
           required
         />
-        <button className="btn-primary shrink-0" disabled={busy}>
+        <Button
+          type="submit"
+          variant="primary"
+          className="shrink-0"
+          disabled={busy}
+        >
           {busy ? 'Reading…' : 'Import'}
-        </button>
+        </Button>
       </div>
-      {message && (
-        <p className="text-sm text-stone-600 dark:text-stone-400">{message}</p>
-      )}
+      {message && <p className="text-sm text-muted">{message}</p>}
     </form>
   );
 }

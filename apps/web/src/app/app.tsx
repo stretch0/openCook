@@ -16,6 +16,7 @@ import { AdminPage } from '../pages/admin';
 import { CollectionPage } from '../pages/collection';
 import { ConnectPage } from '../pages/connect';
 import { CookProfilePage } from '../pages/cook-profile';
+import { DesignPage } from '../pages/design';
 import { DiscoverPage } from '../pages/discover';
 import { JoinPage } from '../pages/join';
 import { ListPage } from '../pages/list';
@@ -52,9 +53,7 @@ function RequireUser({ admin = false }: { admin?: boolean }) {
 
 function Splash() {
   return (
-    <div className="grid min-h-svh place-items-center text-stone-500">
-      Loading…
-    </div>
+    <div className="grid min-h-svh place-items-center text-muted">Loading…</div>
   );
 }
 
@@ -85,6 +84,7 @@ export function App() {
             <Route path="recipes/:id/edit" element={<RecipeEditPage />} />
             <Route path="collections/:id" element={<CollectionPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="design" element={<DesignPage />} />
             <Route element={<RequireUser admin />}>
               <Route path="admin" element={<AdminPage />} />
             </Route>

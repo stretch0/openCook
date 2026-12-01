@@ -17,6 +17,8 @@
     "react-dom": "*",
     "react-router-dom": "*",
     "zod": "*",
-    "@fontsource-variable/fraunces": "*"
+    "@fontsource-variable/fraunces": "*",
+    "@opencook/ui": "*",
+    "@opencook/design-tokens": "*"
   }
 }

@@ -2,7 +2,6 @@ import { type FormEvent, useState } from 'react';
 import { aisleOrder } from '@opencook/domain';
 import type { Section, ShoppingList, ShopRef } from '@opencook/schemas';
 import { FormError } from './auth-card';
-import { Sheet } from './sheet';
 import {
   useAddSection,
   useAddShop,
@@ -13,6 +12,7 @@ import {
   useRenameShop,
   useSaveSectionOrder,
 } from '../lib/shops';
+import { Button, Input, Select, Sheet } from '@opencook/ui';
 
 /** Which of the household's shops you're at; it sets the section order. */
 export function ShopPicker({
@@ -25,11 +25,11 @@ export function ShopPicker({
   const pick = usePickShop();
   return (
     <label className={`flex items-center gap-2 text-sm ${className}`}>
-      <span className="text-stone-500" aria-hidden>
+      <span className="text-muted" aria-hidden>
         Shop
       </span>
-      <select
-        className="input w-auto py-1.5 text-sm"
+      <Select
+        className="w-auto py-1.5 text-sm"
         aria-label="Shop"
         value={list.shop?.id ?? ''}
         disabled={pick.isPending}
@@ -41,7 +41,7 @@ export function ShopPicker({
             {s.name}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }
@@ -69,20 +69,20 @@ function RenameForm({
         if (text.trim()) onSave(text.trim());
       }}
     >
-      <input
-        className="input py-1.5"
+      <Input
+        className="py-1.5"
         aria-label={label}
         value={text}
         maxLength={60}
         autoFocus
         onChange={(e) => setText(e.target.value)}
       />
-      <button className="btn-link btn-sm" disabled={pending}>
+      <Button type="submit" variant="link" size="sm" disabled={pending}>
         Save
-      </button>
-      <button type="button" className="btn-tertiary btn-sm" onClick={onCancel}>
+      </Button>
+      <Button variant="tertiary" size="sm" onClick={onCancel}>
         Cancel
-      </button>
+      </Button>
     </form>
   );
 }
@@ -106,20 +106,21 @@ function AddForm({
   };
   return (
     <form onSubmit={submit} className="flex gap-2">
-      <input
-        className="input"
+      <Input
         aria-label={label}
         placeholder={placeholder}
         value={text}
         maxLength={60}
         onChange={(e) => setText(e.target.value)}
       />
-      <button
-        className="btn-secondary shrink-0"
+      <Button
+        type="submit"
+        variant="secondary"
+        className="shrink-0"
         disabled={!text.trim() || pending}
       >
         Add
-      </button>
+      </Button>
     </form>
   );
 }
@@ -164,21 +165,19 @@ export function SectionOrderSheet({
   return (
     <Sheet label="Section order" onClose={onClose}>
       <h2 className="text-lg font-semibold">Section order</h2>
-      <p className="btn-tertiary btn-sm">
+      <p className="text-sm text-muted">
         {shop
           ? `The order you come to the sections in ${shop.name}.`
           : 'Put the sections in the order you come to them in your shop.'}{' '}
         Everyone in your household shares this order.
       </p>
-      <ol className="divide-y divide-stone-100 dark:divide-stone-800">
+      <ol className="divide-y divide-border">
         {keys.map((key, i) => {
           const section = names.get(key);
           const name = section?.name ?? key;
           return (
             <li key={key} className="flex items-center gap-2 py-1.5">
-              <span className="w-6 text-right text-sm text-stone-400">
-                {i + 1}
-              </span>
+              <span className="w-6 text-right text-sm text-faint">{i + 1}</span>
               {renaming === key ? (
                 <RenameForm
                   label={`New name for ${name}`}
@@ -197,17 +196,20 @@ export function SectionOrderSheet({
                   <span className="min-w-0 flex-1 truncate">{name}</span>
                   {section?.custom && (
                     <>
-                      <button
-                        type="button"
-                        className="btn-tertiary btn-sm"
+                      <Button
+                        variant="tertiary"
+                        size="sm"
+
                         aria-label={`Rename ${name}`}
                         onClick={() => setRenaming(key)}
                       >
                         Rename
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-tertiary btn-sm btn-danger"
+                      </Button>
+                      <Button
+                        variant="tertiary"
+                        size="sm"
+                        danger
+
                         aria-label={`Remove ${name}`}
                         onClick={() => {
                           if (
@@ -223,7 +225,7 @@ export function SectionOrderSheet({
                         }}
                       >
                         ✕
-                      </button>
+                      </Button>
                     </>
                   )}
                 </>
@@ -266,17 +268,17 @@ export function SectionOrderSheet({
         }
       />
       <div className="flex gap-2">
-        <button
-          type="button"
-          className="btn-primary flex-1"
+        <Button
+          variant="primary"
+          className="flex-1"
           disabled={save.isPending}
           onClick={() => save.mutate(keys, { onSuccess: onClose })}
         >
           Save order
-        </button>
-        <button type="button" className="btn-secondary" onClick={onClose}>
+        </Button>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
-        </button>
+        </Button>
       </div>
     </Sheet>
   );
@@ -297,12 +299,12 @@ export function ShopsSheet({
   return (
     <Sheet label="Shops" onClose={onClose}>
       <h2 className="text-lg font-semibold">Shops</h2>
-      <p className="btn-tertiary btn-sm">
+      <p className="text-sm text-muted">
         Each shop keeps its own section order. Pick the one you’re at on your
         list; everyone picks their own.
       </p>
       {shops.length > 0 && (
-        <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+        <ul className="divide-y divide-border">
           {shops.map((s) => (
             <li key={s.id} className="flex items-center gap-2 py-1.5">
               {renaming === s.id ? (
@@ -321,17 +323,20 @@ export function ShopsSheet({
               ) : (
                 <>
                   <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                  <button
-                    type="button"
-                    className="btn-tertiary btn-sm"
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+
                     aria-label={`Rename ${s.name}`}
                     onClick={() => setRenaming(s.id)}
                   >
                     Rename
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-tertiary btn-sm btn-danger"
+                  </Button>
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    danger
+
                     aria-label={`Remove ${s.name}`}
                     onClick={() => {
                       if (window.confirm(`Remove “${s.name}”?`))
@@ -339,7 +344,7 @@ export function ShopsSheet({
                     }}
                   >
                     ✕
-                  </button>
+                  </Button>
                 </>
               )}
             </li>
@@ -360,9 +365,9 @@ export function ShopsSheet({
           null
         }
       />
-      <button type="button" className="btn-secondary w-full" onClick={onClose}>
+      <Button variant="secondary" className="w-full" onClick={onClose}>
         Done
-      </button>
+      </Button>
     </Sheet>
   );
 }

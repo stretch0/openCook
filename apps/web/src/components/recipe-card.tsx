@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { RecipeSummary } from '@opencook/schemas';
 import { formatAgo, formatMinutes } from '../lib/format';
 import { RecipeArt } from './recipe-art';
+import { cardClass, cx } from '@opencook/ui';
 
 export type Picking = {
   picked: boolean;
@@ -45,7 +46,7 @@ export function RecipeCard({
             recipe.title
           )}
         </h3>
-        <p className="mt-0.5 text-sm text-stone-500">
+        <p className="mt-0.5 text-sm text-muted">
           {[
             recipe.totalMinutes ? formatMinutes(recipe.totalMinutes) : null,
             `serves ${recipe.servings}`,
@@ -63,16 +64,13 @@ export function RecipeCard({
                 <span className="relative z-10">
                   {recipe.owner.name}
                   {recipe.remote.handle && (
-                    <span className="text-stone-400">
-                      {' '}
-                      {recipe.remote.handle}
-                    </span>
+                    <span className="text-faint"> {recipe.remote.handle}</span>
                   )}
                 </span>
               ) : (
                 <Link
                   to={`/cooks/${recipe.owner.id}`}
-                  className="relative z-10 text-brand-600 hover:underline"
+                  className="relative z-10 text-accent-text hover:underline"
                 >
                   {recipe.owner.name}
                 </Link>
@@ -85,7 +83,7 @@ export function RecipeCard({
             {recipe.tags.slice(0, 4).map((t) => (
               <span
                 key={t}
-                className="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+                className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-muted"
               >
                 {t}
               </span>
@@ -103,17 +101,19 @@ export function RecipeCard({
         aria-pressed={picking.picked}
         disabled={picking.disabled}
         onClick={picking.onToggle}
-        className={`card flex w-full items-center gap-3 p-2 transition ${
-          picking.picked ? 'border-brand-600 ring-2 ring-brand-600/40' : ''
-        }`}
+        className={cx(
+          cardClass('none'),
+          'flex w-full items-center gap-3 p-2 transition',
+          picking.picked && 'border-accent ring-2 ring-accent/40',
+        )}
       >
         {content}
         <span
           aria-hidden
           className={`mr-2 grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 text-lg ${
             picking.picked
-              ? 'border-brand-600 bg-brand-600 text-white'
-              : 'border-stone-300 dark:border-stone-600'
+              ? 'border-accent bg-accent text-on-accent'
+              : 'border-border-strong'
           }`}
         >
           {picking.picked ? '✓' : ''}
@@ -124,7 +124,12 @@ export function RecipeCard({
 
   if (ownerLink) {
     return (
-      <div className="card relative flex gap-3 p-2 transition hover:border-brand-500">
+      <div
+        className={cx(
+          cardClass('none'),
+          'relative flex gap-3 p-2 transition hover:border-accent',
+        )}
+      >
         {content}
       </div>
     );
@@ -133,7 +138,10 @@ export function RecipeCard({
   return (
     <Link
       to={href}
-      className="card flex gap-3 p-2 transition hover:border-brand-500"
+      className={cx(
+        cardClass('none'),
+        'flex gap-3 p-2 transition hover:border-accent',
+      )}
     >
       {content}
     </Link>

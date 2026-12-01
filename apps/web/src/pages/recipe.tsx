@@ -3,7 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   type MeasurePreference,
   addDays,
+  buyingAmount,
   displayAmount,
+  groupIngredients,
+  scaleAmount,
   scaleStep,
   servingsFactor,
   today,
@@ -15,9 +18,7 @@ import { BackLink } from '../components/back-link';
 import { AddToCollectionSheet } from '../components/collection-sheet';
 import { RecipeThumb } from '../components/recipe-card';
 import { formatAgo, formatMinutes } from '../lib/format';
-import { useAddPlanEntry } from '../lib/planner';
-import { Icon } from '../components/icons';
-import { Sheet } from '../components/sheet';
+import { useAddPlanEntry, useShoppingPreview } from '../lib/planner';
 import { StepTimers, TimerBar, useTimers } from '../components/cook-timers';
 import { canKeepScreenOn, useWakeLock } from '../lib/wake-lock';
 import { PhotoCredit, PhotoSearchSheet } from '../components/photo-search';
@@ -31,6 +32,17 @@ import {
   useSaveNote,
   useSetRecipeImage,
 } from '../lib/recipes';
+import {
+  Button,
+  Switch,
+  Checkbox,
+  buttonClass,
+  cardClass,
+  cx,
+  Icon,
+  Sheet,
+  Textarea,
+} from '@opencook/ui';
 
 function savedServings(id: string): number | null {
   try {
@@ -122,7 +134,7 @@ export function RecipePage() {
         : [...p.steps, n],
     }));
 
-  if (isPending) return <p className="text-stone-500">Loading…</p>;
+  if (isPending) return <p className="text-muted">Loading…</p>;
   if (error || !recipe) {
     return (
       <>
@@ -152,13 +164,13 @@ export function RecipePage() {
           className="aspect-[4/3] w-full rounded-2xl"
         />
         {recipe.mine && !recipe.imageUrl && instance?.photoSearch && (
-          <button
-            type="button"
-            className="btn-secondary absolute bottom-3 right-3 shadow-sm"
+          <Button
+            variant="secondary"
+            className="absolute bottom-3 right-3 shadow-sm"
             onClick={() => setFindingPhoto(true)}
           >
             Find a photo
-          </button>
+          </Button>
         )}
       </div>
       <PhotoCredit credit={recipe.imageCredit} />
@@ -173,7 +185,7 @@ export function RecipePage() {
       )}
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">{recipe.title}</h1>
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-muted">
           {[
             recipe.prepMinutes
               ? `Prep ${formatMinutes(recipe.prepMinutes)}`
@@ -192,22 +204,28 @@ export function RecipePage() {
             .join(' · ')}
         </p>
         {!recipe.mine && (
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-muted">
             By{' '}
-            <Link className="btn-link" to={`/cooks/${recipe.owner.id}`}>
+            <Link
+              className={buttonClass({ variant: 'link' })}
+              to={`/cooks/${recipe.owner.id}`}
+            >
               {recipe.owner.name}
             </Link>
           </p>
         )}
         {recipe.forkedFrom && (
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-muted">
             Adapted from{' '}
-            <Link className="btn-link" to={`/recipes/${recipe.forkedFrom.id}`}>
+            <Link
+              className={buttonClass({ variant: 'link' })}
+              to={`/recipes/${recipe.forkedFrom.id}`}
+            >
               {recipe.forkedFrom.title}
             </Link>{' '}
             by{' '}
             <Link
-              className="btn-link"
+              className={buttonClass({ variant: 'link' })}
               to={`/cooks/${recipe.forkedFrom.owner.id}`}
             >
               {recipe.forkedFrom.owner.name}
@@ -217,7 +235,7 @@ export function RecipePage() {
         {recipe.sourceUrl && (
           <p className="text-sm">
             <a
-              className="btn-link"
+              className={buttonClass({ variant: 'link' })}
               href={recipe.sourceUrl}
               target="_blank"
               rel="noreferrer noopener"
@@ -227,7 +245,7 @@ export function RecipePage() {
           </p>
         )}
         {recipe.description && (
-          <p className="whitespace-pre-line pt-1 text-stone-700 dark:text-stone-300">
+          <p className="whitespace-pre-line pt-1 text-text">
             {recipe.description}
           </p>
         )}
@@ -235,28 +253,17 @@ export function RecipePage() {
 
       <Actions recipe={recipe} servings={servings} />
       {canKeepScreenOn() && (
-        <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-stone-100 px-4 py-2.5 text-sm dark:bg-stone-900">
-          <span>
-            <span className="font-medium">Keep screen on</span>
-            <span className="block text-stone-500">
-              So it doesn't go dark while you cook
-            </span>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            className="peer sr-only"
-            checked={screenOn}
-            onChange={(e) => setScreenOn(e.target.checked)}
-          />
-          <span
-            aria-hidden
-            className="relative h-6 w-11 shrink-0 rounded-full bg-stone-300 transition peer-checked:bg-brand-600 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5 dark:bg-stone-700"
-          />
-        </label>
+        <Switch
+          className="rounded-xl bg-surface-muted px-4 py-2.5 text-sm"
+          checked={screenOn}
+          onChange={(e) => setScreenOn(e.target.checked)}
+          description="So it doesn't go dark while you cook"
+        >
+          Keep screen on
+        </Switch>
       )}
 
-      <section className="card space-y-3">
+      <section className={cx(cardClass(), 'space-y-3')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Ingredients</h2>
           <ServingsStepper value={servings} onChange={setServings} />
@@ -271,11 +278,11 @@ export function RecipePage() {
       </section>
 
       {recipe.steps.length > 0 && (
-        <section className="card space-y-3" aria-label="Method">
+        <section className={cx(cardClass(), 'space-y-3')} aria-label="Method">
           <h2 className="text-lg font-semibold">
             Method{' '}
             {doneSteps.size > 0 && (
-              <span className="text-sm font-normal text-stone-500">
+              <span className="text-sm font-normal text-muted">
                 {doneSteps.size}/{recipe.steps.length} done
               </span>
             )}
@@ -292,15 +299,15 @@ export function RecipePage() {
                   <label className="flex cursor-pointer gap-3">
                     <input
                       type="checkbox"
-                      className="mt-1 h-5 w-5 shrink-0 accent-brand-600"
+                      className="mt-1 h-5 w-5 shrink-0 accent-accent"
                       checked={done}
                       onChange={() => toggleStep(n)}
                       aria-label={`Step ${n + 1} done`}
                     />
                     <span
-                      className={`whitespace-pre-line ${done ? 'text-stone-400' : ''}`}
+                      className={`whitespace-pre-line ${done ? 'text-faint' : ''}`}
                     >
-                      <span className="mr-1 font-semibold text-brand-700 dark:text-brand-500">
+                      <span className="mr-1 font-semibold text-accent-text">
                         {n + 1}.
                       </span>
                       <StepText
@@ -331,13 +338,14 @@ export function RecipePage() {
 
       {(doneSteps.size > 0 || tickedIngredients.size > 0) && (
         <p className="text-center">
-          <button
-            type="button"
-            className="btn-link btn-sm"
+          <Button
+            variant="link"
+            size="sm"
+
             onClick={() => setProgress({ ingredients: [], steps: [] })}
           >
             Clear ticks
-          </button>
+          </Button>
         </p>
       )}
 
@@ -361,10 +369,7 @@ export function StepText({
     <>
       {scaleStep(text, factor, { preference, ingredients }).map((seg, i) =>
         seg.amount ? (
-          <strong
-            key={i}
-            className="font-semibold text-brand-700 dark:text-brand-500"
-          >
+          <strong key={i} className="font-semibold text-accent-text">
             {seg.text}
           </strong>
         ) : (
@@ -401,7 +406,7 @@ export function IngredientList({
         return next;
       }));
   if (!ingredients.length)
-    return <p className="text-stone-500">No ingredients yet.</p>;
+    return <p className="text-muted">No ingredients yet.</p>;
   return (
     <ul className="space-y-1">
       {ingredients.map((i, n) => {
@@ -411,34 +416,30 @@ export function IngredientList({
         return (
           <li key={i.id}>
             {heading && (
-              <h3 className="mb-1 mt-3 text-sm font-semibold uppercase text-stone-500">
+              <h3 className="mb-1 mt-3 text-sm font-semibold uppercase text-muted">
                 {i.section}
               </h3>
             )}
             <label className="flex cursor-pointer items-start gap-3 py-1">
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4 accent-brand-600"
+                className="mt-1 h-4 w-4 accent-accent"
                 checked={ticked.has(i.id)}
                 onChange={() => toggle(i.id)}
               />
               <span
-                className={
-                  ticked.has(i.id) ? 'text-stone-400 line-through' : ''
-                }
+                className={ticked.has(i.id) ? 'text-faint line-through' : ''}
               >
                 {amount && <strong className="font-semibold">{amount} </strong>}
                 {i.name}
                 {i.preparation && (
-                  <span className="text-stone-500">, {i.preparation}</span>
+                  <span className="text-muted">, {i.preparation}</span>
                 )}
-                {i.note && <span className="text-stone-500"> ({i.note})</span>}
+                {i.note && <span className="text-muted"> ({i.note})</span>}
                 {i.scaling === 'to_taste' && !amount && (
-                  <span className="text-stone-500">, to taste</span>
+                  <span className="text-muted">, to taste</span>
                 )}
-                {i.optional && (
-                  <span className="text-stone-500"> (optional)</span>
-                )}
+                {i.optional && <span className="text-muted"> (optional)</span>}
               </span>
             </label>
           </li>
@@ -456,7 +457,7 @@ export function ServingsStepper({
   onChange: (n: number) => void;
 }) {
   return (
-    <div className="flex items-center gap-1 rounded-xl border border-stone-300 dark:border-stone-700">
+    <div className="flex items-center gap-1 rounded-xl border border-border-strong">
       <button
         type="button"
         className="h-9 w-9 text-lg"
@@ -508,37 +509,40 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
         />
       )}
       <div className="flex gap-2">
-        <button
-          type="button"
-          className="btn-secondary btn-sm flex-1"
+        <Button
+          variant="secondary"
+          size="sm"
+          className="flex-1"
           disabled={!recipe.ingredients.length}
           onClick={() => setShopping(true)}
           aria-label="Add to shopping list"
         >
           <Icon name="list" className="h-5 w-5" />
           Shopping list
-        </button>
-        <button
-          type="button"
-          className="btn-secondary btn-sm flex-1"
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="flex-1"
           onClick={() => setPlanning(true)}
           aria-label="Add to meal plan"
         >
           <Icon name="plan" className="h-5 w-5" />
           Meal plan
-        </button>
-        <button
-          type="button"
-          className="btn-secondary btn-sm"
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+
           onClick={() => setMenu(true)}
           aria-haspopup="dialog"
           aria-label="More actions"
         >
           <Icon name="more" className="h-5 w-5" />
-        </button>
+        </Button>
       </div>
       {recipe.timesCooked > 0 && (
-        <p className="text-center text-xs text-stone-500">
+        <p className="text-center text-xs text-muted">
           Cooked {recipe.timesCooked} time
           {recipe.timesCooked === 1 ? '' : 's'}, last{' '}
           {formatAgo(recipe.lastCookedAt as string)}
@@ -591,18 +595,19 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
                 danger?: boolean;
                 disabled?: boolean;
               }) => (
-                <button
+                <Button
                   key={item.label}
-                  type="button"
+                  variant="tertiary"
+                  danger={item.danger}
                   disabled={item.disabled}
-                  className={`btn-tertiary justify-start ${item.danger ? 'btn-danger' : ''}`}
+                  className="justify-start"
                   onClick={() => {
                     setMenu(false);
                     item.run();
                   }}
                 >
                   {item.label}
-                </button>
+                </Button>
               ),
             )}
           </div>
@@ -631,17 +636,18 @@ function Notes({ recipe }: { recipe: Recipe }) {
   };
 
   return (
-    <section className="card space-y-2">
+    <section className={cx(cardClass(), 'space-y-2')}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">My notes</h2>
         {!editing && (
-          <button
-            type="button"
-            className="btn-link btn-sm"
+          <Button
+            variant="link"
+            size="sm"
+
             onClick={startEditing}
           >
             {recipe.note ? 'Edit' : 'Add a note'}
-          </button>
+          </Button>
         )}
       </div>
       {editing ? (
@@ -652,8 +658,8 @@ function Notes({ recipe }: { recipe: Recipe }) {
             save.mutate(text, { onSuccess: () => setEditing(false) });
           }}
         >
-          <textarea
-            className="input min-h-28"
+          <Textarea
+            className="min-h-28"
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Swaps, timings, what you'd do differently…"
@@ -661,24 +667,22 @@ function Notes({ recipe }: { recipe: Recipe }) {
             autoFocus
           />
           <div className="flex gap-2">
-            <button className="btn-primary" disabled={save.isPending}>
+            <Button type="submit" variant="primary" disabled={save.isPending}>
               Save note
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
+            </Button>
+            <Button
+              variant="secondary"
+
               onClick={() => setEditing(false)}
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       ) : recipe.note ? (
-        <p className="whitespace-pre-line text-stone-700 dark:text-stone-300">
-          {recipe.note}
-        </p>
+        <p className="whitespace-pre-line text-text">{recipe.note}</p>
       ) : (
-        <p className="text-sm text-stone-500">Only you can see your notes.</p>
+        <p className="text-sm text-muted">Only you can see your notes.</p>
       )}
     </section>
   );
@@ -695,112 +699,130 @@ function AddToListSheet({
   onClose: () => void;
 }) {
   const factor = servingsFactor(recipe.servings, servings);
-  const [picked, setPicked] = useState(
-    () =>
-      new Set(
-        recipe.ingredients
-          .filter((i) => !i.optional && i.scaling !== 'to_taste')
-          .map((i) => i.id),
-      ),
+  // One line per thing to buy: garlic in two sections is one line.
+  const groups = groupIngredients(
+    recipe.ingredients.map((i) => {
+      const scaled = scaleAmount(i, factor);
+      return {
+        ...i,
+        // A range means buying the larger amount.
+        quantity: scaled.quantityMax ?? scaled.quantity,
+      };
+    }),
   );
   const add = useRecipeToList();
-  const toggle = (id: string) =>
-    setPicked((p) => {
-      const next = new Set(p);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // What you probably have already (pantry staples, bought lately, the
+  // basics), as Shop for this week works it out: unticked to start with.
+  const preview = useShoppingPreview({
+    recipes: [{ recipeId: recipe.id, servings }],
+  });
+  const why = new Map(
+    (preview.data ?? [])
+      .filter((n) => n.status !== 'need')
+      .map((n) => [n.key, n.reason]),
+  );
+  // Your own ticks and unticks, over those guesses.
+  const [choices, setChoices] = useState<Map<string, boolean>>(new Map());
+  const picked = new Set(
+    groups
+      .filter(
+        (g) =>
+          choices.get(g.key) ??
+          (g.lines.some((i) => !i.optional && i.scaling !== 'to_taste') &&
+            !why.has(g.key)),
+      )
+      .map((g) => g.key),
+  );
+  const toggle = (key: string) =>
+    setChoices((c) => new Map(c).set(key, !picked.has(key)));
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center"
-      onClick={onClose}
-    >
-      <div
-        className="max-h-[85svh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-stone-900 sm:rounded-2xl"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-label="Add to shopping list"
-      >
-        <h2 className="text-lg font-semibold">Add to shopping list</h2>
-        <p className="text-sm text-stone-500">
-          For {servings} {servings === 1 ? 'person' : 'people'}. Untick anything
-          you already have.
-        </p>
-        {add.isSuccess ? (
-          <div className="space-y-3">
-            <p>
-              Added {add.data.length} item{add.data.length === 1 ? '' : 's'}
-              {add.data.some((a) => a.combined)
-                ? ', adding to some already on the list'
-                : ''}
-              .
-            </p>
-            <div className="flex gap-2">
-              <Link className="btn-primary" to="/list">
-                View list
-              </Link>
-              <button type="button" className="btn-secondary" onClick={onClose}>
-                Done
-              </button>
-            </div>
+    <Sheet label="Add to shopping list" onClose={onClose}>
+      <h2 className="text-lg font-semibold">Add to shopping list</h2>
+      <p className="text-sm text-muted">
+        For {servings} {servings === 1 ? 'person' : 'people'}. Untick anything
+        you already have.
+      </p>
+      {add.isSuccess ? (
+        <div className="space-y-3">
+          <p>
+            Added {add.data.length} item{add.data.length === 1 ? '' : 's'}
+            {add.data.some((a) => a.combined)
+              ? ', adding to some already on the list'
+              : ''}
+            .
+          </p>
+          <div className="flex gap-2">
+            <Link className={buttonClass({ variant: 'primary' })} to="/list">
+              View list
+            </Link>
+            <Button variant="secondary" onClick={onClose}>
+              Done
+            </Button>
           </div>
-        ) : (
-          <>
-            <ul className="space-y-1">
-              {recipe.ingredients.map((i) => {
-                const amount = displayAmount(i, factor);
-                return (
-                  <li key={i.id}>
-                    <label className="flex cursor-pointer items-start gap-3 py-1">
-                      <input
-                        type="checkbox"
-                        className="mt-1 h-4 w-4 accent-brand-600"
-                        checked={picked.has(i.id)}
-                        onChange={() => toggle(i.id)}
-                      />
-                      <span>
-                        {amount && (
-                          <strong className="font-semibold">{amount} </strong>
-                        )}
-                        {i.name}
-                        {i.scaling === 'to_taste' && (
-                          <span className="text-stone-500"> (to taste)</span>
-                        )}
-                        {i.optional && (
-                          <span className="text-stone-500"> (optional)</span>
-                        )}
+        </div>
+      ) : (
+        <>
+          <ul className="space-y-1">
+            {groups.map((g) => {
+              const { amount, needed } = buyingAmount(
+                g.name,
+                g.quantity,
+                g.unit,
+              );
+              return (
+                <li key={g.key}>
+                  <Checkbox
+                    className="py-1"
+                    checked={picked.has(g.key)}
+                    onChange={() => toggle(g.key)}
+                  >
+                    {amount && (
+                      <strong className="font-semibold">{amount} </strong>
+                    )}
+                    {g.name}
+                    {needed && <span className="text-muted"> ({needed})</span>}
+                    {g.lines.every((i) => i.scaling === 'to_taste') && (
+                      <span className="text-muted"> (to taste)</span>
+                    )}
+                    {g.lines.every((i) => i.optional) && (
+                      <span className="text-muted"> (optional)</span>
+                    )}
+                    {why.get(g.key) && (
+                      <span className="block text-sm text-muted">
+                        {why.get(g.key)}
                       </span>
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-            <FormError message={add.error?.message ?? null} />
-            <div className="flex gap-2">
-              <button
-                type="button"
-                className="btn-primary flex-1"
-                disabled={!picked.size || add.isPending}
-                onClick={() =>
-                  add.mutate({
-                    recipeId: recipe.id,
-                    servings,
-                    ingredientIds: [...picked],
-                  })
-                }
-              >
-                Add {picked.size} item{picked.size === 1 ? '' : 's'}
-              </button>
-              <button type="button" className="btn-secondary" onClick={onClose}>
-                Cancel
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+                    )}
+                  </Checkbox>
+                </li>
+              );
+            })}
+          </ul>
+          <FormError message={add.error?.message ?? null} />
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              className="flex-1"
+              disabled={!picked.size || add.isPending}
+              onClick={() =>
+                add.mutate({
+                  recipeId: recipe.id,
+                  servings,
+                  ingredientIds: groups
+                    .filter((g) => picked.has(g.key))
+                    .flatMap((g) => g.lines.map((i) => i.id)),
+                })
+              }
+            >
+              Add {picked.size} item{picked.size === 1 ? '' : 's'}
+            </Button>
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -835,38 +857,38 @@ function PlanSheet({
           </p>
           <div className="flex gap-2">
             <Link
-              className="btn-primary"
+              className={buttonClass({ variant: 'primary' })}
               to={added === thisWeek ? '/plan' : `/plan?week=${added}`}
             >
               See the week
             </Link>
-            <button type="button" className="btn-secondary" onClick={onClose}>
+            <Button variant="secondary" onClick={onClose}>
               Done
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
         <>
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-muted">
             For {servings}. Pick the night when you get there.
           </p>
           <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              className="btn-primary"
+            <Button
+              variant="primary"
+
               disabled={add.isPending}
               onClick={() => plan(thisWeek)}
             >
               This week
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
+            </Button>
+            <Button
+              variant="secondary"
+
               disabled={add.isPending}
               onClick={() => plan(addDays(thisWeek, 7))}
             >
               Next week
-            </button>
+            </Button>
           </div>
           <FormError message={add.error?.message ?? null} />
         </>

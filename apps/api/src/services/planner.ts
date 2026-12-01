@@ -5,6 +5,7 @@ import {
   addDays,
   aggregateNeeds,
   classifyNeed,
+  isCupboardBasic,
   normalItemKey,
   scaleAmount,
   servingsFactor,
@@ -313,6 +314,7 @@ export function shoppingNeeds(
         pantry: p ? { staple: p.staple, status: p.status } : undefined,
         purchases: n.itemId ? (purchases.get(n.itemId) ?? []) : [],
         onList: !!n.itemId && onList.has(n.itemId),
+        basic: isCupboardBasic(n.name),
       },
       now,
     );

@@ -12,6 +12,7 @@ import { authClient } from '../lib/auth-client';
 import { authErrorMessage } from '../lib/auth-errors';
 import { nextPath } from '../lib/next';
 import { useInstance, useMe } from '../lib/queries';
+import { Button, buttonClass, Input, Label } from '@opencook/ui';
 
 type SignUpInput = Parameters<typeof authClient.signUp.email>[0];
 
@@ -55,12 +56,12 @@ export function RegisterPage() {
   return (
     <AuthCard title={needsSetup ? 'Set up openCook' : 'Create your account'}>
       {needsSetup && (
-        <p className="text-sm text-stone-600 dark:text-stone-400">
+        <p className="text-sm text-muted">
           This is a new instance. The first account becomes the administrator.
         </p>
       )}
       {!needsSetup && instance && (
-        <p className="rounded-lg bg-stone-100 px-3 py-2 text-sm text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+        <p className="rounded-lg bg-surface-muted px-3 py-2 text-sm text-muted">
           Your recipes will be stored on <strong>{instance.name}</strong>
           {instance.contact ? `, run by ${instance.contact}` : ''}. They're
           private unless you share them, but whoever runs a server can read
@@ -70,23 +71,12 @@ export function RegisterPage() {
       <FormError message={error} />
       <form onSubmit={onSubmit} className="space-y-3">
         <div>
-          <label className="label" htmlFor="name">
-            Name
-          </label>
-          <input
-            className="input"
-            id="name"
-            name="name"
-            autoComplete="name"
-            required
-          />
+          <Label htmlFor="name">Name</Label>
+          <Input id="name" name="name" autoComplete="name" required />
         </div>
         <div>
-          <label className="label" htmlFor="email">
-            Email
-          </label>
-          <input
-            className="input"
+          <Label htmlFor="email">Email</Label>
+          <Input
             id="email"
             name="email"
             type="email"
@@ -95,11 +85,8 @@ export function RegisterPage() {
           />
         </div>
         <div>
-          <label className="label" htmlFor="password">
-            Password
-          </label>
-          <input
-            className="input"
+          <Label htmlFor="password">Password</Label>
+          <Input
             id="password"
             name="password"
             type="password"
@@ -110,11 +97,8 @@ export function RegisterPage() {
         </div>
         {needsInvite && (
           <div>
-            <label className="label" htmlFor="inviteCode">
-              Invite code
-            </label>
-            <input
-              className="input"
+            <Label htmlFor="inviteCode">Invite code</Label>
+            <Input
               id="inviteCode"
               name="inviteCode"
               defaultValue={params.get('invite') ?? ''}
@@ -122,17 +106,25 @@ export function RegisterPage() {
             />
           </div>
         )}
-        <button className="btn-primary w-full" disabled={busy}>
+        <Button
+          type="submit"
+          variant="primary"
+          className="w-full"
+          disabled={busy}
+        >
           {needsSetup ? 'Create admin account' : 'Create account'}
-        </button>
+        </Button>
       </form>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-muted">
         You can add a passkey in Settings after signing up.
       </p>
       {!needsSetup && (
-        <p className="text-center text-sm text-stone-500">
+        <p className="text-center text-sm text-muted">
           Already have an account?{' '}
-          <Link to={`/login${location.search}`} className="btn-link">
+          <Link
+            to={`/login${location.search}`}
+            className={buttonClass({ variant: 'link' })}
+          >
             Sign in
           </Link>
         </p>

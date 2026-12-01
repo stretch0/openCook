@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@opencook/ui';
 
 type InstallPromptEvent = Event & { prompt: () => Promise<void> };
 
@@ -22,8 +23,12 @@ export function InstallButton() {
 
   if (!event) return null;
   return (
-    <button className="btn-secondary w-full" onClick={() => event.prompt()}>
+    <Button
+      variant="secondary"
+      className="w-full"
+      onClick={() => event.prompt()}
+    >
       Install openCook on this device
-    </button>
+    </Button>
   );
 }

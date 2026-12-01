@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { findDurations, formatTimer } from '@opencook/domain';
+import { formatTimer, stepTimers } from '@opencook/domain';
+import { Button } from '@opencook/ui';
 
 export type Timer = { id: number; label: string; endsAt: number };
 
@@ -32,7 +33,7 @@ export function TimerBar({
 }) {
   if (!timers.length) return null;
   return (
-    <div className="sticky top-16 z-20 -mx-4 flex flex-wrap gap-2 border-b border-stone-200 bg-stone-50/95 px-4 py-2 backdrop-blur dark:border-stone-800 dark:bg-stone-950/95">
+    <div className="sticky top-16 z-20 -mx-4 flex flex-wrap gap-2 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur">
       {timers.map((t) => {
         const left = Math.ceil((t.endsAt - now) / 1000);
         return (
@@ -42,8 +43,8 @@ export function TimerBar({
             onClick={() => onDismiss(t.id)}
             className={`rounded-full px-3 py-1 text-sm font-medium tabular-nums ${
               left <= 0
-                ? 'animate-pulse bg-red-600 text-white'
-                : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-500'
+                ? 'animate-pulse bg-danger text-on-accent'
+                : 'bg-accent-soft text-accent-text'
             }`}
             aria-label={`${t.label} timer, ${left <= 0 ? 'done' : formatTimer(left) + ' left'}. Tap to dismiss.`}
           >
@@ -65,22 +66,19 @@ export function StepTimers({
   timerSeconds: number | null;
   onStart: (seconds: number) => void;
 }) {
-  const found = findDurations(text);
-  const options = timerSeconds
-    ? [{ text: formatTimer(timerSeconds), seconds: timerSeconds }, ...found]
-    : found;
+  const options = stepTimers(text, timerSeconds);
   if (!options.length) return null;
   return (
     <div className="flex flex-wrap gap-2">
       {options.map((d, i) => (
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           key={i}
-          type="button"
-          className="btn-secondary btn-sm"
           onClick={() => onStart(d.seconds)}
         >
           ⏱ Start {d.text} timer
-        </button>
+        </Button>
       ))}
     </div>
   );

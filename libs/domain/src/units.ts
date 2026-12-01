@@ -241,6 +241,7 @@ export const UNITS: UnitDef[] = [
   ),
   u('bunch', 'other', 1, 'any', 'bunch', 'bunches', ['bunches'], true),
   u('head', 'other', 1, 'any', 'head', 'heads', ['heads'], true),
+  u('bulb', 'other', 1, 'any', 'bulb', 'bulbs', ['bulbs'], true),
   u('sprig', 'other', 1, 'any', 'sprig', 'sprigs', ['sprigs'], true),
   u('stalk', 'other', 1, 'any', 'stalk', 'stalks', ['stalks'], true),
   u('stick', 'other', 1, 'any', 'stick', 'sticks', ['sticks'], true),

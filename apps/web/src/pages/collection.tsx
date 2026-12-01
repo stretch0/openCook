@@ -5,7 +5,6 @@ import type { Collection } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
 import { BackLink } from '../components/back-link';
 import { RecipeCard, RecipeThumb } from '../components/recipe-card';
-import { Sheet } from '../components/sheet';
 import {
   useCollection,
   useDeleteCollection,
@@ -14,6 +13,7 @@ import {
   useToggleInCollection,
 } from '../lib/collections';
 import { useMe } from '../lib/queries';
+import { Button, cardClass, cx, Input, Sheet } from '@opencook/ui';
 
 /** One collection's recipes, in the order its owner chose. */
 export function CollectionPage() {
@@ -25,7 +25,7 @@ export function CollectionPage() {
   const [arranging, setArranging] = useState(false);
   const [renaming, setRenaming] = useState(false);
 
-  if (isPending) return <p className="text-stone-500">Loading…</p>;
+  if (isPending) return <p className="text-muted">Loading…</p>;
   if (error || !collection) {
     return (
       <>
@@ -41,31 +41,32 @@ export function CollectionPage() {
       <BackLink to="/">Recipes</BackLink>
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">{collection.name}</h1>
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-muted">
           {count} {count === 1 ? 'recipe' : 'recipes'}
         </p>
       </header>
       <div className="flex flex-wrap gap-4 text-sm">
         {count > 1 && (
-          <button
-            type="button"
-            className="btn-link"
+          <Button
+            variant="link"
+
             aria-pressed={arranging}
             onClick={() => setArranging((a) => !a)}
           >
             {arranging ? 'Done' : 'Change order'}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className="btn-link"
+        <Button
+          variant="link"
+
           onClick={() => setRenaming(true)}
         >
           Rename
-        </button>
-        <button
-          type="button"
-          className="btn-link btn-danger"
+        </Button>
+        <Button
+          variant="link"
+          danger
+
           onClick={() => {
             if (
               window.confirm(
@@ -79,7 +80,7 @@ export function CollectionPage() {
           }}
         >
           Delete
-        </button>
+        </Button>
       </div>
       {renaming && (
         <RenameSheet
@@ -88,7 +89,7 @@ export function CollectionPage() {
         />
       )}
       {!count ? (
-        <p className="card text-sm text-stone-500">
+        <p className={cx(cardClass(), 'text-sm text-muted')}>
           Nothing here yet. Open a recipe and choose Add to collection.
         </p>
       ) : arranging ? (
@@ -119,7 +120,10 @@ function Arrange({ collection }: { collection: Collection }) {
     <>
       <ol className="space-y-2">
         {collection.recipes.map((r, n) => (
-          <li key={r.id} className="card flex items-center gap-3 p-2">
+          <li
+            key={r.id}
+            className={cx(cardClass('none'), 'flex items-center gap-3 p-2')}
+          >
             <RecipeThumb
               url={r.imageUrl}
               title={r.title}
@@ -129,27 +133,29 @@ function Arrange({ collection }: { collection: Collection }) {
             <span className="min-w-0 flex-1 truncate font-medium">
               {r.title}
             </span>
-            <button
-              type="button"
-              className="btn-secondary h-10 w-10 p-0"
+            <Button
+              variant="secondary"
+              className="h-10 w-10 p-0"
               aria-label={`Move ${r.title} up`}
               disabled={n === 0}
               onClick={() => move(r.id, -1)}
             >
               ↑
-            </button>
-            <button
-              type="button"
-              className="btn-secondary h-10 w-10 p-0"
+            </Button>
+            <Button
+              variant="secondary"
+              className="h-10 w-10 p-0"
               aria-label={`Move ${r.title} down`}
               disabled={n === ids.length - 1}
               onClick={() => move(r.id, 1)}
             >
               ↓
-            </button>
-            <button
-              type="button"
-              className="btn-link btn-sm btn-danger"
+            </Button>
+            <Button
+              variant="link"
+              size="sm"
+              danger
+
               aria-label={`Take ${r.title} out`}
               disabled={toggle.isPending}
               onClick={() =>
@@ -161,11 +167,11 @@ function Arrange({ collection }: { collection: Collection }) {
               }
             >
               Remove
-            </button>
+            </Button>
           </li>
         ))}
       </ol>
-      <p className="text-center text-xs text-stone-500">
+      <p className="text-center text-xs text-muted">
         Removing a recipe here keeps it in your recipe book.
       </p>
       <FormError
@@ -194,8 +200,7 @@ function RenameSheet({
           rename.mutate(name, { onSuccess: onClose });
         }}
       >
-        <input
-          className="input"
+        <Input
           aria-label="Collection name"
           maxLength={60}
           required
@@ -205,15 +210,17 @@ function RenameSheet({
         />
         <FormError message={rename.error?.message ?? null} />
         <div className="flex gap-2">
-          <button
-            className="btn-primary flex-1"
+          <Button
+            type="submit"
+            variant="primary"
+            className="flex-1"
             disabled={!name.trim() || rename.isPending}
           >
             Save
-          </button>
-          <button type="button" className="btn-secondary" onClick={onClose}>
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
+          </Button>
         </div>
       </form>
     </Sheet>

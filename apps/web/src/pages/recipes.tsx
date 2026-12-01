@@ -1,29 +1,37 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CollectionShelves } from '../components/collection-shelves';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useFacetCounts, useRecipes } from '../lib/recipes';
 import {
-  ActiveFilters,
-  FILTER_GROUPS,
   FilterSheet,
   type Filters,
+  SelectedFilters,
+  filterCount,
+  filtersFromParams,
+  filtersToParams,
 } from '../components/recipe-filters';
 import type { RecipeListQuery } from '@opencook/schemas';
 import { useAddPlanEntry, usePlan, useRemovePlanEntry } from '../lib/planner';
 import { today, weekStart } from '@opencook/domain';
+import {
+  Button,
+  buttonClass,
+  cardClass,
+  cx,
+  Icon,
+  Input,
+  Label,
+} from '@opencook/ui';
 
 /** The signed-in cook's own recipes: search, and filter by meal, main ingredient, diet and time. */
 export function RecipesPage() {
   const { data: me } = useMe();
   const [params, setParams] = useSearchParams();
-  const filters: Filters = {};
-  for (const { group } of FILTER_GROUPS) {
-    const v = params.get(group);
-    if (v) filters[group] = v;
-  }
-  const filtered = Object.keys(filters).length > 0;
+  const filters = filtersFromParams(params);
+  const active = filterCount(filters);
+  const filtered = active > 0;
   // Picking this week's meals; in the address so Back leaves it.
   const picking = params.get('plan') === '1';
   const setPicking = (on: boolean) => {
@@ -41,15 +49,10 @@ export function RecipesPage() {
   });
   const counts = useFacetCounts();
   const [filtering, setFiltering] = useState(false);
+  const resultsRef = useRef<HTMLParagraphElement>(null);
 
-  const setFilters = (next: Filters) => {
-    const p = new URLSearchParams(params);
-    for (const { group } of FILTER_GROUPS) {
-      if (next[group]) p.set(group, next[group] as string);
-      else p.delete(group);
-    }
-    setParams(p, { replace: true });
-  };
+  const setFilters = (next: Filters) =>
+    setParams(filtersToParams(params, next), { replace: true });
 
   if (!me) return null;
   const list = recipes.data ?? [];
@@ -58,7 +61,7 @@ export function RecipesPage() {
     <>
       {picking ? (
         <div
-          className="sticky top-16 z-20 flex items-center gap-3 rounded-2xl bg-brand-600 px-4 py-3 text-white shadow-sm"
+          className="sticky top-16 z-20 flex items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-on-accent shadow-sm"
           role="status"
         >
           <span className="flex-1">
@@ -70,7 +73,7 @@ export function RecipesPage() {
           </span>
           <button
             type="button"
-            className="rounded-xl bg-white px-4 py-2 font-medium text-brand-700"
+            className="rounded-xl bg-surface px-4 py-2 font-medium text-accent-text"
             onClick={() => setPicking(false)}
           >
             Done
@@ -82,51 +85,76 @@ export function RecipesPage() {
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">Recipes</h1>
         {!picking && (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className="btn-secondary btn-sm"
-              onClick={() => setPicking(true)}
-            >
-              Plan the week
-            </button>
-            <Link to="/recipes/new" className="btn-primary btn-sm">
-              Add recipe
-            </Link>
-          </div>
+          <Link
+            to="/recipes/new"
+            className={buttonClass({ variant: 'primary', size: 'sm' })}
+          >
+            Add recipe
+          </Link>
         )}
       </div>
-      <div className="flex gap-2">
-        <input
-          className="input flex-1"
-          type="search"
-          placeholder="Search recipes or ingredients"
-          aria-label="Search recipes"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <button
-          type="button"
-          className="btn-secondary shrink-0"
+      <form
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          // Results update as you type; this puts the keyboard away.
+          (document.activeElement as HTMLElement | null)?.blur();
+        }}
+      >
+        <Label htmlFor="recipe-search">Search your recipes</Label>
+        <div className="flex gap-2">
+          <Input
+            id="recipe-search"
+            className="flex-1"
+            type="search"
+            enterKeyHint="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <Button type="submit" variant="secondary" aria-label="Search">
+            <Icon name="discover" className="h-5 w-5" />
+          </Button>
+        </div>
+        <p className="mt-1 text-sm text-muted">
+          By name, tag or ingredient, like “chicken”
+        </p>
+      </form>
+      <div className="space-y-3">
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={() => setFiltering(true)}
         >
-          Filter
-          {filtered ? ` · ${Object.keys(filters).length}` : ''}
-        </button>
+          Filter{active > 0 && ` (${active} selected)`}
+        </Button>
+        {filtering && (
+          <FilterSheet
+            value={filters}
+            counts={counts.data}
+            results={recipes.isPending ? undefined : list.length}
+            onChange={setFilters}
+            onDone={() => {
+              setFiltering(false);
+              resultsRef.current?.focus();
+            }}
+          />
+        )}
+        <SelectedFilters value={filters} onChange={setFilters} />
       </div>
-      <ActiveFilters value={filters} onChange={setFilters} />
-      {filtering && (
-        <FilterSheet
-          value={filters}
-          counts={counts.data}
-          onChange={setFilters}
-          onClose={() => setFiltering(false)}
-        />
-      )}
       {!picking && !q && !filtered && <CollectionShelves />}
-      {recipes.isPending ? (
-        <p className="text-stone-500">Loading…</p>
-      ) : list.length ? (
+      <p
+        ref={resultsRef}
+        tabIndex={-1}
+        role="status"
+        className="font-semibold outline-none"
+      >
+        {recipes.isPending
+          ? 'Loading…'
+          : list.length || q || filtered
+            ? `${list.length} ${list.length === 1 ? 'recipe' : 'recipes'}`
+            : ''}
+      </p>
+      {recipes.isPending ? null : list.length ? (
         <div className="space-y-2">
           {list.map((r) => (
             <RecipeCard
@@ -145,7 +173,17 @@ export function RecipesPage() {
           ))}
         </div>
       ) : q || filtered ? (
-        <p className="text-stone-500">No recipes match.</p>
+        <p className="text-muted">
+          No recipes match. Try fewer words or{' '}
+          {filtered ? (
+            <Button variant="link" onClick={() => setFilters({})}>
+              clear the filters
+            </Button>
+          ) : (
+            'another word'
+          )}
+          .
+        </p>
       ) : (
         <EmptyState />
       )}
@@ -155,16 +193,16 @@ export function RecipesPage() {
 
 function EmptyState() {
   return (
-    <div className="card space-y-3 text-center">
+    <div className={cx(cardClass(), 'space-y-3 text-center')}>
       <div className="text-5xl" aria-hidden>
         🧑‍🍳
       </div>
       <h2 className="font-semibold">Your recipe book is empty</h2>
-      <p className="text-sm text-stone-500">
+      <p className="text-sm text-muted">
         Paste a link to a recipe you love, write one down, or ask your AI
         assistant to save recipes here (Settings → AI assistants).
       </p>
-      <Link to="/recipes/new" className="btn-primary">
+      <Link to="/recipes/new" className={buttonClass({ variant: 'primary' })}>
         Add your first recipe
       </Link>
     </div>
@@ -199,7 +237,7 @@ function ThisWeekBar({ count }: { count: number }) {
   return (
     <Link
       to="/plan"
-      className="flex items-center justify-between gap-2 rounded-2xl border border-brand-600/40 bg-brand-50 px-4 py-3 text-brand-700 dark:bg-brand-500/10 dark:text-brand-500"
+      className="flex items-center justify-between gap-2 rounded-2xl border border-accent/40 bg-accent-soft px-4 py-3 text-accent-text"
     >
       <span>
         <strong>{count}</strong> {count === 1 ? 'meal' : 'meals'} this week

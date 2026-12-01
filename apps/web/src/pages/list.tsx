@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  buyingAmount,
   formatQuantity,
   groupByAisle,
   parseIngredientLine,
@@ -22,6 +23,16 @@ import {
   useShoppingList,
 } from '../lib/shopping';
 import { useRestock } from '../lib/planner';
+import {
+  Button,
+  buttonClass,
+  cardClass,
+  cx,
+  Input,
+  Label,
+  Select,
+  Sheet,
+} from '@opencook/ui';
 
 /**
  * The household's shopping list: add things, tick them off in the shop.
@@ -37,7 +48,7 @@ export function ListPage() {
   const changes = useListChanges(listId);
   const [editingShops, setEditingShops] = useState(false);
 
-  if (list.isPending) return <p className="text-stone-500">Loading…</p>;
+  if (list.isPending) return <p className="text-muted">Loading…</p>;
   if (list.error || !list.data) return <p>This list doesn't exist.</p>;
   const data = list.data;
   const groups = groupByAisle(
@@ -55,35 +66,35 @@ export function ListPage() {
         <div className="flex gap-2">
           <Link
             to={listId === 'ongoing' ? '/list/shop' : `/list/${listId}/shop`}
-            className="btn-primary flex-1"
+            className={cx(buttonClass({ variant: 'primary' }), 'flex-1')}
           >
             Start shopping
           </Link>
-          <button
-            type="button"
-            className="btn-secondary"
+          <Button
+            variant="secondary"
+
             onClick={() => setOrdering(true)}
           >
             Section order
-          </button>
+          </Button>
         </div>
       )}
       {(data.items.length > 0 || data.shops.length > 0) && (
         <div className="flex items-center gap-2 text-sm">
           {data.shops.length > 0 && <ShopPicker list={data} />}
-          <button
-            type="button"
-            className="btn-link ml-auto"
+          <Button
+            variant="link"
+            className="ml-auto"
             onClick={() => setEditingShops(true)}
           >
             {data.shops.length > 0 ? 'Edit shops' : 'Add a shop'}
-          </button>
+          </Button>
         </div>
       )}
       {data.kind === 'ongoing' && <RestockBanner />}
 
       {data.items.length === 0 ? (
-        <div className="card text-center text-stone-500">
+        <div className={cx(cardClass(), 'text-center text-muted')}>
           <p className="text-4xl" aria-hidden>
             🛒
           </p>
@@ -95,11 +106,15 @@ export function ListPage() {
       ) : (
         <div className="space-y-3">
           {groups.map((g) => (
-            <section key={g.category} className="card p-0" aria-label={g.name}>
-              <h2 className="border-b border-stone-200 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-stone-500 dark:border-stone-800">
+            <section
+              key={g.category}
+              className={cx(cardClass('none'), 'p-0')}
+              aria-label={g.name}
+            >
+              <h2 className="border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted">
                 {g.name}
               </h2>
-              <ul className="divide-y divide-stone-100 dark:divide-stone-800">
+              <ul className="divide-y divide-border">
                 {g.items.map((item) => (
                   <ListRow
                     key={item.id}
@@ -116,32 +131,35 @@ export function ListPage() {
 
       {data.recentlyBought.length > 0 && (
         <section className="space-y-2">
-          <button
-            type="button"
-            className="btn-tertiary btn-sm"
+          <Button
+            variant="tertiary"
+            size="sm"
+
             aria-expanded={showBought}
             onClick={() => setShowBought((v) => !v)}
           >
             {showBought ? '▾' : '▸'} Recently bought (
             {data.recentlyBought.length})
-          </button>
+          </Button>
           {showBought && (
-            <ul className="card divide-y divide-stone-100 p-0 dark:divide-stone-800">
+            <ul className={cx(cardClass('none'), 'divide-y divide-border p-0')}>
               {data.recentlyBought.map((item) => (
                 <li key={item.id} className="flex items-center gap-3 px-4 py-2">
-                  <span className="flex-1 text-stone-500 line-through">
-                    {amountOf(item)} {item.name}
+                  <span className="flex-1 text-muted line-through">
+                    {buyingAmount(item.name, item.quantity, item.unit).amount}{' '}
+                    {item.name}
                   </span>
-                  <span className="text-xs text-stone-400">
+                  <span className="text-xs text-faint">
                     {item.checkedAt ? formatAgo(item.checkedAt) : ''}
                   </span>
-                  <button
-                    type="button"
-                    className="btn-link btn-sm"
+                  <Button
+                    variant="link"
+                    size="sm"
+
                     onClick={() => changes.check(item.id, false)}
                   >
                     Put back
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -183,7 +201,7 @@ function RestockBanner() {
         <button
           key={r.itemId}
           type="button"
-          className="rounded-full border border-dashed border-brand-500 px-3 py-1 text-brand-700 dark:text-brand-500"
+          className="rounded-full border border-dashed border-accent px-3 py-1 text-accent-text"
           title={`Usually every ${r.intervalDays} days; it's been ${r.daysSince}`}
           onClick={() =>
             add.mutate(
@@ -200,13 +218,13 @@ function RestockBanner() {
           }
         >
           + {r.name}
-          <span className="text-xs text-stone-500">
-            {' '}
-            · {r.daysSince}d since
-          </span>
+          <span className="text-xs text-muted"> · {r.daysSince}d since</span>
         </button>
       ))}
-      <Link to="/pantry" className="btn-link ml-auto">
+      <Link
+        to="/pantry"
+        className={cx(buttonClass({ variant: 'link' }), 'ml-auto')}
+      >
         {due.length > 3 ? `${due.length - 3} more running low · ` : ''}Pantry
       </Link>
     </div>
@@ -226,12 +244,12 @@ function ListRow({
   onToggle: () => void;
   onEdit: () => void;
 }) {
-  const amount = amountOf(item);
+  const { amount, needed } = buyingAmount(item.name, item.quantity, item.unit);
   return (
     <li className="flex items-center gap-3 px-4 py-2.5">
       <input
         type="checkbox"
-        className="h-6 w-6 shrink-0 accent-brand-600"
+        className="h-6 w-6 shrink-0 accent-accent"
         aria-label={`Bought ${item.name}`}
         checked={false}
         onChange={onToggle}
@@ -244,10 +262,11 @@ function ListRow({
         <span className="block">
           {amount && <strong className="font-semibold">{amount} </strong>}
           {item.name}
-          {item.note && <span className="text-stone-500"> · {item.note}</span>}
+          {needed && <span className="text-muted"> ({needed})</span>}
+          {item.note && <span className="text-muted"> · {item.note}</span>}
         </span>
         {item.sources.length > 0 && (
-          <span className="block truncate text-xs text-stone-500">
+          <span className="block truncate text-xs text-muted">
             for {item.sources.map((s) => s.title).join(', ')}
           </span>
         )}
@@ -299,17 +318,21 @@ function AddBox({ listId }: { listId: string }) {
   return (
     <div className="space-y-2">
       <form onSubmit={onSubmit} className="flex gap-2">
-        <input
-          className="input"
+        <Input
           placeholder="Add something: 2 x milk, 500 g mince…"
           aria-label="Add to list"
           value={text}
           onChange={(e) => setText(e.target.value)}
           autoComplete="off"
         />
-        <button className="btn-primary shrink-0" disabled={!text.trim()}>
+        <Button
+          type="submit"
+          variant="primary"
+          className="shrink-0"
+          disabled={!text.trim()}
+        >
           Add
-        </button>
+        </Button>
       </form>
       {text.trim().length >= 2 && options.length > 0 && (
         <div className="flex flex-wrap gap-2" aria-label="Suggestions">
@@ -317,7 +340,7 @@ function AddBox({ listId }: { listId: string }) {
             <button
               key={s.id}
               type="button"
-              className="rounded-full border border-stone-300 px-3 py-1 text-sm dark:border-stone-700"
+              className="rounded-full border border-border-strong px-3 py-1 text-sm"
               onClick={() => submit(withAmount(text, s.name))}
             >
               {s.name}
@@ -326,15 +349,15 @@ function AddBox({ listId }: { listId: string }) {
         </div>
       )}
       {didYouMean && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm dark:bg-brand-500/10">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm">
           <span>
             Added “{didYouMean.listItem.name}”. Did you mean{' '}
             {didYouMean.suggestions.slice(0, 2).map((s, i) => (
               <span key={s.id}>
                 {i > 0 && ' or '}
-                <button
-                  type="button"
-                  className="btn-link underline"
+                <Button
+                  variant="link"
+                  className="underline"
                   onClick={() =>
                     merge.mutate(
                       {
@@ -346,18 +369,18 @@ function AddBox({ listId }: { listId: string }) {
                   }
                 >
                   {s.name}
-                </button>
+                </Button>
               </span>
             ))}
             ?
           </span>
-          <button
-            type="button"
-            className="btn-link ml-auto"
+          <Button
+            variant="link"
+            className="ml-auto"
             onClick={() => setDidYouMean(null)}
           >
             No, keep it
-          </button>
+          </Button>
         </div>
       )}
       <FormError message={error ?? merge.error?.message ?? null} />
@@ -402,23 +425,12 @@ function EditSheet({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center"
-      onClick={onClose}
-    >
-      <form
-        onSubmit={onSave}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md space-y-3 rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:bg-stone-900 sm:rounded-2xl"
-        aria-label={`Edit ${item.name}`}
-      >
+    <Sheet label={`Edit ${item.name}`} onClose={onClose}>
+      <form onSubmit={onSave} className="space-y-3">
         <h2 className="text-lg font-semibold">{item.name}</h2>
         <div>
-          <label className="label" htmlFor="edit-name">
-            Name
-          </label>
-          <input
-            className="input"
+          <Label htmlFor="edit-name">Name</Label>
+          <Input
             id="edit-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -426,11 +438,8 @@ function EditSheet({
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="label" htmlFor="edit-amount">
-              Amount
-            </label>
-            <input
-              className="input"
+            <Label htmlFor="edit-amount">Amount</Label>
+            <Input
               id="edit-amount"
               value={amount}
               placeholder="e.g. 2, 500 g"
@@ -438,11 +447,8 @@ function EditSheet({
             />
           </div>
           <div>
-            <label className="label" htmlFor="edit-aisle">
-              Section
-            </label>
-            <select
-              className="input"
+            <Label htmlFor="edit-aisle">Section</Label>
+            <Select
               id="edit-aisle"
               value={category}
               disabled={!item.itemId}
@@ -453,15 +459,12 @@ function EditSheet({
                   {v}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
         <div>
-          <label className="label" htmlFor="edit-note">
-            Note
-          </label>
-          <input
-            className="input"
+          <Label htmlFor="edit-note">Note</Label>
+          <Input
             id="edit-note"
             value={note}
             placeholder="Brand, size…"
@@ -469,12 +472,15 @@ function EditSheet({
           />
         </div>
         {item.sources.length > 0 && (
-          <p className="text-sm text-stone-500">
+          <p className="text-sm text-muted">
             For{' '}
             {item.sources.map((s, i) => (
               <span key={s.recipeId}>
                 {i > 0 && ', '}
-                <Link className="btn-link" to={`/recipes/${s.recipeId}`}>
+                <Link
+                  className={buttonClass({ variant: 'link' })}
+                  to={`/recipes/${s.recipeId}`}
+                >
                   {s.title}
                 </Link>
                 {s.servings ? ` (serves ${s.servings})` : ''}
@@ -483,23 +489,27 @@ function EditSheet({
           </p>
         )}
         <div className="flex gap-2">
-          <button className="btn-primary flex-1">Save</button>
-          <button type="button" className="btn-secondary" onClick={onClose}>
+          <Button type="submit" variant="primary" className="flex-1">
+            Save
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
+          </Button>
         </div>
-        <button
-          type="button"
-          className="btn-link btn-sm btn-danger w-full justify-center"
+        <Button
+          variant="link"
+          size="sm"
+          danger
+          className="w-full justify-center"
           onClick={() => {
             changes.remove(item.id);
             onClose();
           }}
         >
           Remove from list
-        </button>
+        </Button>
       </form>
-    </div>
+    </Sheet>
   );
 }
 
@@ -537,8 +547,8 @@ function ListSwitcher({
     <div className="flex flex-wrap items-center gap-2">
       <h1 className="mr-auto text-2xl font-semibold">{name}</h1>
       {others.length > 1 && (
-        <select
-          className="input w-auto py-1.5 text-sm"
+        <Select
+          className="w-auto py-1.5 text-sm"
           aria-label="Switch list"
           value={current}
           onChange={(e) => {
@@ -553,11 +563,12 @@ function ListSwitcher({
               {l.name} ({l.remaining})
             </option>
           ))}
-        </select>
+        </Select>
       )}
-      <button
-        type="button"
-        className="btn-link btn-sm"
+      <Button
+        variant="link"
+        size="sm"
+
         onClick={() => {
           const listName = window.prompt(
             'Name for the new list (e.g. BBQ Saturday)',
@@ -570,11 +581,13 @@ function ListSwitcher({
         }}
       >
         New list
-      </button>
+      </Button>
       {kind === 'named' && (
-        <button
-          type="button"
-          className="btn-link btn-sm btn-danger"
+        <Button
+          variant="link"
+          size="sm"
+          danger
+
           onClick={() => {
             if (window.confirm(`Delete “${name}”?`)) {
               remove.mutate(current, { onSuccess: () => navigate('/list') });
@@ -582,7 +595,7 @@ function ListSwitcher({
           }}
         >
           Delete list
-        </button>
+        </Button>
       )}
     </div>
   );

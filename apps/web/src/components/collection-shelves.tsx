@@ -28,7 +28,7 @@ export function CollectionShelves() {
   if (!data?.length) return null;
   return (
     <section aria-label="Collections">
-      <h2 className="mb-2 text-sm font-semibold text-stone-500">Collections</h2>
+      <h2 className="mb-2 text-sm font-semibold text-muted">Collections</h2>
       <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
         {data.map((c) => (
           <li key={c.id} className="w-28 shrink-0">
@@ -40,7 +40,7 @@ export function CollectionShelves() {
               <span className="mt-1 block truncate text-sm font-medium">
                 {c.name}
               </span>
-              <span className="block text-xs text-stone-500">
+              <span className="block text-xs text-muted">
                 {c.recipeCount} {c.recipeCount === 1 ? 'recipe' : 'recipes'}
               </span>
             </Link>
