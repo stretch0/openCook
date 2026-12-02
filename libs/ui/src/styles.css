@@ -51,7 +51,7 @@
     @apply text-danger;
   }
   .oc-btn-primary.oc-btn-danger {
-    @apply bg-danger text-on-accent hover:bg-danger;
+    @apply bg-danger text-on-danger hover:bg-danger;
   }
 
   .oc-card {
