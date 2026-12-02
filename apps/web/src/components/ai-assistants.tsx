@@ -32,6 +32,12 @@ export function claudeInstallLink(name: string, url: string) {
   return `https://claude.ai/customize/connectors?${params}`;
 }
 
+/**
+ * ChatGPT has no link that fills in a custom connector, so its button copies
+ * the address and opens Plugins, where "+ → Add custom MCP server" takes it.
+ */
+export const CHATGPT_PLUGINS_URL = 'https://chatgpt.com/plugins';
+
 const grantSchema = z.object({
   id: z.string(),
   clientName: z.string(),
@@ -45,6 +51,7 @@ export function AiAssistants() {
   const queryClient = useQueryClient();
   const { data: instance } = useInstance();
   const [copied, setCopied] = useState(false);
+  const [toChatGpt, setToChatGpt] = useState(false);
   const endpoint = `${window.location.origin}/mcp`;
 
   const grants = useQuery({
@@ -72,10 +79,13 @@ export function AiAssistants() {
     try {
       await navigator.clipboard.writeText(endpoint);
       setCopied(true);
+      return true;
     } catch {
       // The address is on screen to copy by hand.
+      return false;
     }
   };
+  const name = instance?.name ?? 'openCook';
 
   return (
     <section className={cx(cardClass(), 'space-y-3')}>
@@ -84,17 +94,45 @@ export function AiAssistants() {
         Let Claude or ChatGPT find and save recipes, plan meals and do the
         shopping list for you.
       </p>
-      <a
-        className={cx(
-          buttonClass({ variant: 'primary' }),
-          'block w-full text-center',
-        )}
-        href={claudeInstallLink(instance?.name ?? 'openCook', endpoint)}
-        target="_blank"
-        rel="noreferrer noopener"
-      >
-        Add to Claude
-      </a>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <a
+          className={cx(buttonClass({ variant: 'primary' }), 'text-center')}
+          href={claudeInstallLink(name, endpoint)}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          Add to Claude
+        </a>
+        <a
+          className={cx(buttonClass({ variant: 'primary' }), 'text-center')}
+          href={CHATGPT_PLUGINS_URL}
+          target="_blank"
+          rel="noreferrer noopener"
+          onClick={() => {
+            void copy();
+            setToChatGpt(true);
+          }}
+        >
+          Add to ChatGPT
+        </a>
+      </div>
+      {toChatGpt && (
+        <div role="status" className="rounded-xl bg-surface-muted p-3 text-sm">
+          <p className="font-medium">
+            {copied ? 'Address copied.' : 'Copy the address below.'} Then in
+            ChatGPT:
+          </p>
+          <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+            <li>
+              Choose <b>+</b>, then <b>Add custom MCP server</b>.
+            </li>
+            <li>Name it {name} and paste the address.</li>
+            <li>
+              Create it, then sign in to openCook and choose what it may do.
+            </li>
+          </ol>
+        </div>
+      )}
       <div className="flex items-center gap-2 rounded-xl bg-accent-soft p-2 pl-3">
         <code className="min-w-0 flex-1 break-all text-sm font-medium text-accent-text">
           {endpoint}
@@ -104,9 +142,9 @@ export function AiAssistants() {
         </Button>
       </div>
       <p className="text-sm text-muted">
-        For ChatGPT, or if the button doesn't open: add a custom connector
-        (ChatGPT: Settings → Apps & Connectors) and paste this address. You'll
-        sign in to openCook and choose what it may do.
+        For other assistants, or if a button doesn't open: add a custom
+        connector and paste this address. You'll sign in to openCook and choose
+        what it may do. ChatGPT needs a plan that allows custom MCP servers.
       </p>
 
       <div>
