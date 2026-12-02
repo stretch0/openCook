@@ -2,6 +2,7 @@ import { serve } from '@hono/node-server';
 import { createDb, runMigrations } from '@opencook/db';
 import { createApp } from './app.js';
 import { createAuth } from './auth.js';
+import { resetDemo, scheduleDemoReset } from './demo/reset.js';
 import { loadConfig } from './config.js';
 import { seedCatalogue } from './services/items.js';
 import { version } from './version.js';
@@ -16,6 +17,15 @@ if (migrated) {
 }
 const seeded = seedCatalogue(db);
 if (seeded) console.log(`Added ${seeded} items to the shared catalogue`);
+let stopDemo: (() => void) | undefined;
+if (config.demo) {
+  // Before answering anyone: a visitor never sees a half-filled demo.
+  await resetDemo(db, config);
+  stopDemo = scheduleDemoReset(db, config);
+  console.log(
+    'Demo mode: sample data loaded; it resets every night at 04:00 UTC',
+  );
+}
 
 const auth = createAuth(db, config);
 const app = createApp({ db, auth, config });
@@ -28,6 +38,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
+    stopDemo?.();
     server.close();
     db.$client.close();
     process.exit(0);

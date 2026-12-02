@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useInstance } from '../lib/queries';
-import { Icon } from '@opencook/ui';
+import { Icon, Tag } from '@opencook/ui';
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
   `flex flex-1 flex-col items-center gap-0.5 py-2 text-xs font-medium ${
@@ -20,8 +20,13 @@ export function Layout() {
           <img src="/favicon.svg" alt="" className="h-8 w-8" />
           <span className="text-xl font-semibold">openCook</span>
         </Link>
-        {instance && instance.name !== 'openCook' && (
-          <span className="ml-auto text-sm text-muted">{instance.name}</span>
+        {instance?.demo ? (
+          <Tag className="ml-auto">Demo · resets nightly</Tag>
+        ) : (
+          instance &&
+          instance.name !== 'openCook' && (
+            <span className="ml-auto text-sm text-muted">{instance.name}</span>
+          )
         )}
       </header>
       <main className="flex-1 space-y-4 px-4 py-4 pb-24">

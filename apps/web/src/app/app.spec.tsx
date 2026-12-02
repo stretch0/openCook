@@ -34,6 +34,7 @@ describe('App', () => {
               contact: null,
               needsSetup: true,
               photoSearch: false,
+              demo: null,
             })
           : respond({ error: 'Unauthorized' }, 401),
       ),

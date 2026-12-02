@@ -39,6 +39,12 @@ const envSchema = z.object({
    * search for recipes without a picture. Off when unset.
    */
   PEXELS_API_KEY: z.string().trim().optional(),
+  /**
+   * A public demo: the database is emptied and filled with sample data on
+   * start and every night, and visitors share one login. Never set this on
+   * an instance with real data. See docs/DEMO.md.
+   */
+  DEMO_MODE: bool.default(false),
 });
 
 export type Config = ReturnType<typeof loadConfig>;
@@ -81,5 +87,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     trustProxy: e.TRUST_PROXY,
     allowPrivateImports: e.ALLOW_PRIVATE_IMPORTS,
     pexelsApiKey: e.PEXELS_API_KEY || undefined,
+    demo: e.DEMO_MODE,
   };
 }

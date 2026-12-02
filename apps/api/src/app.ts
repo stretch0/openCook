@@ -11,6 +11,7 @@ import type { Auth } from './auth.js';
 import type { Config } from './config.js';
 import type { AppEnv } from './context.js';
 import { securityHeaders } from './security-headers.js';
+import { demoLimits } from './demo/limits.js';
 import { HttpError } from './services/errors.js';
 import { adminRoutes } from './routes/admin.js';
 import { cookRoutes } from './routes/cooks.js';
@@ -104,6 +105,11 @@ export function createApp({
       c.set('config', config);
       await next();
     });
+  }
+
+  if (config.demo) {
+    app.use('/api/*', demoLimits);
+    app.use('/oauth/*', demoLimits);
   }
 
   app.onError((err, c) => {
