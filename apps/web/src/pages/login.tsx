@@ -1,5 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthCard, FormError } from '../components/auth-card';
 import { authClient } from '../lib/auth-client';
@@ -39,16 +39,6 @@ export function LoginPage() {
     else await signedIn();
   };
 
-  const onDemo = async () => {
-    if (!instance?.demo) return;
-    setBusy(true);
-    setError(null);
-    const { error } = await authClient.signIn.email(instance.demo);
-    setBusy(false);
-    if (error) setError(authErrorMessage(error, 'Could not sign in'));
-    else await signedIn();
-  };
-
   const onPasskey = async () => {
     setError(null);
     const result = await authClient.signIn.passkey();
@@ -61,21 +51,12 @@ export function LoginPage() {
     <AuthCard title={`Sign in to ${instance?.name ?? 'openCook'}`}>
       <FormError message={error} />
       {instance?.demo ? (
-        <div className="space-y-3">
-          <p className="text-sm text-muted">
-            This is a demo. Sign in as Sam, who cooks for a household of two,
-            and look around: recipes, this week's plan, the shared shopping
-            list. Everyone shares this login, and it all resets every night.
-          </p>
-          <Button
-            variant="primary"
-            className="w-full"
-            onClick={onDemo}
-            disabled={busy}
-          >
-            Try the demo
-          </Button>
-        </div>
+        <DemoSignIn
+          login={instance.demo}
+          // Not straight back in after choosing to sign out.
+          auto={!(location.state as { signedOut?: boolean } | null)?.signedOut}
+          onSignedIn={signedIn}
+        />
       ) : (
         <DefaultSignIn
           passwordLogin={instance?.passwordLogin !== false}
@@ -85,6 +66,56 @@ export function LoginPage() {
         />
       )}
     </AuthCard>
+  );
+}
+
+/**
+ * The demo signs visitors in as Sam straight away: everyone shares that
+ * login. The button is there if it didn't work, or after signing out.
+ */
+function DemoSignIn({
+  login,
+  auto,
+  onSignedIn,
+}: {
+  login: { email: string; password: string };
+  auto: boolean;
+  onSignedIn: () => Promise<void>;
+}) {
+  const signIn = useMutation({
+    mutationFn: async () => {
+      const { error } = await authClient.signIn.email(login);
+      if (error) throw new Error(authErrorMessage(error, 'Could not sign in'));
+    },
+    onSuccess: onSignedIn,
+  });
+  const started = useRef(false);
+  useEffect(() => {
+    if (!auto || started.current) return;
+    started.current = true;
+    signIn.mutate();
+  }, [auto, signIn]);
+
+  if (auto && !signIn.isError) {
+    return <p className="text-center text-muted">Opening the demo…</p>;
+  }
+  return (
+    <div className="space-y-3">
+      <FormError message={signIn.error?.message ?? null} />
+      <p className="text-sm text-muted">
+        This is a demo. Sign in as Sam, who cooks for a household of two, and
+        look around: recipes, this week's plan, the shared shopping list.
+        Everyone shares this login, and it all resets every night.
+      </p>
+      <Button
+        variant="primary"
+        className="w-full"
+        onClick={() => signIn.mutate()}
+        disabled={signIn.isPending}
+      >
+        Try the demo
+      </Button>
+    </div>
   );
 }
 

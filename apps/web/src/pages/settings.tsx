@@ -67,7 +67,7 @@ export function SettingsPage() {
       return;
     }
     await forgetCache(queryClient);
-    navigate('/login', { replace: true });
+    navigate('/login', { replace: true, state: { signedOut: true } });
   };
 
   if (!me) return null;

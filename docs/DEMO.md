@@ -14,7 +14,7 @@
 
    Seeding takes a second or two, and the server answers once it's done.
 
-Visitors sign in as Sam with **Try the demo** on the sign-in page. Everyone shares that login, so demo mode turns off anything that would:
+Visitors are signed in as Sam as soon as they open the demo, with nothing to fill in; after signing out, **Try the demo** on the sign-in page signs them back in. Everyone shares that login, so demo mode turns off anything that would:
 
 - change the login, or let a visitor keep a way back in:
   - making accounts, and every account change through Better Auth (password, email, passkeys, deleting the account);
