@@ -108,7 +108,8 @@ export function listRecipes(
     .innerJoin(schema.user, eq(schema.user.id, schema.recipe.ownerId))
     .leftJoin(schema.image, eq(schema.image.id, schema.recipe.imageId))
     .where(and(...conditions))
-    .orderBy(desc(schema.recipe.updatedAt))
+    // Newest first by when it was added, so editing a recipe doesn't move it.
+    .orderBy(desc(schema.recipe.createdAt), sql`${schema.recipe}.rowid desc`)
     // With filters, look at them all, then keep the first `limit` that fit.
     .limit(filtering ? 5000 : q.limit)
     .all();

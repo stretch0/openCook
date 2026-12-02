@@ -1,8 +1,92 @@
 import { type FormEvent, useState } from 'react';
 import type { ImageInfo } from '@opencook/schemas';
-import { keepLibraryPhoto, usePhotoSearch } from '../lib/recipes';
+import { keepLibraryPhoto, uploadImage, usePhotoSearch } from '../lib/recipes';
+import { useInstance } from '../lib/queries';
 import { FormError } from './auth-card';
-import { Button, Input, Sheet } from '@opencook/ui';
+import { Button, Input, Sheet, buttonClass, cx } from '@opencook/ui';
+
+/**
+ * The ways to give a recipe a photo, or a different one: take one, choose
+ * one, find one (when this server can search photos), or remove it.
+ */
+export function PhotoChoices({
+  hasPhoto,
+  onChange,
+  onFind,
+}: {
+  hasPhoto: boolean;
+  onChange: (image: ImageInfo | null) => void | Promise<void>;
+  /** Opens the photo search. */
+  onFind: () => void;
+}) {
+  const { data: instance } = useInstance();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onChange(await uploadImage(file));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Upload failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const fileButton = (label: string, capture?: 'environment') => (
+    <label
+      className={cx(
+        buttonClass({ variant: 'secondary' }),
+        'cursor-pointer',
+        busy && 'pointer-events-none opacity-50',
+      )}
+    >
+      {label}
+      <input
+        type="file"
+        accept="image/*"
+        capture={capture}
+        className="sr-only"
+        disabled={busy}
+        onChange={(e) => onFile(e.target.files?.[0])}
+      />
+    </label>
+  );
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {fileButton(
+          hasPhoto ? 'Take a new photo' : 'Take a photo',
+          'environment',
+        )}
+        {fileButton(
+          hasPhoto ? 'Choose a different picture' : 'Choose a picture',
+        )}
+        {instance?.photoSearch && (
+          <Button variant="secondary" disabled={busy} onClick={onFind}>
+            Find a photo
+          </Button>
+        )}
+        {hasPhoto && (
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => onChange(null)}
+          >
+            Remove photo
+          </Button>
+        )}
+      </div>
+      {busy && (
+        <p role="status" className="text-sm text-muted">
+          Uploading…
+        </p>
+      )}
+      <FormError message={error} />
+    </div>
+  );
+}
 
 /**
  * Searches Pexels for a picture of the dish. Picking one keeps a copy on
@@ -68,9 +152,17 @@ export function PhotoSearchSheet({
           error ?? (searchError instanceof Error ? searchError.message : null)
         }
       />
-      {data && data.photos.length === 0 && (
-        <p className="text-sm text-muted">
-          No photos found. Try fewer words, like just the main ingredient.
+      {/* The sheet searches for the recipe's name straight away: say so, so
+          the results don't seem to come from nowhere. */}
+      {query && (
+        <p role="status" className="text-sm text-muted">
+          {isFetching
+            ? `Searching for photos of “${query}”…`
+            : data && data.photos.length === 0
+              ? `No photos of “${query}”. Try fewer words, like just the main ingredient.`
+              : data
+                ? `Photos of “${query}”. Pick one, or search for something else.`
+                : ''}
         </p>
       )}
       {data && data.photos.length > 0 && (

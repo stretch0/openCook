@@ -34,7 +34,7 @@ You need a Fly account and [`flyctl`](https://fly.io/docs/flyctl/install/), sign
 
 ## Photo search (optional)
 
-For "Find a photo" on recipes without a picture, get a free key at [pexels.com/api](https://www.pexels.com/api/) and set it:
+For "Find a photo" (when adding or changing a recipe's photo), get a free key at [pexels.com/api](https://www.pexels.com/api/) and set it:
 
 ```bash
 fly secrets set -a my-opencook PEXELS_API_KEY=your-key

@@ -123,6 +123,25 @@ describe('recipes', () => {
     expect(copy.ingredients).toHaveLength(3);
   });
 
+  it('lists newest first by when it was added, so edits keep their place', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const first = await createRecipe(app, cookie, { title: 'First' });
+    await createRecipe(app, cookie, { title: 'Second' });
+    const edit = await send(app, cookie, 'PUT', `/api/recipes/${first.id}`, {
+      title: 'First, edited',
+      servings: 2,
+      ingredients: first.ingredients,
+      steps: first.steps,
+    });
+    expect(edit.status).toBe(200);
+
+    const list = (await (await get(app, '/api/recipes', cookie)).json()) as {
+      title: string;
+    }[];
+    expect(list.map((r) => r.title)).toEqual(['Second', 'First, edited']);
+  });
+
   it('detects conflicting edits with the revision', async () => {
     const { app } = setup();
     const { cookie } = await signUp(app, 'cook@example.com');
