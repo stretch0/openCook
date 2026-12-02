@@ -7,7 +7,8 @@ openCook has an [MCP](https://modelcontextprotocol.io) server, so an AI assistan
 In openCook, open **Settings → AI assistants**.
 
 - **Claude**: press **Add to Claude**. It opens Claude's _Add custom connector_ screen with openCook's name and address filled in ([Claude's install link](https://claude.com/docs/connectors/building/directory-vs-custom)). Confirm, then Connect.
-- **ChatGPT** (or if the button doesn't open): copy the address shown (`https://<your openCook>/mcp`) and add it as a custom connector (ChatGPT: Settings → Apps & Connectors; it may need developer mode).
+- **ChatGPT**: press **Add to ChatGPT**. ChatGPT has no link that fills in a connector, so the button copies the address (`https://<your openCook>/mcp`) and opens ChatGPT's Plugins page: choose **+ → Add custom MCP server**, name it, paste the address, create it and sign in. ChatGPT needs a plan that allows custom MCP servers (in a workspace, an admin may have to allow them).
+- **Anything else**, or if a button doesn't open: copy the address and add it as a custom connector.
 
 Either way the app sends you to openCook: sign in if you need to, check what it's asking for (untick anything you don't want it to do), and press **Allow**. You're sent back, connected.
 
