@@ -53,7 +53,7 @@ npx nx affected -t lint typecheck test build
 npm run e2e
 ```
 
-Feature files in `apps/web-e2e/features` are requirements: people change them, code doesn't get to (see its README). CI runs these too, plus CodeQL, a dependency review and an image scan. The end-to-end tests need Playwright's Chromium (`npx playwright install chromium`), or point `CHROMIUM_PATH` at a Chromium you already have.
+Feature files in `apps/web-e2e/features` are requirements: people change them, code doesn't get to (see its README). CI runs these too (the end-to-end tests as their own job, in Playwright's container image, alongside the rest), plus CodeQL, a dependency review and an image scan. The end-to-end tests need Playwright's Chromium (`npx playwright install chromium`), or point `CHROMIUM_PATH` at a Chromium you already have.
 
 Keep pull requests to one change, with tests for new behaviour. Describe what changed and why, and add screenshots for anything visible. Pull requests are squash-merged into `main`.
 
