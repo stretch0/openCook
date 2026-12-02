@@ -62,3 +62,4 @@ test-output
 
 # Sample data from DEMO_MODE (see CONTRIBUTING.md)
 /data-demo
+.features-gen

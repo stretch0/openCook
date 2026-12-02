@@ -28,7 +28,7 @@ The API runs on http://localhost:3000 and the web app on http://localhost:4200. 
 | -------------------- | ------------------------------------------------------------------ |
 | `apps/api`           | Hono API server, which also serves the built web app and `/mcp`    |
 | `apps/web`           | React PWA                                                          |
-| `apps/web-e2e`       | Playwright tests against the production build                      |
+| `apps/web-e2e`       | Requirements as feature files, run against the production build    |
 | `libs/schemas`       | Zod request and response shapes shared by the API, web app and MCP |
 | `libs/domain`        | Pure logic (units, ingredient parsing, scaling, item matching)     |
 | `libs/db`            | Drizzle schema and database client                                 |
@@ -53,7 +53,7 @@ npx nx affected -t lint typecheck test build
 npm run e2e
 ```
 
-CI runs these too, plus CodeQL, a dependency review and an image scan. The end-to-end tests need Playwright's Chromium (`npx playwright install chromium`), or point `CHROMIUM_PATH` at a Chromium you already have.
+Feature files in `apps/web-e2e/features` are requirements: people change them, code doesn't get to (see its README). CI runs these too (the end-to-end tests as their own job, in Playwright's container image, alongside the rest), plus CodeQL, a dependency review and an image scan. The end-to-end tests need Playwright's Chromium (`npx playwright install chromium`), or point `CHROMIUM_PATH` at a Chromium you already have.
 
 Keep pull requests to one change, with tests for new behaviour. Describe what changed and why, and add screenshots for anything visible. Pull requests are squash-merged into `main`.
 

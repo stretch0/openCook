@@ -50,7 +50,7 @@ export function FormHint() {
   return (
     <div
       role="alert"
-      className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-2xl bg-danger p-3 text-sm font-medium text-on-accent shadow-lg"
+      className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-md rounded-2xl bg-danger p-3 text-sm font-medium text-on-danger shadow-lg"
     >
       {hint}
     </div>

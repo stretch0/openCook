@@ -54,9 +54,8 @@ export function ShopPage() {
         <Link
           to={back}
           className={buttonClass({ variant: 'link', size: 'sm' })}
-          aria-label="Leave shopping mode"
         >
-          ✕ Done
+          <span aria-hidden>✕</span> Done
         </Link>
         <h1 className="flex-1 truncate text-center font-semibold">
           {list.data?.name}
@@ -153,8 +152,10 @@ function ShopItem({ item, onTick }: { item: ListItem; onTick: () => void }) {
       type="button"
       onClick={onTick}
       className="flex min-h-14 w-full items-center gap-4 px-4 py-3 text-left text-lg active:bg-accent-soft"
-      aria-label={`Got ${item.name}`}
     >
+      {/* Named "Got 2 Milk": what it does, then what's on screen, so voice
+          control users can say what they see. */}
+      <span className="sr-only">Got </span>
       <span
         className="h-7 w-7 shrink-0 rounded-lg border-2 border-border-strong"
         aria-hidden

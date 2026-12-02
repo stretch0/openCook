@@ -20,7 +20,7 @@ The layout copies [openRun](https://github.com/stretch0/openRun) on purpose: the
 | -------------------- | ---------------------------------------------------------------------------------------------- |
 | `apps/api`           | Hono server. Bundled with esbuild into one file; third-party packages stay external.           |
 | `apps/web`           | React 19 + Vite PWA (`vite-plugin-pwa`), React Router, TanStack Query, Tailwind CSS 4          |
-| `apps/web-e2e`       | Playwright tests run against the production build (API serving the PWA)                        |
+| `apps/web-e2e`       | The requirements (Gherkin feature files) run end to end against the production build           |
 | `libs/schemas`       | Zod schemas and types shared by the API, the web app and the MCP server                        |
 | `libs/db`            | Drizzle schema and database client                                                             |
 | `libs/db-migrations` | Generated SQL migrations and the `generate` / `check` / `migrate` targets                      |
@@ -181,4 +181,11 @@ See [MCP.md](MCP.md) for connecting an assistant.
 
 - Vitest everywhere; `*.spec.ts` next to the code.
 - API tests run `createApp` against an in-memory database (`apps/api/src/test-utils.ts`). The MCP tests connect the real MCP client to the app through `app.request`.
-- Playwright (`apps/web-e2e`) builds the API and web app and runs the production bundle with a fresh `DATA_DIR` on port 3100 (or `E2E_PORT`, so several checkouts can run at once). `0-smoke.spec.ts` runs first and sets up the admin; each other spec signs up its own users (`support.ts` waits out the sign-up rate limit). Together they cover recipes, scaling and cooking, notes, tokens and OAuth, the shared list live between two people, planning and shopping, sharing by link, following, collections, shops and sections, offline changes, opening on the cached copy, and export and import.
+- End to end (`apps/web-e2e`), with [playwright-bdd](https://vitalets.github.io/playwright-bdd/):
+  - **Requirements:** feature files in `features/`, one EARS rule per requirement with the scenarios that prove it. People own them; see `features/README.md`.
+  - **Steps:** step definitions in `steps/`, code that finds things by role and label.
+  - **Running:** `bddgen` turns both into Playwright tests, which run against the production bundle with a fresh `DATA_DIR` on port 3100 (or `E2E_PORT`). `0-first-run.feature` runs first and sets up the admin.
+  - **Accounts:** every other scenario signs up a fresh cook through the API and seeds what it needs from there. The test server runs with `TRUST_PROXY=true`, and each sign-up comes from a made-up `X-Forwarded-For`, so the per-address sign-up limit doesn't slow the run.
+  - **Accessibility:** `accessibility.feature` runs axe (WCAG 2.2 AA) on the main screens in light and dark.
+  - **Checks:** `nx run web-e2e:check` checks the rules' form, each scenario's source tag and `features.lock`.
+  - **The guard:** a Claude Code hook (`.claude/hooks/guard-features.mjs`) puts back any agent edit to an existing feature file or the lock.

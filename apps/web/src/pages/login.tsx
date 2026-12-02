@@ -138,7 +138,7 @@ function DefaultSignIn({
       </Button>
       {passwordLogin && (
         <>
-          <div className="flex items-center gap-3 text-xs uppercase text-faint">
+          <div className="flex items-center gap-3 text-xs uppercase text-muted">
             <span className="h-px flex-1 bg-surface-muted" />
             or
             <span className="h-px flex-1 bg-surface-muted" />

@@ -64,7 +64,7 @@ export function RecipeCard({
                 <span className="relative z-10">
                   {recipe.owner.name}
                   {recipe.remote.handle && (
-                    <span className="text-faint"> {recipe.remote.handle}</span>
+                    <span className="text-muted"> {recipe.remote.handle}</span>
                   )}
                 </span>
               ) : (

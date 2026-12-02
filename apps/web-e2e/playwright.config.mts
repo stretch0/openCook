@@ -3,6 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { defineBddConfig } from 'playwright-bdd';
 
 // Kept free of @nx/* imports: Nx's native module fails to load inside Playwright's config loader.
 const workspaceRoot = resolve(import.meta.dirname, '../..');
@@ -14,8 +15,20 @@ const baseURL = process.env['BASE_URL'] || `http://localhost:${port}`;
 // Each run starts from an empty database.
 const dataDir = mkdtempSync(join(tmpdir(), 'opencook-e2e-'));
 
+// The feature files (requirements, owned by people) and the steps that run
+// them (code, owned by whoever changes the screens). `bddgen` turns them
+// into Playwright tests in .features-gen. See features/README.md.
+const testDir = defineBddConfig({
+  features: 'features/*.feature',
+  steps: 'steps/*.ts',
+  outputDir: '.features-gen',
+});
+
 export default defineConfig({
-  testDir: './src',
+  testDir,
+  // Scenarios tagged @quarantine are flaky: they have a ticket and don't
+  // block a merge. Run them with: npx playwright test --grep @quarantine
+  grepInvert: process.env['QUARANTINE'] ? undefined : /@quarantine/,
   outputDir: './test-output/playwright/output',
   reporter: [
     ['list'],
@@ -48,6 +61,10 @@ export default defineConfig({
             BETTER_AUTH_SECRET: randomBytes(32).toString('base64'),
             DATA_DIR: dataDir,
             WEB_DIR: 'apps/web/dist',
+            // Each test account signs up from a made-up address (steps/
+            // fixtures.ts), so the per-address sign-up limit doesn't slow
+            // the run down.
+            TRUST_PROXY: 'true',
           },
         },
       ],

@@ -12,7 +12,7 @@ Open `/design` in the app (Settings → Appearance → See the design system) to
 `libs/design-tokens/src/tokens.ts` has two layers of colour:
 
 - **Palette**: the raw colours ("Herb garden"). Sage green `brand`, warm parchment `neutral`, plus `clay` and `butter` accents and `sage` for drawings. Its only job is to define roles.
-- **Roles**: what things are for, such as `bg`, `surface`, `surface-muted`, `text`, `text-muted`, `text-faint`, `border`, `border-strong`, `accent`, `accent-text`, `accent-soft`, `on-accent`, `danger`, `danger-soft`, `focus`, `scrim` and the `art-*` illustration pairs. Each role has a light value and a dark value. `roles` gives a one-line description of each.
+- **Roles**: what things are for, such as `bg`, `surface`, `surface-muted`, `text`, `text-muted`, `text-faint`, `border`, `border-strong`, `accent`, `accent-text`, `accent-soft`, `on-accent`, `danger`, `on-danger`, `danger-soft`, `focus`, `scrim` and the `art-*` illustration pairs. Each role has a light value and a dark value. `roles` gives a one-line description of each.
 
 There are also `typography` (Fraunces for headings, the system font for everything else), `space` (a 4px grid), `radius` (`lg` 8, `xl` 12, `2xl` 16), `shadow` and `control` (heights of 32, 44 and 52px for the three sizes).
 
@@ -23,6 +23,18 @@ There are also `typography` (Fraunces for headings, the system font for everythi
 - The roles become CSS variables (`--oc-surface`…). Light values go on `:root` and dark values on `[data-theme='dark']`.
 - The variables are exposed as Tailwind colours, so you write `bg-surface`, `text-muted`, `border-border-strong` or `bg-accent`. They switch with the theme on their own, so no `dark:` classes are needed.
 - The palette is available too (`stone-*` for neutrals, `brand-*`, `clay-*`…), but only the design system should use it.
+
+### Contrast and colour blindness
+
+`libs/design-tokens/src/contrast.spec.ts` checks every pairing the components use, in both themes, against WCAG 2.2 AA:
+
+- **4.5:1 for text**, such as `text-muted` on `surface-muted`, `on-accent` on `accent`, and `danger` on `danger-soft`.
+- **3:1 for what you need to see to use a control** (input outlines, focus rings) **and for the drawings**.
+- **3:1 for faint text**, since done and disabled text doesn't need 4.5:1 but should stay readable.
+
+It also checks that colours with different meanings, such as `accent` (go) and `danger` (delete), still look different (CIEDE2000 ≥ 12) under protanopia, deuteranopia and tritanopia, simulated with Machado et al. (2009).
+
+A new role, or a new pairing in a component, gets a row in that table. If a colour fails, change the token, not the test. One rule no test can check: don't use colour alone to carry meaning. A selected filter also shows its name and ✕, and an error says what's wrong.
 
 `theme.css` is generated, so don't edit it. After changing `tokens.ts`, run:
 

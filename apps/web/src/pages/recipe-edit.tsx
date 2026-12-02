@@ -482,7 +482,7 @@ function PhotoPicker({
           className="aspect-[4/3] w-full rounded-xl object-cover"
         />
       ) : (
-        <div className="grid aspect-[4/3] w-full place-items-center rounded-xl border-2 border-dashed border-border-strong text-faint">
+        <div className="grid aspect-[4/3] w-full place-items-center rounded-xl border-2 border-dashed border-border-strong text-muted">
           {busy ? 'Uploading…' : 'No photo yet'}
         </div>
       )}

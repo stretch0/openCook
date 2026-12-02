@@ -43,7 +43,7 @@ export function TimerBar({
             onClick={() => onDismiss(t.id)}
             className={`rounded-full px-3 py-1 text-sm font-medium tabular-nums ${
               left <= 0
-                ? 'animate-pulse bg-danger text-on-accent'
+                ? 'animate-pulse bg-danger text-on-danger'
                 : 'bg-accent-soft text-accent-text'
             }`}
             aria-label={`${t.label} timer, ${left <= 0 ? 'done' : formatTimer(left) + ' left'}. Tap to dismiss.`}

@@ -1,0 +1,8 @@
+# openCook's requirements are people's to change, not coding agents'. See
+# apps/web-e2e/features/README.md. (For this to block a merge, turn on
+# "Require review from Code Owners" in the branch protection for main.)
+/apps/web-e2e/features/ @stretch0
+/apps/web-e2e/features.lock @stretch0
+/apps/web-e2e/scripts/check-features.mjs @stretch0
+/.claude/ @stretch0
+/.github/CODEOWNERS @stretch0

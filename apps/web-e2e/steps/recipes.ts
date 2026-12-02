@@ -1,0 +1,263 @@
+import { type Page, expect } from '@playwright/test';
+import { Given, Then, When, type World, quoted } from './fixtures';
+
+const ingredients = (page: Page) =>
+  page.getByRole('region', { name: 'Ingredients' }).or(
+    page.locator('section', {
+      has: page.getByRole('heading', { name: 'Ingredients' }),
+    }),
+  );
+const method = (page: Page) => page.getByRole('region', { name: 'Method' });
+
+// ---- Writing ----
+
+When(
+  'I write a recipe {string} for {int} with ingredients:',
+  async ({ page }, title: string, servings: number, lines: string) => {
+    await page.goto('/recipes/new');
+    await page.getByLabel('Title').fill(title);
+    await page.getByLabel('Serves').fill(String(servings));
+    await page.getByLabel('Ingredients').fill(lines.trim());
+  },
+);
+
+When('the method:', async ({ page }, lines: string) => {
+  await page.getByLabel('Method').fill(lines.trim());
+});
+
+When('I save the recipe', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save recipe' }).click();
+});
+
+Then('the ingredients show {string}', async ({ page }, text: string) => {
+  await expect(ingredients(page).getByText(text).first()).toBeVisible();
+});
+
+Then('I see a drawing of a stew', async ({ page }) => {
+  await expect(page.locator('[data-kind="stew"]')).toBeVisible();
+});
+
+// ---- Scaling ----
+
+/** Presses More servings until the recipe is for `wanted` people. */
+async function makeFor(page: Page, world: World, wanted: number) {
+  const title = world.notes.get('recipe') as string;
+  const from = world.recipes.get(title)?.servings ?? 4;
+  for (let n = from; n < wanted; n++) {
+    await page.getByRole('button', { name: 'More servings' }).click();
+  }
+  for (let n = from; n > wanted; n--) {
+    await page.getByRole('button', { name: 'Fewer servings' }).click();
+  }
+}
+
+When('I make it for {int}', async ({ page, world }, wanted: number) => {
+  await makeFor(page, world, wanted);
+});
+
+Then('the method says {string}', async ({ page }, text: string) => {
+  await expect(method(page).getByText(text)).toBeVisible();
+});
+
+Then('the method shows {string}', async ({ page }, text: string) => {
+  await expect(
+    method(page).getByText(text, { exact: true }).first(),
+  ).toBeVisible();
+});
+
+// ---- Editing and notes ----
+
+When(
+  "I choose {string} from the recipe's actions",
+  async ({ page }, action: string) => {
+    await page.getByRole('button', { name: 'More actions' }).click();
+    await page
+      .getByRole('dialog', { name: 'More actions' })
+      .getByRole('button', { name: action, exact: true })
+      .click();
+  },
+);
+
+Then('the ingredients still say {string}', async ({ page }, line: string) => {
+  await expect(page.getByLabel('Ingredients')).toHaveValue(
+    new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  );
+});
+
+When('I rename it to {string} and save', async ({ page }, title: string) => {
+  await page.getByLabel('Title').fill(title);
+  await page.getByRole('button', { name: 'Save recipe' }).click();
+});
+
+When('I add the note {string}', async ({ page }, text: string) => {
+  await page.getByRole('button', { name: 'Add a note' }).click();
+  await page.getByLabel('My notes').fill(text);
+  await page.getByRole('button', { name: 'Save note' }).click();
+});
+
+Then('I see the note {string}', async ({ page }, text: string) => {
+  await expect(page.getByText(text)).toBeVisible();
+});
+
+// ---- Cooking ----
+
+const screenSwitch = (page: Page, name: string) =>
+  page.getByRole('switch', { name: new RegExp(name) });
+
+Then('{string} is off', async ({ page }, name: string) => {
+  await expect(screenSwitch(page, name)).not.toBeChecked();
+});
+
+Then('{string} is on', async ({ page }, name: string) => {
+  await expect(screenSwitch(page, name)).toBeChecked();
+});
+
+When('I turn on {string}', async ({ page }, name: string) => {
+  await page.getByText(name).click();
+});
+
+When('I tick off the ingredient {string}', async ({ page }, name: string) => {
+  await page.getByLabel(new RegExp(name)).check();
+});
+
+When('I tick off step {int}', async ({ page }, n: number) => {
+  await page.getByLabel(`Step ${n} done`).check();
+});
+
+Then(
+  'the ingredient {string} is ticked off',
+  async ({ page }, name: string) => {
+    await expect(page.getByLabel(new RegExp(name))).toBeChecked();
+  },
+);
+
+Then('step {int} is ticked off', async ({ page }, n: number) => {
+  await expect(page.getByLabel(`Step ${n} done`)).toBeChecked();
+});
+
+Then('step {int} is not ticked off', async ({ page }, n: number) => {
+  await expect(page.getByLabel(`Step ${n} done`)).not.toBeChecked();
+});
+
+When('I clear the ticks', async ({ page }) => {
+  await page.getByRole('button', { name: 'Clear ticks' }).click();
+});
+
+When('I start the {string} timer', async ({ page }, time: string) => {
+  await page.getByRole('button', { name: `Start ${time} timer` }).click();
+});
+
+Then('a timer for step {int} is running', async ({ page }, n: number) => {
+  await expect(
+    page.getByRole('button', { name: new RegExp(`Step ${n} timer`) }),
+  ).toBeVisible();
+});
+
+// ---- Finding ----
+
+When('I search my recipes for {string}', async ({ page }, text: string) => {
+  await page.goto('/');
+  await page.getByLabel('Search your recipes').fill(text);
+});
+
+/** I filter by "Vegan" under "Diet" and "Beans & pulses" under "Main ingredient" */
+When(/^I filter by (.+)$/, async ({ page }, phrase: string) => {
+  const values = quoted(phrase);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Filter' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Filter recipes' });
+  for (let i = 0; i < values.length; i += 2) {
+    const box = sheet
+      .getByRole('group', { name: values[i + 1] })
+      .getByRole('checkbox', { name: new RegExp(`^${values[i]}`) });
+    // The filters live in the address, so a tick lands a moment later.
+    await box.click();
+    await expect(box).toBeChecked();
+  }
+  await sheet.getByRole('button', { name: /^Show \d+ recipes?$/ }).click();
+  await expect(sheet).toHaveCount(0);
+});
+
+Then('the Filter button says {string}', async ({ page }, text: string) => {
+  await expect(
+    page.getByRole('button', { name: new RegExp(`Filter.*${text}`) }),
+  ).toBeVisible();
+});
+
+When('I remove the filter {string}', async ({ page }, name: string) => {
+  await page.getByRole('button', { name: `Remove filter: ${name}` }).click();
+});
+
+// ---- Sharing ----
+
+async function share(page: Page, world: World, title: string) {
+  await page.goto(`/recipes/${world.recipes.get(title)?.id}`);
+  world.notes.set('recipe', title);
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  await page.getByRole('button', { name: 'Anyone with the link' }).click();
+  const link = await page.getByLabel('Link').inputValue();
+  expect(link).toMatch(/\/r\/[\w-]+$/);
+  world.notes.set('link', link);
+}
+
+When(
+  'I share {string} with anyone who has the link',
+  async ({ page, world }, title: string) => share(page, world, title),
+);
+Given(
+  "I've shared {string} with anyone who has the link",
+  async ({ page, world }, title: string) => share(page, world, title),
+);
+
+When('I stop sharing it', async ({ page }) => {
+  await page.getByRole('button', { name: /Stop sharing/ }).click();
+});
+
+When(
+  'someone without an account opens the link',
+  async ({ browser, world }) => {
+    let stranger = world.notes.get('stranger') as Page | undefined;
+    if (!stranger) {
+      const context = await browser.newContext();
+      world.cleanup.push(() => context.close());
+      stranger = await context.newPage();
+      world.notes.set('stranger', stranger);
+    }
+    await stranger.goto(world.notes.get('link') as string);
+  },
+);
+
+const stranger = (world: World) => world.notes.get('stranger') as Page;
+
+Then(
+  'they see the recipe {string} with {string}',
+  async ({ world }, title: string, amount: string) => {
+    await expect(
+      stranger(world).getByRole('heading', { name: title }),
+    ).toBeVisible();
+    await expect(
+      stranger(world).getByText(amount, { exact: true }).first(),
+    ).toBeVisible();
+  },
+);
+
+When('they make it for {int}', async ({ world }, wanted: number) => {
+  const title = world.notes.get('recipe') as string;
+  const from = world.recipes.get(title)?.servings ?? 4;
+  for (let n = from; n < wanted; n++) {
+    await stranger(world).getByRole('link', { name: 'More servings' }).click();
+  }
+});
+
+Then('they see {string}', async ({ world }, text: string) => {
+  await expect(
+    stranger(world).getByText(text, { exact: true }).first(),
+  ).toBeVisible();
+});
+
+Then("they're told the recipe wasn't found", async ({ world }) => {
+  await expect(
+    stranger(world).getByRole('heading', { name: 'Recipe not found' }),
+  ).toBeVisible();
+});
