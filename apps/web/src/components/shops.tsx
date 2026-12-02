@@ -177,7 +177,7 @@ export function SectionOrderSheet({
           const name = section?.name ?? key;
           return (
             <li key={key} className="flex items-center gap-2 py-1.5">
-              <span className="w-6 text-right text-sm text-faint">{i + 1}</span>
+              <span className="w-6 text-right text-sm text-muted">{i + 1}</span>
               {renaming === key ? (
                 <RenameForm
                   label={`New name for ${name}`}

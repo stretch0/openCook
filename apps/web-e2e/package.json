@@ -5,6 +5,25 @@
   "nx": {
     "implicitDependencies": [
       "web"
-    ]
+    ],
+    "targets": {
+      "e2e": {
+        "options": {
+          "command": "bddgen && playwright test"
+        }
+      },
+      "check": {
+        "command": "node scripts/check-features.mjs",
+        "options": {
+          "cwd": "apps/web-e2e"
+        },
+        "inputs": [
+          "{projectRoot}/features/**/*",
+          "{projectRoot}/features.lock",
+          "{projectRoot}/scripts/**/*"
+        ],
+        "cache": true
+      }
+    }
   }
 }

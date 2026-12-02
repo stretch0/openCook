@@ -149,7 +149,7 @@ export function ListPage() {
                     {buyingAmount(item.name, item.quantity, item.unit).amount}{' '}
                     {item.name}
                   </span>
-                  <span className="text-xs text-faint">
+                  <span className="text-xs text-muted">
                     {item.checkedAt ? formatAgo(item.checkedAt) : ''}
                   </span>
                   <Button
