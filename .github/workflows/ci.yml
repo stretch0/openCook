@@ -47,6 +47,9 @@ jobs:
           fetch-depth: 0
       # The container runs as another user than the one that checked out.
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # better-sqlite3 compiles on install, and the image has no compiler
+      # (python3 is there). Two packages, not the browser's hundred.
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends make g++
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
