@@ -31,8 +31,32 @@ jobs:
 
       - run: npx nx affected -t lint typecheck test build
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+  # The end-to-end tests, alongside the job above rather than after it. They
+  # run in Playwright's own image, which has Chromium and the libraries it
+  # needs already installed: installing them on the runner took up to six
+  # minutes. Keep the tag in step with @playwright/test in package.json.
+  e2e:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+    env:
+      NX_NO_CLOUD: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # The container runs as another user than the one that checked out.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+      # Nothing to do while the image matches @playwright/test. If an update
+      # gets ahead of the image, this fetches just the browser (no system
+      # libraries), so the tests still run.
+      - run: npx playwright install chromium
       - run: npx nx affected -t e2e
 
   # Fails a pull request that adds a dependency with a known high or critical
