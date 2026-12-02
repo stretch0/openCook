@@ -12,19 +12,12 @@ import type {
   Visibility,
 } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
-import { PhotoSearchSheet } from '../components/photo-search';
+import { PhotoChoices, PhotoSearchSheet } from '../components/photo-search';
 import { BackLink } from '../components/back-link';
-import { useInstance } from '../lib/queries';
 import { ApiError } from '../lib/api';
-import {
-  importRecipe,
-  uploadImage,
-  useRecipe,
-  useSaveRecipe,
-} from '../lib/recipes';
+import { importRecipe, useRecipe, useSaveRecipe } from '../lib/recipes';
 import {
   Button,
-  buttonClass,
   cardClass,
   cx,
   Input,
@@ -456,23 +449,7 @@ function PhotoPicker({
   title: string;
   onChange: (imageId: string | null, url: string | null) => void;
 }) {
-  const { data: instance } = useInstance();
   const [searching, setSearching] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const onFile = async (file: File | undefined) => {
-    if (!file) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const image = await uploadImage(file);
-      onChange(image.id, image.url);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Upload failed');
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <div className="space-y-2">
       {url ? (
@@ -483,59 +460,14 @@ function PhotoPicker({
         />
       ) : (
         <div className="grid aspect-[4/3] w-full place-items-center rounded-xl border-2 border-dashed border-border-strong text-muted">
-          {busy ? 'Uploading…' : 'No photo yet'}
+          No photo yet
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
-        <label
-          className={cx(
-            buttonClass({ variant: 'secondary' }),
-            'cursor-pointer',
-          )}
-        >
-          Take a photo
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="sr-only"
-            onChange={(e) => onFile(e.target.files?.[0])}
-          />
-        </label>
-        <label
-          className={cx(
-            buttonClass({ variant: 'secondary' }),
-            'cursor-pointer',
-          )}
-        >
-          Choose a picture
-          <input
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={(e) => onFile(e.target.files?.[0])}
-          />
-        </label>
-        {instance?.photoSearch && (
-          <Button
-            variant="secondary"
-
-            onClick={() => setSearching(true)}
-          >
-            Find a photo
-          </Button>
-        )}
-        {url && (
-          <Button
-            variant="secondary"
-
-            onClick={() => onChange(null, null)}
-          >
-            Remove
-          </Button>
-        )}
-      </div>
-      <FormError message={error} />
+      <PhotoChoices
+        hasPhoto={!!url}
+        onChange={(image) => onChange(image?.id ?? null, image?.url ?? null)}
+        onFind={() => setSearching(true)}
+      />
       {searching && (
         <PhotoSearchSheet
           initialQuery={title}

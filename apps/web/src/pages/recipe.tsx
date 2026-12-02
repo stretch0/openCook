@@ -21,9 +21,13 @@ import { formatAgo, formatMinutes } from '../lib/format';
 import { useAddPlanEntry, useShoppingPreview } from '../lib/planner';
 import { StepTimers, TimerBar, useTimers } from '../components/cook-timers';
 import { canKeepScreenOn, useWakeLock } from '../lib/wake-lock';
-import { PhotoCredit, PhotoSearchSheet } from '../components/photo-search';
+import {
+  PhotoChoices,
+  PhotoCredit,
+  PhotoSearchSheet,
+} from '../components/photo-search';
 import { ShareSheet } from '../components/share-sheet';
-import { useInstance, useMe } from '../lib/queries';
+import { useMe } from '../lib/queries';
 import { useRecipeToList } from '../lib/shopping';
 import {
   useDeleteRecipe,
@@ -107,9 +111,11 @@ export function RecipePage() {
   const { id } = useParams();
   const { data: me } = useMe();
   const { data: recipe, isPending, error } = useRecipe(id);
-  const { data: instance } = useInstance();
   const setImage = useSetRecipeImage(id ?? '');
-  const [findingPhoto, setFindingPhoto] = useState(false);
+  // The photo sheet: its choices, or the photo search.
+  const [photoSheet, setPhotoSheet] = useState<'choices' | 'search' | null>(
+    null,
+  );
   const [servings, setServings] = useServings(recipe);
   // Cooking from this page: ticks are kept, timers run, and the screen stays
   // on when you ask.
@@ -163,24 +169,51 @@ export function RecipePage() {
           tags={recipe.tags}
           className="aspect-[4/3] w-full rounded-2xl"
         />
-        {recipe.mine && !recipe.imageUrl && instance?.photoSearch && (
+        {recipe.mine && (
           <Button
             variant="secondary"
             className="absolute bottom-3 right-3 shadow-sm"
-            onClick={() => setFindingPhoto(true)}
+            onClick={() => setPhotoSheet('choices')}
           >
-            Find a photo
+            {recipe.imageUrl ? 'Change photo' : 'Add a photo'}
           </Button>
         )}
       </div>
       <PhotoCredit credit={recipe.imageCredit} />
-      {findingPhoto && (
+      {photoSheet === 'choices' && (
+        <Sheet
+          label={recipe.imageUrl ? 'Change photo' : 'Add a photo'}
+          onClose={() => setPhotoSheet(null)}
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">
+              {recipe.imageUrl ? 'Change photo' : 'Add a photo'}
+            </h2>
+            <Button
+              variant="tertiary"
+              size="sm"
+              onClick={() => setPhotoSheet(null)}
+            >
+              Close
+            </Button>
+          </div>
+          <PhotoChoices
+            hasPhoto={!!recipe.imageUrl}
+            onChange={async (image) => {
+              await setImage.mutateAsync(image?.id ?? null);
+              setPhotoSheet(null);
+            }}
+            onFind={() => setPhotoSheet('search')}
+          />
+        </Sheet>
+      )}
+      {photoSheet === 'search' && (
         <PhotoSearchSheet
           initialQuery={recipe.title}
           onPicked={async (image) => {
             await setImage.mutateAsync(image.id);
           }}
-          onClose={() => setFindingPhoto(false)}
+          onClose={() => setPhotoSheet(null)}
         />
       )}
       <header className="space-y-1">
