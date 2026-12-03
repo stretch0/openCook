@@ -4,6 +4,7 @@ import {
   MutationObserver,
   type Query,
   type QueryClient,
+  dehydrate,
   onlineManager,
   skipToken,
   useIsMutating,
@@ -163,9 +164,12 @@ export function persistListChanges(
   storage: Storage | undefined = browserStorage(),
 ) {
   let live = true;
+  /** Restored, so saving can't overwrite changes not yet read back. */
+  let ready = false;
+  const key = `opencook:list-changes:${userId}`;
   const persister = createAsyncStoragePersister({
     storage,
-    key: `opencook:list-changes:${userId}`,
+    key,
     // Saved straight away, so a change survives closing the app at once.
     throttleTime: 0,
     deserialize,
@@ -191,10 +195,34 @@ export function persistListChanges(
         q.state.status === 'success' && persisted.has(String(q.queryKey[0])),
     },
   };
+  // The persister saves a moment after each change. A reload, or closing
+  // the app, straight after a tap can come first, losing that change, so
+  // also save at once when the page goes away.
+  const saveNow = () => {
+    if (!live || !ready || !storage) return;
+    try {
+      const client: PersistedClient = {
+        buster: BUSTER,
+        timestamp: Date.now(),
+        clientState: dehydrate(queryClient, options.dehydrateOptions),
+      };
+      storage.setItem(key, JSON.stringify(client));
+    } catch {
+      // Storage full or blocked: the persister's own save may still work.
+    }
+  };
+  const onHidden = () => {
+    if (document.visibilityState === 'hidden') saveNow();
+  };
+  const page = typeof window === 'undefined' ? undefined : window;
+  page?.addEventListener('pagehide', saveNow);
+  page?.document.addEventListener('visibilitychange', onHidden);
+
   const [unsubscribe, restored] = persistQueryClient(options);
   restored
     .then(() => {
       if (!live) return;
+      ready = true;
       // Anything changed while restoring.
       void persistQueryClientSave(options);
       // Back online later, QueryClient resumes paused mutations by itself.
@@ -203,6 +231,8 @@ export function persistListChanges(
     .catch(() => undefined);
   return () => {
     live = false;
+    page?.removeEventListener('pagehide', saveNow);
+    page?.document.removeEventListener('visibilitychange', onHidden);
     unsubscribe();
     const cache = queryClient.getMutationCache();
     for (const m of cache.findAll({ mutationKey: LIST_CHANGE })) {
