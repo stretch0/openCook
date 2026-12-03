@@ -1,6 +1,8 @@
 import { CATALOGUE } from './catalogue.js';
 import { normalItemKey } from './items.js';
 import {
+  TROLLEY_MS,
+  inTrolley,
   aisleOrder,
   combineAmounts,
   groupByAisle,
@@ -115,5 +117,16 @@ describe('guessCategory', () => {
     ['xylophone', 'other'],
   ])('puts %s in %s', (name, category) => {
     expect(guessCategory(name, known)).toBe(category);
+  });
+});
+
+describe('inTrolley', () => {
+  const now = new Date('2026-12-03T12:00:00Z');
+  it('keeps things ticked this trip in the trolley', () => {
+    expect(inTrolley('2026-12-03T11:30:00Z', now)).toBe(true);
+    expect(inTrolley(new Date(now.getTime() - TROLLEY_MS - 1), now)).toBe(
+      false,
+    );
+    expect(inTrolley(null, now)).toBe(false);
   });
 });

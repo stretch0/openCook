@@ -58,9 +58,9 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 ## Shopping by section ✅
 
 - ✅ The household's own section order (the order you walk round your shop), set from the list and shared
-- ✅ Shopping mode: one section at a time in big type, the screen kept on, tick to put in the trolley with Undo, sections that finish move you on, live with a partner's changes
+- ✅ Shop from the list: tap a line to put it in the trolley with Undo, the screen kept on, live with a partner's changes (replaced the separate shopping mode)
 - ✅ New items get a section guessed from known items ("cherry vine tomatoes" goes in Fruit & veg) instead of Other
-- ✅ Your own sections (e.g. "Deli counter") and several shops, each with its own section order; everyone picks the shop they're at, on the list and in shopping mode
+- ✅ Your own sections (e.g. "Deli counter") and several shops, each with its own section order; everyone picks the shop they're at, on the list
 
 ## Recipe pictures ✅
 

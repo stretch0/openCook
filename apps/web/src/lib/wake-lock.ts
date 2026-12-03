@@ -5,7 +5,7 @@ export const canKeepScreenOn = () =>
   typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 
 /**
- * Keeps the screen on while `enabled` (shopping mode; a recipe when you ask),
+ * Keeps the screen on while `enabled` (the shopping list or a recipe, when you ask),
  * where the browser allows it.
  */
 export function useWakeLock(enabled = true) {

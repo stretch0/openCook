@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { addDays, today, weekStart } from '@opencook/domain';
 import type { PlanEntry } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
+import { SharedWith } from '../components/invite-sheet';
 import { RecipeThumb } from '../components/recipe-card';
 import { ShopSheet } from '../components/shop-sheet';
 import { formatDay } from '../lib/format';
@@ -85,6 +86,8 @@ export function PlanPage() {
           ›
         </Button>
       </div>
+
+      <SharedWith what="plan" />
 
       {!past && (
         <div className="grid grid-cols-2 gap-2">
