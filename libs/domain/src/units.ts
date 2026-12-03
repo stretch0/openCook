@@ -369,3 +369,90 @@ export function bestUnit(
     ? { quantity: base / 1000, unit: 'l' }
     : { quantity: base, unit: 'ml' };
 }
+
+// Grams or millilitres → the step a cook can measure to at that size.
+const METRIC_STEPS: [below: number, step: number][] = [
+  [1, 0.1],
+  [10, 0.5],
+  [20, 1],
+  [250, 5],
+  [1000, 10],
+  [Infinity, 50],
+];
+
+// Fractions found on measuring spoons and cups.
+const KITCHEN_PARTS = [0, 1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1];
+
+/**
+ * Rounds an amount to one a cook can measure: 1.375 g → 1.5 g, 59.1 ml →
+ * 60 ml, 236.6 ml → 235 ml, 1.76 oz → 1 ¾ oz. Used when converting between
+ * metric and US measures, where exact conversions give amounts nobody weighs.
+ */
+export function roundForCook(quantity: number, unit: string): number {
+  const def = unitDef(unit);
+  if (!def || def.dimension === 'other' || quantity <= 0) return quantity;
+  if (def.system === 'metric') {
+    // Round kilograms and litres as grams and millilitres; milligrams as they are.
+    const scale = def.code === 'mg' ? 1 : def.toBase;
+    const n = quantity * scale;
+    const step = (METRIC_STEPS.find(([below]) => n < below) ?? [0, 1])[1];
+    const rounded = Math.max(step, Math.round(n / step) * step);
+    return Number((rounded / scale).toFixed(6));
+  }
+  if (quantity >= 10) return Math.round(quantity);
+  if (quantity < 1 / 4) return quantity < 3 / 16 ? 1 / 8 : 1 / 4;
+  const whole = Math.floor(quantity);
+  const rest = quantity - whole;
+  const part = KITCHEN_PARTS.reduce((a, b) =>
+    Math.abs(rest - b) < Math.abs(rest - a) ? b : a,
+  );
+  return whole + part;
+}
+
+/**
+ * An amount in the reader's measures. When that means changing between
+ * metric and US units the result is rounded with roundForCook; otherwise
+ * (including spoons, which both use) the amount comes back as written.
+ */
+export function convertForCook(
+  quantity: number,
+  unit: string,
+  preference: MeasurePreference,
+): { quantity: number; unit: string; converted: boolean } {
+  const def = unitDef(unit);
+  // Spoons are used in both systems, so they only change system for display.
+  if (!def || def.dimension === 'other' || def.system === 'any') {
+    return { quantity, unit, converted: false };
+  }
+  const best = bestUnit(quantity, unit, preference);
+  if (unitDef(best.unit)?.system === def.system) {
+    return { quantity, unit, converted: false };
+  }
+  return {
+    quantity: roundForCook(best.quantity, best.unit),
+    unit: best.unit,
+    converted: true,
+  };
+}
+
+/** convertForCook for an amount that may be a range ("2–3 cups"), in one unit. */
+export function convertRangeForCook(
+  quantity: number,
+  quantityMax: number | null | undefined,
+  unit: string,
+  preference: MeasurePreference,
+): {
+  quantity: number;
+  quantityMax: number | null | undefined;
+  unit: string;
+  converted: boolean;
+} {
+  const low = convertForCook(quantity, unit, preference);
+  if (!low.converted || quantityMax == null) {
+    return { ...low, quantityMax };
+  }
+  return {
+    ...low,
+    quantityMax: roundForCook(convert(quantityMax, unit, low.unit), low.unit),
+  };
+}

@@ -3,6 +3,7 @@ import {
   MULTI_WORD_UNIT_ALIASES,
   type MeasurePreference,
   bestUnit,
+  convertRangeForCook,
   findUnit,
   unitDef,
 } from './units.js';
@@ -346,6 +347,16 @@ export function displayAmount(
   if (!scaled.unit) {
     return formatQuantity(scaled.quantity, null, scaled.quantityMax);
   }
+  // Changing between metric and US units rounds to what a cook can measure.
+  if (preference) {
+    const c = convertRangeForCook(
+      scaled.quantity,
+      scaled.quantityMax,
+      scaled.unit,
+      preference,
+    );
+    if (c.converted) return formatQuantity(c.quantity, c.unit, c.quantityMax);
+  }
   const best = bestUnit(scaled.quantity, scaled.unit, preference);
   const ratio = scaled.quantity ? best.quantity / scaled.quantity : 1;
   return formatQuantity(
@@ -380,4 +391,45 @@ export function ingredientLine(i: {
   if (i.scaling === 'to_taste' && i.quantity === null) line += ', to taste';
   if (i.optional) line += ' (optional)';
   return line;
+}
+
+/**
+ * An ingredient with its amount in the reader's measures, rounded to what
+ * a cook can measure (1 cup → 235 ml, 200 g → 7 oz). Amounts already in
+ * those measures, and counts like "2 cloves", come back unchanged.
+ */
+export function ingredientInMeasures<
+  T extends {
+    quantity?: number | null;
+    quantityMax?: number | null;
+    unit?: string | null;
+  },
+>(ingredient: T, preference: MeasurePreference): T {
+  const unit =
+    unitDef(ingredient.unit)?.code ??
+    (ingredient.unit ? findUnit(ingredient.unit)?.code : undefined);
+  if (ingredient.quantity == null || !unit) return ingredient;
+  const c = convertRangeForCook(
+    ingredient.quantity,
+    ingredient.quantityMax,
+    unit,
+    preference,
+  );
+  if (!c.converted) return ingredient;
+  return {
+    ...ingredient,
+    quantity: c.quantity,
+    quantityMax: c.quantityMax,
+    unit: c.unit,
+  };
+}
+
+/** ingredientInMeasures for a line of text: "1 cup milk" → "235 ml milk". */
+export function ingredientLineInMeasures(
+  line: string,
+  preference: MeasurePreference,
+): string {
+  const parsed = parseIngredientLine(line);
+  const converted = ingredientInMeasures(parsed, preference);
+  return converted === parsed ? line : ingredientLine(converted);
 }

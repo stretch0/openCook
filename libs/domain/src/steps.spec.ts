@@ -1,4 +1,4 @@
-import { scaleStep, scaleStepText } from './steps.js';
+import { scaleStep, scaleStepText, stepTextInMeasures } from './steps.js';
 
 describe('scaleStep', () => {
   it('scales weights and volumes written in the text', () => {
@@ -59,5 +59,31 @@ describe('repeated openers', () => {
     const started = Date.now();
     scaleStepText('{{ing:' + '{{ing:|'.repeat(30_000), 2);
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('stepTextInMeasures', () => {
+  it('converts amounts in the other system, rounded', () => {
+    expect(
+      stepTextInMeasures(
+        'Add 2 cups flour, 1 tbsp sugar and 3 eggs. Bake at 350°F.',
+        'metric',
+      ),
+    ).toBe('Add 470 ml flour, 1 tbsp sugar and 3 eggs. Bake at 350°F.');
+    expect(stepTextInMeasures('Stir in 200 g rice.', 'imperial')).toBe(
+      'Stir in 7 oz rice.',
+    );
+  });
+
+  it("keeps the reader's half of an amount given both ways", () => {
+    expect(
+      stepTextInMeasures(
+        'Whisk 1 cup (240 ml) milk with 4 oz / 115 g butter.',
+        'metric',
+      ),
+    ).toBe('Whisk 240 ml milk with 115 g butter.');
+    expect(stepTextInMeasures('Whisk 1 cup (240 ml) milk.', 'imperial')).toBe(
+      'Whisk 1 cup milk.',
+    );
   });
 });

@@ -106,6 +106,72 @@ describe('mcp', () => {
     expect(renamed.new_items).toBeUndefined();
   });
 
+  it("saves amounts in the user's measures, rounded", async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const client = await connect(
+      app,
+      await tokenFor(app, cookie, ['recipes:read', 'recipes:write']),
+    );
+    expect(client.getInstructions()).toContain('measures in metric');
+
+    const created = data(
+      await client.callTool({
+        name: 'create_recipe',
+        arguments: {
+          title: 'Mac and cheese',
+          ingredients: [
+            '1 cup milk',
+            { quantity: 1.375, unit: 'oz', name: 'parmesan' },
+            '2 tbsp butter',
+          ],
+          steps: ['Warm 1 cup (240 ml) milk with 2 tbsp butter.'],
+        },
+      }),
+    );
+    expect(
+      created.ingredients.map((i: { amount: string }) => i.amount),
+    ).toEqual(['235 ml', '40 g', '2 tbsp']);
+    expect(created.steps[0].text).toBe('Warm 240 ml milk with 2 tbsp butter.');
+
+    const kept = data(
+      await client.callTool({
+        name: 'update_recipe',
+        arguments: {
+          id: created.id,
+          ingredients: ['1 cup milk'],
+          keep_units: true,
+        },
+      }),
+    );
+    const res = await app.request(`/api/recipes/${created.id}`, {
+      headers: { cookie },
+    });
+    const saved = (await res.json()) as {
+      ingredients: { quantity: number; unit: string }[];
+    };
+    expect(saved.ingredients[0]).toMatchObject({ quantity: 1, unit: 'cup' });
+    expect(kept.ingredients[0].amount).toBe('235 ml');
+  });
+
+  it('asks US cooks for US measures', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    await send(app, cookie, 'PATCH', '/api/me', { units: 'imperial' });
+    const client = await connect(
+      app,
+      await tokenFor(app, cookie, ['recipes:read', 'recipes:write']),
+    );
+    expect(client.getInstructions()).toContain('measures in US measures');
+    const created = data(
+      await client.callTool({
+        name: 'create_recipe',
+        arguments: { title: 'Rice', ingredients: ['200 g rice'] },
+      }),
+    );
+    expect(created.ingredients[0].amount).toBe('7 oz');
+  });
+
   it('saves, scales, edits and finds recipes like the app does', async () => {
     const { app } = setup();
     const { cookie } = await signUp(app, 'cook@example.com');
