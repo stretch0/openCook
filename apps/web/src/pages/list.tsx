@@ -14,6 +14,7 @@ import {
   useDeleteList,
   useHousehold,
   useLists,
+  useListSharing,
   useLiveList,
   useMergeItems,
   useShoppingList,
@@ -30,6 +31,7 @@ import {
   Input,
   Notice,
   Sheet,
+  Tag,
   useConfirm,
 } from '@opencook/ui';
 
@@ -40,8 +42,9 @@ export function listPath(listId: string, page = '') {
 }
 
 /**
- * The household's shopping list: one plain list to add things to and tidy
- * up. Start shopping shows it by section, in the order of the shop picked,
+ * A shopping list: one plain list to add things to and tidy up. The ongoing
+ * list is the household's; a named one is private to whoever made it until
+ * they share it. Start shopping shows it by section, in the order of the shop picked,
  * to tick off. Changes from anyone else in the household appear live.
  */
 export function ListPage() {
@@ -58,12 +61,21 @@ export function ListPage() {
   const finished = (useLocation().state as { bought?: number } | null)?.bought;
   const create = useCreateList();
   const remove = useDeleteList();
+  const sharing = useListSharing(listId);
   const [naming, setNaming] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
   const [confirm, confirming] = useConfirm();
 
   if (list.isPending) return <p className="text-muted">Loading…</p>;
-  if (list.error || !list.data) return <p>This list doesn't exist.</p>;
+  if (list.error || !list.data)
+    return (
+      <p>
+        This list doesn't exist, or it's private.{' '}
+        <Link to="/list" className="underline">
+          Back to the shopping list
+        </Link>
+      </p>
+    );
   const data = list.data;
 
   const shareList = async () => {
@@ -96,6 +108,22 @@ export function ListPage() {
       run: () => setEditingShops(true),
     },
     { label: 'Pantry', run: () => navigate('/pantry') },
+    ...(data.canChangeSharing
+      ? [
+          {
+            label: data.shared ? 'Make private' : 'Share with household',
+            run: () =>
+              sharing.mutate(!data.shared, {
+                onSuccess: (l) =>
+                  setShared(
+                    l.shared
+                      ? `Everyone in your household can see “${l.name}” now.`
+                      : `Only you can see “${l.name}” now.`,
+                  ),
+              }),
+          },
+        ]
+      : []),
     { label: 'Invite someone', run: () => setInviting(true) },
     ...(data.kind === 'named'
       ? [
@@ -278,6 +306,9 @@ function NewListSheet({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
+        <p className="text-sm text-muted">
+          Only you can see it until you share it with your household.
+        </p>
         <div className="flex gap-2">
           <Button
             type="submit"
@@ -514,6 +545,7 @@ function ListPicker({
                   onClick={() => close()}
                 >
                   <span className="min-w-0 flex-1 truncate">{l.name}</span>
+                  {!l.shared && <Tag>Only you</Tag>}
                   <span className="text-sm text-muted">{l.remaining}</span>
                 </Link>
               </li>
@@ -524,8 +556,9 @@ function ListPicker({
           </Button>
           <p className="text-sm text-muted">
             {others.length
-              ? `Every list is shared with your household: you and ${othersText(others)}.`
-              : 'Lists are shared with anyone you invite to your household.'}{' '}
+              ? `The shopping list is shared with your household: you and ${othersText(others)}.`
+              : 'The shopping list is shared with anyone you invite to your household.'}{' '}
+            New lists are just yours until you share them.{' '}
             <Button
               variant="link"
               size="sm"
