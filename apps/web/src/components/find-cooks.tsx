@@ -1,13 +1,13 @@
 import { type FormEvent, useDeferredValue, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { CookMatch, RemoteCook } from '@opencook/schemas';
+import type { RemoteCook } from '@opencook/schemas';
 import { ApiError } from '../lib/api';
 import {
   useFollowRemote,
   useLookupCook,
   useRemoteFollowing,
 } from '../lib/remote';
-import { useFindCooks, useFollow } from '../lib/social';
+import { useFindCooks, useFollow, useMyCooks } from '../lib/social';
 import { FormError } from './auth-card';
 import { Button, buttonClass, cardClass, cx, Input } from '@opencook/ui';
 
@@ -21,7 +21,8 @@ function elsewhere(ref: string) {
 /**
  * Find cooks to follow: by name on this server as you type, or by handle
  * (@name@their-server) on another openCook server or anywhere on the
- * fediverse. Below, who you follow on other servers.
+ * fediverse. With nothing typed, everyone you follow, here and elsewhere,
+ * so you can see it worked even before they've shared a recipe.
  */
 export function FindCooks() {
   const [ref, setRef] = useState('');
@@ -31,6 +32,11 @@ export function FindCooks() {
   const here = useFindCooks(query);
   const lookup = useLookupCook();
   const following = useRemoteFollowing();
+  const followingHere = useMyCooks('following');
+  const elsewhereList = (following.data ?? []).filter(
+    (c) => c.uri !== lookup.data?.uri,
+  );
+  const hereList = followingHere.data ?? [];
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -75,7 +81,15 @@ export function FindCooks() {
           <ul aria-label="Cooks here" className="divide-y divide-border">
             {here.data.map((c) => (
               <li key={c.id}>
-                <LocalCookRow cook={c} />
+                <LocalCookRow
+                  cook={c}
+                  detail={[
+                    c.username && `@${c.username}`,
+                    recipeCount(c.publicRecipes),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                />
               </li>
             ))}
           </ul>
@@ -85,25 +99,30 @@ export function FindCooks() {
             handle, like @name@their-server.
           </p>
         ) : null
-      ) : (
+      ) : hereList.length + elsewhereList.length === 0 ? (
         <p className="text-sm text-muted">
           Search for someone here by name, or type the handle of someone on
           another server.
         </p>
-      )}
-      {following.data && following.data.length > 0 && (
+      ) : null}
+      {/* While searching, the results say who you follow. */}
+      {!text && hereList.length + elsewhereList.length > 0 && (
         <>
-          <h3 className="pt-2 text-sm font-medium text-muted">
-            You follow on other servers
-          </h3>
-          <ul className="divide-y divide-border">
-            {following.data
-              .filter((c) => c.uri !== lookup.data?.uri)
-              .map((c) => (
-                <li key={c.uri}>
-                  <CookRow cook={c} />
-                </li>
-              ))}
+          <h3 className="pt-2 text-sm font-medium text-muted">You follow</h3>
+          <ul aria-label="You follow" className="divide-y divide-border">
+            {hereList.map((c) => (
+              <li key={c.id}>
+                <LocalCookRow
+                  cook={{ ...c, followedByMe: true }}
+                  detail={c.bio ?? ''}
+                />
+              </li>
+            ))}
+            {elsewhereList.map((c) => (
+              <li key={c.uri}>
+                <CookRow cook={c} />
+              </li>
+            ))}
           </ul>
         </>
       )}
@@ -111,10 +130,19 @@ export function FindCooks() {
   );
 }
 
-function LocalCookRow({ cook }: { cook: CookMatch }) {
+const recipeCount = (n: number) =>
+  `${n} public ${n === 1 ? 'recipe' : 'recipes'}`;
+
+/** A cook on this server, with a Follow button that works in place. */
+function LocalCookRow({
+  cook,
+  detail,
+}: {
+  cook: { id: string; name: string; followedByMe: boolean };
+  detail: string;
+}) {
   const follow = useFollow(cook.id);
   const [following, setFollowing] = useState(cook.followedByMe);
-  const recipes = `${cook.publicRecipes} public ${cook.publicRecipes === 1 ? 'recipe' : 'recipes'}`;
   return (
     <div className="flex items-center gap-3 py-2">
       <div className="min-w-0 flex-1">
@@ -124,9 +152,9 @@ function LocalCookRow({ cook }: { cook: CookMatch }) {
         >
           {cook.name}
         </Link>
-        <span className="block truncate text-sm text-muted">
-          {cook.username ? `@${cook.username} · ${recipes}` : recipes}
-        </span>
+        {detail && (
+          <span className="block truncate text-sm text-muted">{detail}</span>
+        )}
       </div>
       <Button
         variant={following ? 'secondary' : 'primary'}

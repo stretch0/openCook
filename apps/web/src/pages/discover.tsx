@@ -4,7 +4,8 @@ import { useSearchParams } from 'react-router-dom';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useRecipes } from '../lib/recipes';
-import { useFeed } from '../lib/social';
+import { useFeed, useMyCooks } from '../lib/social';
+import { useRemoteFollowing } from '../lib/remote';
 import { Button, Input } from '@opencook/ui';
 
 type Tab = 'everyone' | 'following';
@@ -80,6 +81,10 @@ function Everyone() {
 function Following() {
   const feed = useFeed();
   const recipes = feed.data?.pages.flatMap((p) => p.recipes) ?? [];
+  const followsAnyone =
+    (useMyCooks('following').data?.length ?? 0) +
+      (useRemoteFollowing().data?.length ?? 0) >
+    0;
   return (
     <>
       <p className="text-sm text-muted">
@@ -108,8 +113,9 @@ function Following() {
         </div>
       ) : (
         <p className="text-muted">
-          Nothing here yet. Find someone to follow above, or tap a cook's name
-          on a recipe to see their profile.
+          {followsAnyone
+            ? 'No recipes yet from the cooks you follow. Their public recipes show up here when they share them.'
+            : "Nothing here yet. Find someone to follow above, or tap a cook's name on a recipe to see their profile."}
         </p>
       )}
     </>

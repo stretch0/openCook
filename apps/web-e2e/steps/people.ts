@@ -404,6 +404,34 @@ Given(
   },
 );
 
+Given(
+  'a cook called {string} with no public recipes',
+  async ({ browser, origin, world }, name: string) => {
+    world.others.set(name, await newCook(browser, origin, unique(name)));
+  },
+);
+
+Then(
+  'I see {string} among the cooks I follow',
+  async ({ page, world }, name: string) => {
+    await page.goto('/discover?tab=following');
+    await expect(
+      findCooks(page)
+        .getByRole('list', { name: 'You follow' })
+        .getByRole('link', { name: world.others.get(name)?.name }),
+    ).toBeVisible();
+  },
+);
+
+Then(
+  'my Following feed says there are no recipes yet from the cooks I follow',
+  async ({ page }) => {
+    await expect(
+      page.getByText(/No recipes yet from the cooks you follow/),
+    ).toBeVisible();
+  },
+);
+
 /** "Danica Lopez abc1" → "abc1": what makes this run's cooks unique. */
 const runTag = (world: World) => {
   const [base] = world.others.keys();
