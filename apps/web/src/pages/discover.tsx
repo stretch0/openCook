@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { FindCooks } from '../components/find-cooks';
-import { useSearchParams } from 'react-router-dom';
+import { CookRow, FindCooks } from '../components/find-cooks';
+import { Link, useSearchParams } from 'react-router-dom';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useRecipes } from '../lib/recipes';
-import { useFeed, useMyCooks } from '../lib/social';
+import { useFeed, useFollowing } from '../lib/social';
 import { useRemoteFollowing } from '../lib/remote';
-import { Button, Input } from '@opencook/ui';
+import { Button, cardClass, cx, Icon, Input } from '@opencook/ui';
 
 type Tab = 'everyone' | 'following';
 
@@ -78,19 +78,52 @@ function Everyone() {
   );
 }
 
+/**
+ * The cooks you follow, each a tap from their profile and recipes, then
+ * their newest public recipes. Finding more cooks is at the top.
+ */
 function Following() {
   const feed = useFeed();
   const recipes = feed.data?.pages.flatMap((p) => p.recipes) ?? [];
-  const followsAnyone =
-    (useMyCooks('following').data?.length ?? 0) +
-      (useRemoteFollowing().data?.length ?? 0) >
-    0;
+  const here = useFollowing().data ?? [];
+  const elsewhere = useRemoteFollowing().data ?? [];
+  const followsAnyone = here.length + elsewhere.length > 0;
   return (
     <>
-      <p className="text-sm text-muted">
-        New recipes from cooks you follow, newest first.
-      </p>
       <FindCooks />
+      {followsAnyone && (
+        <section className={cx(cardClass('none'), 'p-0')}>
+          <h2 className="px-4 pt-3 font-semibold">Cooks you follow</h2>
+          <ul aria-label="Cooks you follow" className="divide-y divide-border">
+            {here.map((c) => (
+              <li key={c.id}>
+                <Link
+                  to={`/cooks/${c.id}`}
+                  className="flex min-h-14 items-center gap-3 px-4 py-2"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{c.name}</span>
+                    <span className="block truncate text-sm text-muted">
+                      {c.publicRecipes} public{' '}
+                      {c.publicRecipes === 1 ? 'recipe' : 'recipes'}
+                    </span>
+                  </span>
+                  <Icon
+                    name="chevron"
+                    className="h-5 w-5 shrink-0 -rotate-90 text-muted"
+                  />
+                </Link>
+              </li>
+            ))}
+            {elsewhere.map((c) => (
+              <li key={c.uri} className="px-4">
+                <CookRow cook={c} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <h2 className="pt-2 font-semibold">New from cooks you follow</h2>
       {feed.isPending ? (
         <p className="text-muted">Loading…</p>
       ) : feed.isError ? (

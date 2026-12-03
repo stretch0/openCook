@@ -416,9 +416,51 @@ Then(
   async ({ page, world }, name: string) => {
     await page.goto('/discover?tab=following');
     await expect(
-      findCooks(page)
-        .getByRole('list', { name: 'You follow' })
-        .getByRole('link', { name: world.others.get(name)?.name }),
+      followed(page).getByRole('link', {
+        name: new RegExp(world.others.get(name)?.name ?? name),
+      }),
+    ).toBeVisible();
+  },
+);
+
+const followed = (page: Page) =>
+  page.getByRole('list', { name: 'Cooks you follow' });
+
+When(
+  'I open {string} from the cooks I follow',
+  async ({ page, world }, name: string) => {
+    const full = world.others.get(name)?.name ?? name;
+    await page.goto('/discover?tab=following');
+    await followed(page)
+      .getByRole('link', { name: new RegExp(full) })
+      .click();
+    await expect(page.getByRole('heading', { name: full })).toBeVisible();
+  },
+);
+
+When('I open their recipe {string}', async ({ page, world }, title: string) => {
+  await page.getByRole('link', { name: titled(world, title) }).click();
+  await expect(
+    page.getByRole('heading', { name: titled(world, title) }),
+  ).toBeVisible();
+});
+
+When('I save it to my recipes', async ({ page }) => {
+  const before = page.url();
+  await page.getByRole('button', { name: 'Save to my recipes' }).click();
+  await expect(page).not.toHaveURL(before);
+});
+
+Then(
+  'my recipes include {string}, saved from {string}',
+  async ({ page, world }, title: string, name: string) => {
+    // The copy is open, and says whose it was.
+    await expect(page.getByText(/Adapted from/)).toContainText(
+      world.others.get(name)?.name ?? name,
+    );
+    await page.goto('/');
+    await expect(
+      page.getByRole('link', { name: titled(world, title) }),
     ).toBeVisible();
   },
 );
