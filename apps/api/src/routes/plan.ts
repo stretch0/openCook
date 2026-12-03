@@ -12,6 +12,7 @@ import {
 import { type AuthedEnv, requireUser } from '../context.js';
 import {
   getPantry,
+  regulars,
   restockSuggestions,
   updatePantry,
 } from '../services/pantry.js';
@@ -76,4 +77,5 @@ export const pantryRoutes = new Hono<AuthedEnv>()
   .patch('/', zValidator('json', updatePantrySchema), (c) =>
     c.json(updatePantry(c.get('db'), viewerOf(c), c.req.valid('json'))),
   )
-  .get('/restock', (c) => c.json(restockSuggestions(c.get('db'), viewerOf(c))));
+  .get('/restock', (c) => c.json(restockSuggestions(c.get('db'), viewerOf(c))))
+  .get('/regulars', (c) => c.json(regulars(c.get('db'), viewerOf(c))));

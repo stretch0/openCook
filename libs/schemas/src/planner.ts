@@ -144,6 +144,24 @@ export const restockSuggestionSchema = z.object({
 });
 export type RestockSuggestion = z.infer<typeof restockSuggestionSchema>;
 
+/** Something the household buys, from its purchase history. */
+export const regularSchema = z.object({
+  itemId: z.string(),
+  name: z.string(),
+  category: z.string(),
+  timesBought: z.number().int(),
+  lastBoughtAt: z.iso.datetime(),
+  lastQuantity: z.number().nullable(),
+  lastUnit: z.string().nullable(),
+  /** Typical days between buying it; null until it's been bought twice. */
+  intervalDays: z.number().nullable(),
+  /** About due to buy again. */
+  due: z.boolean(),
+  /** Already on the household's list, still to get. */
+  onList: z.boolean(),
+});
+export type Regular = z.infer<typeof regularSchema>;
+
 export const pantrySchema = z.object({
   items: z.array(pantryEntrySchema),
   /** Common staples not marked yet, offered as a checklist. */

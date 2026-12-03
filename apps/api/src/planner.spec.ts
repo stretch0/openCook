@@ -360,6 +360,50 @@ describe('pantry', () => {
     ).toBe('have');
   });
 
+  it('lists regulars: what is due first, then the most bought', async () => {
+    const { app, db } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const household = householdOf(db, 'cook@example.com');
+    const [milk, bread, tahini] = (await (
+      await send(app, cookie, 'POST', '/api/lists/ongoing/items', {
+        items: ['milk', 'bread', 'tahini'],
+      })
+    ).json()) as { listItem: { id: string; itemId: string } }[];
+    await send(app, cookie, 'POST', '/api/lists/ongoing/remove', {
+      ids: [milk.listItem.id, bread.listItem.id, tahini.listItem.id],
+    });
+    bought(db, household, milk.listItem.itemId, [27, 20, 13, 6]); // due
+    bought(db, household, bread.listItem.itemId, [30, 25, 20, 15, 10, 1]);
+    bought(db, household, tahini.listItem.itemId, [40]);
+
+    type Regular = {
+      name: string;
+      timesBought: number;
+      due: boolean;
+      onList: boolean;
+    };
+    const regulars = async () =>
+      (await (
+        await get(app, '/api/pantry/regulars', cookie)
+      ).json()) as Regular[];
+    expect(
+      (await regulars()).map((r) => [r.name, r.timesBought, r.due, r.onList]),
+    ).toEqual([
+      ['Milk', 4, true, false],
+      ['Bread', 6, false, false],
+      ['Tahini', 1, false, false],
+    ]);
+
+    // Back on the list: no longer due, and marked as there.
+    await send(app, cookie, 'POST', '/api/lists/ongoing/items', {
+      items: ['milk'],
+    });
+    expect((await regulars()).find((r) => r.name === 'Milk')).toMatchObject({
+      due: false,
+      onList: true,
+    });
+  });
+
   it('suggests restocking what is usually bought by now', async () => {
     const { app, db } = setup();
     const { cookie } = await signUp(app, 'cook@example.com');

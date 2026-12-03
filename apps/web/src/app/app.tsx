@@ -25,6 +25,8 @@ import { JoinPage } from '../pages/join';
 import { ListPage } from '../pages/list';
 import { PantryPage } from '../pages/pantry';
 import { PlanPage } from '../pages/plan';
+import { RegularsPage } from '../pages/regulars';
+import { ShopPage } from '../pages/shop';
 import { LoginPage } from '../pages/login';
 import { RecipePage } from '../pages/recipe';
 import { RecipeEditPage } from '../pages/recipe-edit';
@@ -82,9 +84,9 @@ export function App() {
           {/* Cooking happens on the recipe page now. */}
           <Route path="recipes/:id/cook" element={<CookRedirect />} />
           <Route path="connect" element={<ConnectPage />} />
-          {/* Shopping happens on the list now. */}
-          <Route path="list/shop" element={<Navigate to="/list" replace />} />
-          <Route path="list/:listId/shop" element={<ShopRedirect />} />
+          {/* Shopping mode: full screen, without the tabs. */}
+          <Route path="list/shop" element={<ShopPage />} />
+          <Route path="list/:listId/shop" element={<ShopPage />} />
           <Route element={<Layout />}>
             <Route index element={<RecipesPage />} />
             <Route path="discover" element={<DiscoverPage />} />
@@ -93,7 +95,9 @@ export function App() {
             <Route path="plan" element={<PlanPage />} />
             <Route path="pantry" element={<PantryPage />} />
             <Route path="list" element={<ListPage />} />
+            <Route path="list/regulars" element={<RegularsPage />} />
             <Route path="list/:listId" element={<ListPage />} />
+            <Route path="list/:listId/regulars" element={<RegularsPage />} />
             <Route path="join/:code" element={<JoinPage />} />
             <Route path="recipes/new" element={<RecipeEditPage />} />
             <Route path="recipes/:id" element={<RecipePage />} />
@@ -115,11 +119,6 @@ export function App() {
 }
 
 export default App;
-
-function ShopRedirect() {
-  const { listId } = useParams();
-  return <Navigate to={`/list/${listId}`} replace />;
-}
 
 function CookRedirect() {
   const { id } = useParams();
