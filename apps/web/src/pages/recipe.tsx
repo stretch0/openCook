@@ -546,6 +546,28 @@ function Actions({
             onClose={() => setShopping(false)}
           />
         )}
+        {!recipe.mine && (
+          // Someone else's recipe: the first thing to offer is keeping it.
+          <>
+            <Button
+              variant="primary"
+              className="w-full"
+              disabled={fork.isPending}
+              onClick={() =>
+                fork.mutate(recipe.id, {
+                  onSuccess: (r) => navigate(`/recipes/${r.id}`),
+                })
+              }
+            >
+              {fork.isPending ? 'Saving…' : 'Save to my recipes'}
+            </Button>
+            <FormError
+              message={
+                fork.error instanceof Error ? fork.error.message : null
+              }
+            />
+          </>
+        )}
         <div className="flex gap-2">
           <Button
             variant="secondary"
@@ -623,16 +645,7 @@ function Actions({
                         },
                       },
                     ]
-                  : [
-                      {
-                        label: 'Copy to my recipes',
-                        disabled: fork.isPending,
-                        run: () =>
-                          fork.mutate(recipe.id, {
-                            onSuccess: (r) => navigate(`/recipes/${r.id}`),
-                          }),
-                      },
-                    ]),
+                  : []),
               ].map(
                 (item: {
                   label: string;

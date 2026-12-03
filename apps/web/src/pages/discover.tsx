@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import { FindCooks } from '../components/find-cooks';
-import { useSearchParams } from 'react-router-dom';
+import { FollowedCooksList, followedCooks } from '../components/followed-cooks';
+import { Link, useSearchParams } from 'react-router-dom';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useRecipes } from '../lib/recipes';
-import { useFeed } from '../lib/social';
-import { Button, Input } from '@opencook/ui';
+import { useFeed, useFollowing } from '../lib/social';
+import { useRemoteFollowing } from '../lib/remote';
+import { Button, cardClass, cx, Input } from '@opencook/ui';
+
+/** How many followed cooks the Following tab shows before "See all". */
+const PREVIEW = 5;
 
 type Tab = 'everyone' | 'following';
 
@@ -77,15 +82,35 @@ function Everyone() {
   );
 }
 
+/**
+ * The cooks you follow, each a tap from their profile and recipes, then
+ * their newest public recipes. Finding more cooks is at the top.
+ */
 function Following() {
   const feed = useFeed();
   const recipes = feed.data?.pages.flatMap((p) => p.recipes) ?? [];
+  const here = useFollowing().data ?? [];
+  const elsewhere = useRemoteFollowing().data ?? [];
+  const cooks = followedCooks(here, elsewhere);
+  const followsAnyone = cooks.length > 0;
   return (
     <>
-      <p className="text-sm text-muted">
-        New recipes from cooks you follow, newest first.
-      </p>
       <FindCooks />
+      {followsAnyone && (
+        <section className={cx(cardClass('none'), 'p-0')}>
+          <h2 className="px-4 pt-3 font-semibold">Cooks you follow</h2>
+          <FollowedCooksList cooks={cooks.slice(0, PREVIEW)} />
+          {cooks.length > PREVIEW && (
+            <Link
+              to="/following"
+              className="flex min-h-12 items-center border-t border-border px-4 font-medium text-accent-text"
+            >
+              See all {cooks.length}
+            </Link>
+          )}
+        </section>
+      )}
+      <h2 className="pt-2 font-semibold">New from cooks you follow</h2>
       {feed.isPending ? (
         <p className="text-muted">Loading…</p>
       ) : feed.isError ? (
@@ -108,8 +133,9 @@ function Following() {
         </div>
       ) : (
         <p className="text-muted">
-          Nothing here yet. Find someone to follow above, or tap a cook's name
-          on a recipe to see their profile.
+          {followsAnyone
+            ? 'No recipes yet from the cooks you follow. Their public recipes show up here when they share them.'
+            : "Nothing here yet. Find someone to follow above, or tap a cook's name on a recipe to see their profile."}
         </p>
       )}
     </>

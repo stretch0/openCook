@@ -100,7 +100,7 @@ export function RemoteRecipePage() {
           })
         }
       >
-        {copy.isPending ? 'Copying…' : 'Copy to my recipes'}
+        {copy.isPending ? 'Saving…' : 'Save to my recipes'}
       </Button>
       <FormError
         message={copy.error instanceof Error ? copy.error.message : null}

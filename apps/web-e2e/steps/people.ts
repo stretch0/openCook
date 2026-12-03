@@ -404,6 +404,76 @@ Given(
   },
 );
 
+Given(
+  'a cook called {string} with no public recipes',
+  async ({ browser, origin, world }, name: string) => {
+    world.others.set(name, await newCook(browser, origin, unique(name)));
+  },
+);
+
+Then(
+  'I see {string} among the cooks I follow',
+  async ({ page, world }, name: string) => {
+    await page.goto('/discover?tab=following');
+    await expect(
+      followed(page).getByRole('link', {
+        name: new RegExp(world.others.get(name)?.name ?? name),
+      }),
+    ).toBeVisible();
+  },
+);
+
+const followed = (page: Page) =>
+  page.getByRole('list', { name: 'Cooks you follow' });
+
+When(
+  'I open {string} from the cooks I follow',
+  async ({ page, world }, name: string) => {
+    const full = world.others.get(name)?.name ?? name;
+    await page.goto('/discover?tab=following');
+    await followed(page)
+      .getByRole('link', { name: new RegExp(full) })
+      .click();
+    await expect(page.getByRole('heading', { name: full })).toBeVisible();
+  },
+);
+
+When('I open their recipe {string}', async ({ page, world }, title: string) => {
+  await page.getByRole('link', { name: titled(world, title) }).click();
+  await expect(
+    page.getByRole('heading', { name: titled(world, title) }),
+  ).toBeVisible();
+});
+
+When('I save it to my recipes', async ({ page }) => {
+  const before = page.url();
+  await page.getByRole('button', { name: 'Save to my recipes' }).click();
+  await expect(page).not.toHaveURL(before);
+});
+
+Then(
+  'my recipes include {string}, saved from {string}',
+  async ({ page, world }, title: string, name: string) => {
+    // The copy is open, and says whose it was.
+    await expect(page.getByText(/Adapted from/)).toContainText(
+      world.others.get(name)?.name ?? name,
+    );
+    await page.goto('/');
+    await expect(
+      page.getByRole('link', { name: titled(world, title) }),
+    ).toBeVisible();
+  },
+);
+
+Then(
+  'my Following feed says there are no recipes yet from the cooks I follow',
+  async ({ page }) => {
+    await expect(
+      page.getByText(/No recipes yet from the cooks you follow/),
+    ).toBeVisible();
+  },
+);
+
 /** "Danica Lopez abc1" → "abc1": what makes this run's cooks unique. */
 const runTag = (world: World) => {
   const [base] = world.others.keys();
@@ -482,3 +552,58 @@ Then("I'm told no one was found by that name", async ({ page }) => {
     elsewhere(page).getByText(/No one found by that name/),
   ).toBeVisible();
 });
+
+Given(
+  'I follow six cooks, the first being {string}',
+  async ({ browser, origin, page, world }, first: string) => {
+    const names = [
+      first,
+      'Ada Byrne',
+      'Bo Chen',
+      'Cy Ode',
+      'Di Ruiz',
+      'Ed Fox',
+    ];
+    for (const name of names) {
+      const cook = await newCook(browser, origin, unique(name));
+      world.others.set(name, cook);
+      // One after another, so "most recently followed" has an order.
+      await api(page.request, origin, 'PUT', `/api/cooks/${cook.id}/follow`);
+    }
+  },
+);
+
+When('I open the cooks I follow', async ({ page }) => {
+  await page.goto('/discover?tab=following');
+});
+
+Then(
+  'I see {int} of the cooks I follow and a link to see all {int}',
+  async ({ page }, shown: number, all: number) => {
+    await expect(followed(page).getByRole('listitem')).toHaveCount(shown);
+    await expect(
+      page.getByRole('link', { name: `See all ${all}` }),
+    ).toBeVisible();
+  },
+);
+
+When('I see all the cooks I follow', async ({ page }) => {
+  await page.getByRole('link', { name: /^See all/ }).click();
+  await expect(page).toHaveURL(/\/following$/);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Cooks you follow' }),
+  ).toBeVisible();
+});
+
+When('I filter them by {string}', async ({ page }, q: string) => {
+  await page.getByLabel('Filter the cooks you follow').fill(q);
+});
+
+Then(
+  'I see only {string} among the cooks I follow',
+  async ({ page, world }, name: string) => {
+    const rows = followed(page).getByRole('listitem');
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText(world.others.get(name)?.name ?? name);
+  },
+);

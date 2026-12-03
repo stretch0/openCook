@@ -169,6 +169,13 @@ export function searchCooks(
     .orderBy(asc(schema.user.name))
     .limit(20)
     .all();
+  return withCounts(db, viewer, rows);
+}
+
+type CookRow = Pick<CookMatch, 'id' | 'name' | 'bio' | 'username'>;
+
+/** Adds each cook's public recipe count and whether the viewer follows them. */
+function withCounts(db: Db, viewer: Viewer, rows: CookRow[]): CookMatch[] {
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const recipes = new Map(
@@ -300,18 +307,20 @@ export function listFollowers(db: Db, viewer: Viewer): Cook[] {
 }
 
 /** Who the viewer follows, newest first. */
-export function listFollowing(db: Db, viewer: Viewer): Cook[] {
-  return db
+export function listFollowing(db: Db, viewer: Viewer): CookMatch[] {
+  const rows = db
     .select({
       id: schema.user.id,
       name: schema.user.name,
       bio: schema.user.bio,
+      username: schema.user.username,
     })
     .from(schema.follow)
     .innerJoin(schema.user, eq(schema.user.id, schema.follow.followeeId))
     .where(and(eq(schema.follow.followerId, viewer.userId), accepted))
     .orderBy(desc(schema.follow.createdAt))
     .all();
+  return withCounts(db, viewer, rows);
 }
 
 /** Public recipes from the cooks the viewer follows, newest first. */

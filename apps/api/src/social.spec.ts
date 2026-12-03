@@ -199,7 +199,17 @@ describe('following', () => {
     ).toEqual([{ id: ben.id, name: 'Ben', bio: null }]);
     expect(
       await json(await get(app, '/api/cooks/me/following', ben.cookie)),
-    ).toEqual([{ id: ada.id, name: 'Ada', bio: 'Bakes.' }]);
+    ).toEqual([
+      {
+        id: ada.id,
+        name: 'Ada',
+        bio: 'Bakes.',
+        username: null,
+        // How many public recipes they have, for the list of who you follow.
+        publicRecipes: 0,
+        followedByMe: true,
+      },
+    ]);
     // There's no way to list someone else's followers.
     const theirs = await get(app, `/api/cooks/${ada.id}/followers`, ben.cookie);
     expect(theirs.status).toBe(404);
