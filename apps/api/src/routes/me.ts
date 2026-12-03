@@ -14,6 +14,7 @@ function toMe(u: typeof schema.user.$inferSelect): Me {
     units: u.units,
     timezone: u.timezone,
     bio: u.bio,
+    findable: u.findable,
   };
 }
 

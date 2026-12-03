@@ -59,6 +59,7 @@ import {
   followCook,
   getCookProfile,
   getFeed,
+  searchCooks,
   unfollowCook,
 } from '../services/social.js';
 import { verifyToken } from '../services/tokens.js';
@@ -158,6 +159,7 @@ function servicesFor(
       importRecipeFromUrl(url, { allowPrivate: config.allowPrivateImports }),
     getFeed: (query) => getFeed(db, viewer, query),
     getCook: (id) => getCookProfile(db, viewer, id),
+    findCooks: (q) => searchCooks(db, viewer, q, new URL(config.origin).host),
     followCook: (id) => followCook(db, viewer, id),
     unfollowCook: (id) => unfollowCook(db, viewer, id),
   };

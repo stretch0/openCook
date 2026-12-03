@@ -382,16 +382,97 @@ Then('my public profile is gone', async ({ page, world }) => {
   expect(gone.status()).toBe(404);
 });
 
-const elsewhere = (page: Page) =>
+const findCooks = (page: Page) =>
   page.locator('section', {
-    has: page.getByRole('heading', { name: 'Cooks on other servers' }),
+    has: page.getByRole('heading', { name: 'Find cooks' }),
   });
+const elsewhere = findCooks;
+
+Given(
+  'a cook called {string} with a public recipe {string}',
+  async ({ browser, origin, world }, name: string, title: string) => {
+    // Names are made unique to this run, so a search finds only this cook.
+    const cook = await newCook(browser, origin, unique(name));
+    world.others.set(name, cook);
+    const titled_ = unique(title);
+    world.notes.set(`title:${title}`, titled_);
+    await createRecipe(cook.context.request, origin, {
+      title: titled_,
+      visibility: 'public',
+      ingredients: ['1 onion'],
+    });
+  },
+);
+
+/** "Danica Lopez abc1" → "abc1": what makes this run's cooks unique. */
+const runTag = (world: World) => {
+  const [base] = world.others.keys();
+  return (world.others.get(base)?.name ?? '').slice(base.length).trim();
+};
+
+When(
+  'I search for cooks called {string}',
+  async ({ page, world }, q: string) => {
+    await page.goto('/discover?tab=following');
+    await findCooks(page)
+      .getByLabel('Name or handle')
+      .fill(`${q} ${runTag(world)}`);
+  },
+);
+
+Then(
+  /^I find "(.+)", with (.+)$/,
+  async ({ page, world }, name: string, recipes: string) => {
+    const found = findCooks(page).getByRole('list', { name: 'Cooks here' });
+    await expect(found.getByRole('listitem')).toHaveCount(1);
+    await expect(
+      found.getByRole('link', { name: world.others.get(name)?.name }),
+    ).toBeVisible();
+    await expect(found).toContainText(recipes);
+  },
+);
+
+Given(
+  /^"(.+)" has turned off letting people find (?:her|him|them)$/,
+  async ({ world }, name: string) => {
+    const page = world.others.get(name)?.page as Page;
+    await page.goto('/settings');
+    const findable = page.getByRole('switch', {
+      name: /Let people here find me/,
+    });
+    // The switch is drawn over a hidden checkbox: people click its label.
+    await page.getByText('Let people here find me').click();
+    await expect(findable).not.toBeChecked();
+    const saved = page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/me'),
+    );
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+  },
+);
+
+Then('I find no one', async ({ page }) => {
+  await expect(findCooks(page).getByText(/No one here called/)).toBeVisible();
+});
+
+When(
+  'I follow {string} from what I found',
+  async ({ page, world }, name: string) => {
+    const full = world.others.get(name)?.name;
+    await findCooks(page)
+      .getByRole('button', { name: `Follow ${full}` })
+      .click();
+    await expect(
+      findCooks(page).getByRole('button', { name: `Unfollow ${full}` }),
+    ).toBeVisible();
+  },
+);
 
 When(
   'I look up the cook {string} on another server',
   async ({ page }, ref: string) => {
     await page.goto('/discover?tab=following');
-    await elsewhere(page).getByLabel('Their handle').fill(ref);
+    await elsewhere(page).getByLabel('Name or handle').fill(ref);
     await elsewhere(page).getByRole('button', { name: 'Find' }).click();
   },
 );
