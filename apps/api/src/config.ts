@@ -25,6 +25,12 @@ const envSchema = z.object({
   INSTANCE_CONTACT: z.string().optional(),
   FIRST_USER_ADMIN: bool.default(true),
   INVITE_ONLY: bool.default(false),
+  /**
+   * Let people use openCook without signing up: they become a guest the
+   * first time they save something, and can sign up later and keep it all.
+   * On by default, except when INVITE_ONLY is on. Never on the demo.
+   */
+  GUEST_ACCESS: bool.optional(),
   PASSWORD_LOGIN: bool.default(true),
   LOG_REQUESTS: bool.optional(),
   /** Set when running behind a reverse proxy that sets X-Forwarded-For. */
@@ -82,6 +88,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     contact: e.INSTANCE_CONTACT?.trim() || null,
     firstUserAdmin: e.FIRST_USER_ADMIN,
     inviteOnly: e.INVITE_ONLY,
+    // The demo shares one login and blocks every other way in.
+    guestAccess: !e.DEMO_MODE && (e.GUEST_ACCESS ?? !e.INVITE_ONLY),
     passwordLogin: e.PASSWORD_LOGIN,
     logRequests: e.LOG_REQUESTS ?? !production,
     trustProxy: e.TRUST_PROXY,

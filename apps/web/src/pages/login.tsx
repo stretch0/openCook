@@ -17,7 +17,10 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (me) return <Navigate to={nextPath(location.search)} replace />;
+  // A guest can sign in to an account they have: what they saved joins it.
+  if (me && !me.isAnonymous) {
+    return <Navigate to={nextPath(location.search)} replace />;
+  }
   if (instance?.needsSetup) return <Navigate to="/register" replace />;
 
   const signedIn = async () => {
@@ -50,6 +53,11 @@ export function LoginPage() {
   return (
     <AuthCard title={`Sign in to ${instance?.name ?? 'openCook'}`}>
       <FormError message={error} />
+      {me?.isAnonymous && (
+        <p className="text-sm text-muted">
+          What you've saved as a guest will be added to your account.
+        </p>
+      )}
       {instance?.demo ? (
         <DemoSignIn
           login={instance.demo}

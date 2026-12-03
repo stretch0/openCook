@@ -70,12 +70,17 @@ function findCook(db: Db, viewer: Viewer, ref: string) {
       id: schema.user.id,
       name: schema.user.name,
       bio: schema.user.bio,
+      isAnonymous: schema.user.isAnonymous,
     })
     .from(schema.user)
     .where(eq(schema.user.id, target.id))
     .get();
-  if (!row) throw notFound('Cook not found');
-  return row;
+  // Guests have no public profile: only they see theirs.
+  if (!row || (row.isAnonymous && row.id !== viewer.userId)) {
+    throw notFound('Cook not found');
+  }
+  const { isAnonymous: _guest, ...cook } = row;
+  return cook;
 }
 
 function isFollowing(db: Db, followerId: string, followeeId: string) {

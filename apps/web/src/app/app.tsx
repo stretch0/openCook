@@ -14,7 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { claimCache, useCacheOwner } from '../lib/cache';
 import { useListSync } from '../lib/list-sync';
-import { useMe } from '../lib/queries';
+import { useInstance, useMe } from '../lib/queries';
 import { AdminPage } from '../pages/admin';
 import { CollectionPage } from '../pages/collection';
 import { ConnectPage } from '../pages/connect';
@@ -34,8 +34,21 @@ import { RecipesPage } from '../pages/recipes';
 import { RegisterPage } from '../pages/register';
 import { SettingsPage } from '../pages/settings';
 
-function RequireUser({ admin = false }: { admin?: boolean }) {
+/**
+ * Who's using the app. Without a session the main screens still show, empty
+ * until something is saved (which makes a guest: lib/api.ts), unless guests
+ * are off, the instance isn't set up yet, or the page needs someone signed
+ * in (`signIn`): then it's off to sign in, as before.
+ */
+function RequireUser({
+  admin = false,
+  signIn = false,
+}: {
+  admin?: boolean;
+  signIn?: boolean;
+}) {
   const { data: me, isPending, isFetching } = useMe();
+  const { data: instance, isPending: instancePending } = useInstance();
   const location = useLocation();
   // Keeps and sends shopping-list changes made offline, from any page
   // (once: the admin pages sit inside another RequireUser).
@@ -47,14 +60,20 @@ function RequireUser({ admin = false }: { admin?: boolean }) {
   useEffect(() => {
     if (known !== undefined) claimCache(queryClient, known);
   }, [known, queryClient]);
+  // Signed out, on an instance that lets anyone in as a guest: the pages
+  // work without a session, so a refetch of who's signed in needn't hide them.
+  const signedOutOk =
+    !signIn && !!instance?.guestAccess && !instance.needsSetup;
   // Someone else's cached recipes never show, even for a moment.
   // Not signed in by the last answer: wait for a fresh one before sending
   // anyone to sign in.
-  if (isPending || (!me && isFetching)) return <Splash />;
+  if (isPending || (!me && isFetching && !signedOutOk)) return <Splash />;
   if (me && owner !== null && owner !== me.id) {
     return <Splash />;
   }
   if (!me) {
+    if (instancePending) return <Splash />;
+    if (signedOutOk) return <Outlet />;
     // Come back here after signing in, e.g. to accept a household invite.
     const here = location.pathname + location.search;
     return (
@@ -80,10 +99,17 @@ export function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        {/* These need someone signed in. Connecting an assistant needs an
+            account: the page asks guests to sign up. */}
+        <Route element={<RequireUser signIn />}>
+          <Route path="connect" element={<ConnectPage />} />
+          <Route element={<Layout />}>
+            <Route path="join/:code" element={<JoinPage />} />
+          </Route>
+        </Route>
         <Route element={<RequireUser />}>
           {/* Cooking happens on the recipe page now. */}
           <Route path="recipes/:id/cook" element={<CookRedirect />} />
-          <Route path="connect" element={<ConnectPage />} />
           {/* Shopping mode: full screen, without the tabs. */}
           <Route path="list/shop" element={<ShopPage />} />
           <Route path="list/:listId/shop" element={<ShopPage />} />
@@ -98,7 +124,6 @@ export function App() {
             <Route path="list/regulars" element={<RegularsPage />} />
             <Route path="list/:listId" element={<ListPage />} />
             <Route path="list/:listId/regulars" element={<RegularsPage />} />
-            <Route path="join/:code" element={<JoinPage />} />
             <Route path="recipes/new" element={<RecipeEditPage />} />
             <Route path="recipes/:id" element={<RecipePage />} />
             <Route path="recipes/:id/edit" element={<RecipeEditPage />} />

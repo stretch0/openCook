@@ -16,6 +16,7 @@ import {
 } from '../services/collections.js';
 import { HttpError } from '../services/errors.js';
 import { downloadImage } from '../services/images.js';
+import { needsAccount } from '../services/guests.js';
 import { searchPhotos, usePhoto } from '../services/photos.js';
 import { householdOf, householdRecipeIds } from '../services/households.js';
 import { mergeItems, previewItems } from '../services/items.js';
@@ -208,11 +209,20 @@ export const mcpRoutes = (photoFetch?: typeof fetch) =>
         );
       }
       const user = db
-        .select({ units: schema.user.units, timezone: schema.user.timezone })
+        .select({
+          units: schema.user.units,
+          timezone: schema.user.timezone,
+          isAnonymous: schema.user.isAnonymous,
+        })
         .from(schema.user)
         .where(eq(schema.user.id, grant.userId))
         .get();
       if (!user) return c.json({ error: 'Unauthorized' }, 401);
+      // Guests can't make tokens; this keeps it so if one ever had one.
+      if (user.isAnonymous) {
+        const e = needsAccount('connect AI assistants');
+        return c.json({ error: e.message }, e.status);
+      }
       const viewer = {
         userId: grant.userId,
         householdId: householdOf(db, grant.userId),

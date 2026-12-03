@@ -7,6 +7,7 @@ import { InstallButton } from '../components/install-button';
 import { AiAssistants } from '../components/ai-assistants';
 import { HouseholdSettings } from '../components/household-settings';
 import { RecipeTransfer } from '../components/recipe-transfer';
+import { SignUpPrompt } from '../components/sign-up-prompt';
 import { FediverseSettings } from '../components/fediverse-settings';
 import { api } from '../lib/api';
 import { authClient } from '../lib/auth-client';
@@ -30,6 +31,8 @@ export function SettingsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
+  const guest = !!me?.isAnonymous;
+
   const updateMe = useMutation({
     mutationFn: (body: UpdateMe) =>
       api('/me', meSchema, { method: 'PATCH', body: JSON.stringify(body) }),
@@ -41,7 +44,8 @@ export function SettingsPage() {
     const form = new FormData(e.currentTarget);
     updateMe.mutate({
       name: String(form.get('name')),
-      bio: String(form.get('bio') ?? ''),
+      // Guests have no public profile, so no bio.
+      ...(guest ? {} : { bio: String(form.get('bio') ?? '') }),
       units: form.get('units') as UpdateMe['units'],
       timezone: String(form.get('timezone')),
     });
@@ -50,6 +54,14 @@ export function SettingsPage() {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const signOut = async () => {
+    if (
+      guest &&
+      !window.confirm(
+        "You're a guest: once you sign out, what you've saved is gone. Sign out anyway?",
+      )
+    ) {
+      return;
+    }
     setSigningOut(true);
     setSignOutError(null);
     const fallback = "Couldn't sign out. Check your connection and try again.";
@@ -70,11 +82,29 @@ export function SettingsPage() {
     navigate('/login', { replace: true, state: { signedOut: true } });
   };
 
-  if (!me) return null;
+  if (!me) {
+    return (
+      <>
+        <h1 className="sr-only">Settings</h1>
+        <SignedOut />
+        <SignUpPrompt
+          title="AI assistants"
+          action="connect AI assistants like Claude or ChatGPT"
+        />
+        <section className={cx(cardClass(), 'space-y-3')}>
+          <h2 className="font-semibold">This device</h2>
+          <Appearance />
+          <InstallButton />
+        </section>
+      </>
+    );
+  }
 
   return (
     <>
       <h1 className="sr-only">Settings</h1>
+
+      {guest && <GuestAccount />}
 
       <form onSubmit={onSubmit} className={cx(cardClass(), 'space-y-3')}>
         <h2 className="font-semibold">Profile</h2>
@@ -82,27 +112,29 @@ export function SettingsPage() {
           <Label htmlFor="name">Name</Label>
           <Input id="name" name="name" defaultValue={me.name} required />
         </div>
-        <div>
-          <Label htmlFor="bio">About you</Label>
-          <Textarea
-            id="bio"
-            name="bio"
-            rows={2}
-            maxLength={BIO_MAX}
-            placeholder="What do you like to cook?"
-            defaultValue={me.bio ?? ''}
-          />
-          <p className="mt-1 text-sm text-muted">
-            Shown on{' '}
-            <Link
-              className={buttonClass({ variant: 'link' })}
-              to={`/cooks/${me.id}`}
-            >
-              your profile
-            </Link>
-            , with your public recipes.
-          </p>
-        </div>
+        {!guest && (
+          <div>
+            <Label htmlFor="bio">About you</Label>
+            <Textarea
+              id="bio"
+              name="bio"
+              rows={2}
+              maxLength={BIO_MAX}
+              placeholder="What do you like to cook?"
+              defaultValue={me.bio ?? ''}
+            />
+            <p className="mt-1 text-sm text-muted">
+              Shown on{' '}
+              <Link
+                className={buttonClass({ variant: 'link' })}
+                to={`/cooks/${me.id}`}
+              >
+                your profile
+              </Link>
+              , with your public recipes.
+            </p>
+          </div>
+        )}
         <div>
           <Label htmlFor="units">Show amounts in</Label>
           <Select id="units" name="units" defaultValue={me.units}>
@@ -136,13 +168,28 @@ export function SettingsPage() {
 
       <RecipeTransfer />
 
-      <FediverseSettings />
+      {guest ? (
+        <>
+          <SignUpPrompt
+            title="Fediverse"
+            action="share your public recipes on Mastodon and the fediverse"
+          />
+          <SignUpPrompt
+            title="AI assistants"
+            action="connect AI assistants like Claude or ChatGPT"
+          />
+        </>
+      ) : (
+        <>
+          <FediverseSettings />
 
-      <AiAssistants />
+          <AiAssistants />
 
-      <Passkeys />
+          <Passkeys />
 
-      <ChangePassword />
+          <ChangePassword />
+        </>
+      )}
 
       <section className={cx(cardClass(), 'space-y-3')}>
         <h2 className="font-semibold">This device</h2>
@@ -159,6 +206,61 @@ export function SettingsPage() {
         <FormError message={signOutError} />
       </section>
     </>
+  );
+}
+
+/** Not signed in: what saving does, and the ways in. */
+function SignedOut() {
+  return (
+    <section className={cx(cardClass(), 'space-y-3')}>
+      <h2 className="font-semibold">Your account</h2>
+      <p className="text-sm text-muted">
+        You're not signed in. You can still save recipes and use the list: the
+        first thing you save makes you a guest on this device, and you can sign
+        up later to keep it all.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Link
+          to="/login?next=%2Fsettings"
+          className={buttonClass({ variant: 'primary', size: 'sm' })}
+        >
+          Sign in
+        </Link>
+        <Link
+          to="/register?next=%2Fsettings"
+          className={buttonClass({ variant: 'secondary', size: 'sm' })}
+        >
+          Create an account
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function GuestAccount() {
+  return (
+    <section className={cx(cardClass(), 'space-y-3')}>
+      <h2 className="font-semibold">Your account</h2>
+      <p className="text-sm text-muted">
+        You're using openCook as a guest, on this device only. Sign up to keep
+        your recipes, list and plan on any device; or sign in to an account you
+        have and they'll be added to it.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Link
+          to="/register?next=%2Fsettings"
+          className={buttonClass({ variant: 'primary', size: 'sm' })}
+        >
+          Sign up
+        </Link>
+        <Link
+          to="/login?next=%2Fsettings"
+          className={buttonClass({ variant: 'secondary', size: 'sm' })}
+        >
+          Sign in
+        </Link>
+      </div>
+    </section>
   );
 }
 

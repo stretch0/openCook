@@ -35,6 +35,7 @@ import {
   updateRecipeSchema,
 } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
+import { assertAccount } from './guests.js';
 import { imageCredit, imageUrl } from './images.js';
 import { recipeChanged } from './recipe-events.js';
 import { knownItemCheck, resolveItems } from './items.js';
@@ -462,6 +463,17 @@ function writeChildren(
   }
 }
 
+/** Unlisted and public recipes are for accounts, not guests. */
+function assertCanShare(
+  db: Db,
+  viewer: Viewer,
+  visibility: Recipe['visibility'],
+) {
+  if (visibility !== 'private') {
+    assertAccount(db, viewer.userId, 'share recipes by link or in Discover');
+  }
+}
+
 export async function createRecipe(
   db: Db,
   viewer: Viewer,
@@ -476,6 +488,7 @@ export async function createRecipe(
   } = {},
 ): Promise<Recipe> {
   const input = recipeInputSchema.parse(raw);
+  assertCanShare(db, viewer, input.visibility);
   const imageId = await imageFor(db, viewer, input, fetchImage);
   const ingredients = normaliseIngredients(db, viewer, input.ingredients);
   const steps = normaliseSteps(input.steps);
@@ -527,6 +540,7 @@ export async function updateRecipe(
 ): Promise<Recipe> {
   const { expectedRevision, ...input } = updateRecipeSchema.parse(raw);
   const current = loadOwned(db, viewer, id);
+  assertCanShare(db, viewer, input.visibility);
   if (expectedRevision !== undefined && expectedRevision !== current.revision) {
     throw new HttpError(409, 'This recipe was changed since you opened it.', {
       revision: current.revision,
@@ -745,6 +759,7 @@ export function setVisibility(
   visibility: Recipe['visibility'],
 ): Recipe {
   const current = loadOwned(db, viewer, id);
+  assertCanShare(db, viewer, visibility);
   db.update(schema.recipe)
     .set({ visibility, revision: current.revision + 1 })
     .where(eq(schema.recipe.id, id))

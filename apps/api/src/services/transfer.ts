@@ -16,6 +16,7 @@ import {
   OPENCOOK_EXPORT_MANIFEST,
 } from '@opencook/schemas';
 import { HttpError } from './errors.js';
+import { isGuest } from './guests.js';
 import { MAX_UPLOAD_BYTES, imagePath, saveImage } from './images.js';
 import {
   type ImageFetcher,
@@ -237,10 +238,16 @@ async function importOne(
   }
   let created: Awaited<ReturnType<typeof createRecipe>>;
   try {
+    // Guests keep imported recipes private: sharing needs an account.
+    const visibility = isGuest(db, viewer.userId)
+      ? { visibility: 'private' as const }
+      : {};
     created = await createRecipe(
       db,
       viewer,
-      imageId ? { ...recipe, imageId, imageUrl: null } : recipe,
+      imageId
+        ? { ...recipe, ...visibility, imageId, imageUrl: null }
+        : { ...recipe, ...visibility },
       // A restored backup isn't news: don't post it to followers.
       { fetchImage, announce: false },
     );

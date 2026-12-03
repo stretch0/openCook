@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { Recipe } from '@opencook/schemas';
 import { useSetVisibility } from '../lib/recipes';
+import { useMe } from '../lib/queries';
 import { FormError } from './auth-card';
+import { SignUpPrompt } from './sign-up-prompt';
 import { Button, buttonClass, cx, Input, Sheet } from '@opencook/ui';
 
 /** The page anyone can open, signed in or not (served by the API at /r/:id). */
@@ -21,6 +23,7 @@ export function ShareSheet({
   onClose: () => void;
 }) {
   const setVisibility = useSetVisibility(recipe.id);
+  const { data: me } = useMe();
   const [copied, setCopied] = useState(false);
   const link = shareLink(recipe.id);
   const canShare = typeof navigator.share === 'function';
@@ -42,7 +45,13 @@ export function ShareSheet({
           Close
         </Button>
       </div>
-      {recipe.visibility === 'private' ? (
+      {recipe.visibility === 'private' && me?.isAnonymous ? (
+        // Sharing by link or in Discover needs an account.
+        <SignUpPrompt
+          card={false}
+          action="share recipes by link or in Discover"
+        />
+      ) : recipe.visibility === 'private' ? (
         <>
           <p className="text-sm text-muted">
             Only you and your household can see this recipe. To share it, choose

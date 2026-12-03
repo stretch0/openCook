@@ -2,6 +2,7 @@ import { QueryClient, onlineManager } from '@tanstack/react-query';
 import type { AddedListItem, ShoppingList } from '@opencook/schemas';
 import { vi } from 'vitest';
 import { syncMessage } from '../components/sync-status';
+import { setSignedIn } from './api';
 import {
   type ListChange,
   applyChanges,
@@ -139,7 +140,11 @@ const saved = (storage: Storage & { data: Map<string, string> }) =>
   JSON.parse(storage.data.get('opencook:list-changes:u1') ?? '{}')?.clientState
     ?.mutations?.length ?? 0;
 
-beforeEach(() => onlineManager.setOnline(true));
+beforeEach(() => {
+  onlineManager.setOnline(true);
+  // Someone signed in: no guest to make first (see api.spec.ts for that).
+  setSignedIn(true);
+});
 afterEach(() => {
   running.forEach((close) => close());
   running = [];

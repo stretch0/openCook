@@ -96,7 +96,10 @@ describe('profiles', () => {
   it('need signing in, and unknown cooks are not found', async () => {
     const { app, ada } = await cooks();
     expect((await get(app, `/api/cooks/${ada.id}`)).status).toBe(401);
-    expect((await get(app, '/api/cooks/feed')).status).toBe(401);
+    // Signed out, Discover's feed is empty rather than an error.
+    const feed = await get(app, '/api/cooks/feed');
+    expect(feed.status).toBe(200);
+    expect(await feed.json()).toEqual({ recipes: [], next: null });
     expect((await get(app, '/api/cooks/nobody', ada.cookie)).status).toBe(404);
   });
 });

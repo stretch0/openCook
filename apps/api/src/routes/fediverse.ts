@@ -8,7 +8,12 @@ import {
   updateFediverseSchema,
 } from '@opencook/schemas';
 import type { Config } from '../config.js';
-import { type AppEnv, type AuthedEnv, requireUser } from '../context.js';
+import {
+  type AppEnv,
+  type AuthedEnv,
+  requireAccount,
+  requireUser,
+} from '../context.js';
 import { federatedUser } from '../federation/federation.js';
 import { HttpError } from '../services/errors.js';
 import { STYLE, esc, shareUrl } from '../services/public-page.js';
@@ -66,43 +71,50 @@ export const fediverseRoutes = new Hono<AuthedEnv>()
   .get('/', (c) =>
     c.json(settings(c.get('db'), c.get('config'), c.get('user').id)),
   )
-  .put('/', zValidator('json', updateFediverseSchema), (c) => {
-    const db = c.get('db');
-    const userId = c.get('user').id;
-    const { enabled, username } = c.req.valid('json');
-    const current = settings(db, c.get('config'), userId);
-    const wanted = username ?? current.username ?? current.suggestedUsername;
-    if (enabled && current.username !== wanted) {
-      if (usernameTaken(db, wanted, userId)) {
-        throw new HttpError(409, `@${wanted} is taken. Try another name.`);
+  .put(
+    '/',
+    requireAccount('share your recipes on the fediverse'),
+    zValidator('json', updateFediverseSchema),
+    (c) => {
+      const db = c.get('db');
+      const userId = c.get('user').id;
+      const { enabled, username } = c.req.valid('json');
+      const current = settings(db, c.get('config'), userId);
+      const wanted = username ?? current.username ?? current.suggestedUsername;
+      if (enabled && current.username !== wanted) {
+        if (usernameTaken(db, wanted, userId)) {
+          throw new HttpError(409, `@${wanted} is taken. Try another name.`);
+        }
+        // A new name breaks links and follows made with the old one.
+        if (current.username && current.followers > 0) {
+          throw new HttpError(
+            409,
+            'People elsewhere follow your current name, so it can’t change.',
+          );
+        }
       }
-      // A new name breaks links and follows made with the old one.
-      if (current.username && current.followers > 0) {
-        throw new HttpError(
-          409,
-          'People elsewhere follow your current name, so it can’t change.',
-        );
-      }
-    }
-    db.update(schema.user)
-      .set(
-        enabled ? { federated: true, username: wanted } : { federated: false },
-      )
-      .where(eq(schema.user.id, userId))
-      .run();
-    if (!enabled) {
-      // Their followers elsewhere can't see them any more: let them go.
-      db.delete(schema.follow)
-        .where(
-          and(
-            eq(schema.follow.followeeId, userId),
-            isNotNull(schema.follow.followerActorUri),
-          ),
+      db.update(schema.user)
+        .set(
+          enabled
+            ? { federated: true, username: wanted }
+            : { federated: false },
         )
+        .where(eq(schema.user.id, userId))
         .run();
-    }
-    return c.json(settings(db, c.get('config'), userId));
-  });
+      if (!enabled) {
+        // Their followers elsewhere can't see them any more: let them go.
+        db.delete(schema.follow)
+          .where(
+            and(
+              eq(schema.follow.followeeId, userId),
+              isNotNull(schema.follow.followerActorUri),
+            ),
+          )
+          .run();
+      }
+      return c.json(settings(db, c.get('config'), userId));
+    },
+  );
 
 /**
  * /@username: a cook's public page, which Mastodon links to; and the actor

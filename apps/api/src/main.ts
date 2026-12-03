@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { createAuth } from './auth.js';
 import { resetDemo, scheduleDemoReset } from './demo/reset.js';
 import { loadConfig } from './config.js';
+import { scheduleGuestCleanup } from './services/guests.js';
 import { seedCatalogue } from './services/items.js';
 import { tidyIngredients } from './services/tidy.js';
 import { version } from './version.js';
@@ -34,6 +35,10 @@ if (config.demo) {
   );
 }
 
+// Guests who saved nothing, or stopped coming back (services/guests.ts).
+// Runs even with guest access off, for guests made while it was on.
+const stopGuestCleanup = scheduleGuestCleanup(db);
+
 const auth = createAuth(db, config);
 const app = createApp({ db, auth, config });
 
@@ -46,6 +51,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     stopDemo?.();
+    stopGuestCleanup();
     server.close();
     db.$client.close();
     process.exit(0);

@@ -3,6 +3,7 @@ import type { HouseholdInvite } from '@opencook/schemas';
 import { useMe } from '../lib/queries';
 import { createHouseholdInvite, useHousehold } from '../lib/shopping';
 import { FormError } from './auth-card';
+import { SignUpPrompt } from './sign-up-prompt';
 import { Button, Sheet } from '@opencook/ui';
 
 const HINT_KEY = 'opencook:share-hint-dismissed';
@@ -84,8 +85,11 @@ export function InviteSheet({ onClose }: { onClose: () => void }) {
   const [invite, setInvite] = useState<HouseholdInvite | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Inviting needs an account: guests are asked to sign up instead.
+  const account = !!me && !me.isAnonymous;
 
   useEffect(() => {
+    if (!account) return;
     let live = true;
     createHouseholdInvite().then(
       (i) => live && setInvite(i),
@@ -96,7 +100,7 @@ export function InviteSheet({ onClose }: { onClose: () => void }) {
     return () => {
       live = false;
     };
-  }, []);
+  }, [account]);
 
   const link = invite ? `${window.location.origin}/join/${invite.code}` : null;
   const copy = async () => {
@@ -120,6 +124,20 @@ export function InviteSheet({ onClose }: { onClose: () => void }) {
       /* cancelled */
     }
   };
+
+  if (me && !account) {
+    return (
+      <Sheet label="Invite someone" onClose={onClose}>
+        <div className="space-y-3">
+          <h2 className="text-lg font-semibold">Invite someone</h2>
+          <SignUpPrompt
+            card={false}
+            action="invite people to share your list and plan"
+          />
+        </div>
+      </Sheet>
+    );
+  }
 
   return (
     <Sheet label="Invite someone" onClose={onClose}>

@@ -2,6 +2,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import type { Query, QueryClient } from '@tanstack/react-query';
 import type { PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
+import { setSignedIn } from './api';
 import { forgetShopTicks } from './shop-ticks';
 
 /**
@@ -116,6 +117,7 @@ export function claimCache(queryClient: QueryClient, userId: string | null) {
 
 /** Signing out: nothing of theirs stays on the device. */
 export async function forgetCache(queryClient: QueryClient) {
+  setSignedIn(false);
   queryClient.clear();
   forgetShopTicks();
   try {

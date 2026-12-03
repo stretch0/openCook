@@ -9,6 +9,7 @@ import {
 } from '../lib/shopping';
 import { FormError } from './auth-card';
 import { inviteMessage } from './invite-sheet';
+import { SignUpPrompt } from './sign-up-prompt';
 import { Button, cardClass, cx, Input } from '@opencook/ui';
 
 /** Who shares your shopping list, and inviting someone to. */
@@ -102,6 +103,8 @@ export function HouseholdSettings() {
             Share link
           </Button>
         </div>
+      ) : me?.isAnonymous ? (
+        <SignUpPrompt card={false} action="invite people to your household" />
       ) : (
         <Button variant="secondary" onClick={makeInvite}>
           Invite someone

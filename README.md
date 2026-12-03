@@ -41,6 +41,7 @@ It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.i
 - **Share and copy.** Share a recipe by link with anyone, no account needed: they get a clean page that scales, prints well, shows a preview in chats, and can be imported into any recipe app (another openCook included). Make recipes public to list them in Discover, follow other cooks for a feed of their new public recipes, follow cooks on other openCook servers by their handle (their recipes arrive in full, scale on your server and copy into your book), let people on Mastodon and the fediverse follow you (`@you@your-server`) and see your public recipes in their timelines, and copy someone's to make your own variation (it remembers where it came from).
 - **Take your recipes with you.** Download them all, with photos, notes and cooking history, as one file, and import from openCook, Paprika, Mealie or any JSON of schema.org recipes.
 - **AI assistants over MCP.** Search, read (scaled), save, edit, note and import recipes; organise collections, follow cooks; read and change the shopping list, meal plan and pantry ("plan dinners for this week from my recipes, then put what we need on the list"). Press **Add to Claude** or **Add to ChatGPT** in Settings and sign in; you choose what it may do and can disconnect it any time. See [docs/MCP.md](docs/MCP.md).
+- **Try it without signing up.** Anyone can open openCook and start saving recipes, list items and plans straight away, as a guest. Sign up later and keep everything; sign in to an account you already have and what you saved as a guest is added to it. Connecting AI assistants, sharing recipes publicly, the fediverse and household invites need an account.
 - Passkeys or passwords, invite-only sign-up, light and dark themes, works offline for recipes you've opened.
 
 **Coming next:** likes and replies between servers. See [ROADMAP.md](ROADMAP.md) for more.
@@ -62,6 +63,8 @@ docker compose up -d
 Open the URL. The first account you create becomes the admin. Everything is stored in `./data` (see [Backups](#backups)).
 
 No server of your own? [docs/FLY.md](docs/FLY.md) runs it on Fly.io for a few dollars a month.
+
+Anyone who opens your openCook can use it as a guest, without signing up, until they choose to. Guests nobody uses are deleted: after a day if they saved nothing, after 90 days otherwise. Set `GUEST_ACCESS=false` to turn this off. It's off already with `INVITE_ONLY=true`.
 
 Passkeys need HTTPS (or `localhost`), so put openCook behind a reverse proxy such as Caddy or Traefik for anything beyond local use. When you do, set `TRUST_PROXY=true`. All settings are listed in [.env.example](.env.example). To run a public demo with sample data instead, see [docs/DEMO.md](docs/DEMO.md).
 

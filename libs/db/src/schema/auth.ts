@@ -36,6 +36,14 @@ export const user = sqliteTable('user', {
   username: text('username').unique(),
   /** Whether people on other servers (Mastodon…) may follow them. */
   federated: integer('federated', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * A guest: made the first time someone saves something without an
+   * account (Better Auth's anonymous plugin). Signing up turns it into a
+   * full account in place, keeping the id.
+   */
+  isAnonymous: integer('is_anonymous', { mode: 'boolean' })
+    .notNull()
+    .default(false),
   ...timestamps,
 });
 

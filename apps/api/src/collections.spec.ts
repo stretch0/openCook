@@ -249,7 +249,14 @@ describe('collections', () => {
 
   it('needs a name and a signed-in user', async () => {
     const { app } = setup();
-    expect((await get(app, '/api/collections')).status).toBe(401);
+    // Signed out, the screen shows none; making one needs a session.
+    const none = await get(app, '/api/collections');
+    expect(none.status).toBe(200);
+    expect(await none.json()).toEqual([]);
+    expect(
+      (await send(app, '', 'POST', '/api/collections', { name: 'Soups' }))
+        .status,
+    ).toBe(401);
     const { cookie } = await signUp(app, 'cook@example.com');
     expect(
       (await send(app, cookie, 'POST', '/api/collections', { name: '  ' }))

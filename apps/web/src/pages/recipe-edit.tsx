@@ -18,6 +18,7 @@ import { FormError } from '../components/auth-card';
 import { PhotoChoices, PhotoSearchSheet } from '../components/photo-search';
 import { BackLink } from '../components/back-link';
 import { ApiError } from '../lib/api';
+import { useMe } from '../lib/queries';
 import {
   importRecipe,
   useItemPreview,
@@ -208,6 +209,9 @@ function RecipeForm({
   const id = previous?.id;
   const navigate = useNavigate();
   const save = useSaveRecipe(id);
+  const { data: me } = useMe();
+  // Sharing by link or in Discover needs an account.
+  const canShare = !!me && !me.isAnonymous;
   const [draft, setDraft] = useState<Draft>(initial);
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
@@ -367,11 +371,18 @@ function RecipeForm({
               onChange={(e) => set('visibility', e.target.value as Visibility)}
             >
               <option value="private">Only me</option>
-              <option value="unlisted">
+              <option value="unlisted" disabled={!canShare}>
                 Anyone with the link (no account needed)
               </option>
-              <option value="public">Anyone, and listed in Discover</option>
+              <option value="public" disabled={!canShare}>
+                Anyone, and listed in Discover
+              </option>
             </Select>
+            {!canShare && (
+              <p className="mt-1 text-sm text-muted">
+                Sign up to share recipes by link or in Discover.
+              </p>
+            )}
           </Field>
           <Field label="Source" id="sourceUrl">
             <Input

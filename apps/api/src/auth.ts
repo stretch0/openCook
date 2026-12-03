@@ -1,19 +1,38 @@
 import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError } from 'better-auth/api';
-import { and, count, eq, gt, isNull, or } from 'drizzle-orm';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { anonymous } from 'better-auth/plugins';
 import { type Db, schema } from '@opencook/db';
 import type { Config } from './config.js';
+import { HttpError } from './services/errors.js';
+import {
+  GUEST_EMAIL_DOMAIN,
+  GUEST_NAME,
+  accountCount,
+  mergeGuestInto,
+} from './services/guests.js';
 import { createHousehold } from './services/households.js';
+import {
+  findUsableInvite,
+  inviteCodeFrom,
+  markInviteUsed,
+} from './services/invites.js';
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/** How many guests one address can start, per hour. */
+export const GUESTS_PER_HOUR = 20;
 
 export function createAuth(
   db: Db,
   config: Config,
-  /** Off in tests, which sign up several people at once. */
-  { rateLimit = true } = {},
+  {
+    /** Off in tests, which sign up several people at once. */
+    rateLimit = true,
+    /** On even outside production; for testing the limits. */
+    forceRateLimit = false,
+  } = {},
 ) {
   return betterAuth({
     appName: config.instanceName,
@@ -32,7 +51,14 @@ export function createAuth(
       },
     }),
     emailAndPassword: { enabled: config.passwordLogin },
-    ...(rateLimit ? {} : { rateLimit: { enabled: false } }),
+    rateLimit: rateLimit
+      ? {
+          ...(forceRateLimit ? { enabled: true } : {}),
+          customRules: {
+            '/sign-in/anonymous': { window: 60 * 60, max: GUESTS_PER_HOUR },
+          },
+        }
+      : { enabled: false },
     // The app sets X-Forwarded-For itself unless TRUST_PROXY is on (see app.ts).
     advanced: { ipAddress: { ipAddressHeaders: ['x-forwarded-for'] } },
     plugins: [
@@ -41,7 +67,35 @@ export function createAuth(
         rpName: config.instanceName,
         origin: config.trustedOrigins,
       }),
+      // Guests (services/guests.ts). The web app signs someone in as a
+      // guest the first time they save something without an account.
+      anonymous({
+        emailDomainName: GUEST_EMAIL_DOMAIN,
+        generateName: () => GUEST_NAME,
+        // A guest signed in to an account they already had: what they made
+        // as a guest moves to it, then the plugin deletes the guest.
+        onLinkAccount: ({ anonymousUser, newUser }) => {
+          if (newUser.user.isAnonymous) return;
+          mergeGuestInto(db, anonymousUser.user.id, newUser.user.id);
+        },
+      }),
     ],
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== '/sign-in/anonymous') return;
+        if (!config.guestAccess) {
+          throw new APIError('FORBIDDEN', {
+            message: 'Sign in or create an account to save things here.',
+          });
+        }
+        // The first account is the admin's, made on purpose.
+        if (accountCount(db) === 0) {
+          throw new APIError('FORBIDDEN', {
+            message: 'This openCook has not been set up yet.',
+          });
+        }
+      }),
+    },
     user: {
       additionalFields: {
         role: { type: 'string', input: false, defaultValue: 'member' },
@@ -53,11 +107,12 @@ export function createAuth(
       user: {
         create: {
           before: async (user, ctx) => {
-            const [{ users }] = db
-              .select({ users: count() })
-              .from(schema.user)
-              .all();
-            if (users === 0) {
+            // Guests are never admins and need no invite; signing up later
+            // is where those are checked (upgradeGuest).
+            if ((user as { isAnonymous?: boolean }).isAnonymous) {
+              return { data: { ...user, role: 'member' } };
+            }
+            if (accountCount(db) === 0) {
               return {
                 data: {
                   ...user,
@@ -66,20 +121,21 @@ export function createAuth(
               };
             }
             if (config.inviteOnly) {
-              findUsableInvite(db, inviteCodeFrom(ctx?.body), user.email);
+              try {
+                findUsableInvite(db, inviteCodeFrom(ctx?.body), user.email);
+              } catch (e) {
+                if (e instanceof HttpError) {
+                  throw new APIError('FORBIDDEN', { message: e.message });
+                }
+                throw e;
+              }
             }
             return { data: { ...user, role: 'member' } };
           },
           after: async (user, ctx) => {
             createHousehold(db, user.id);
             const code = inviteCodeFrom(ctx?.body);
-            if (!code) return;
-            db.update(schema.invite)
-              .set({ usedBy: user.id, usedAt: new Date() })
-              .where(
-                and(eq(schema.invite.code, code), isNull(schema.invite.usedAt)),
-              )
-              .run();
+            if (code) markInviteUsed(db, code, user.id);
           },
         },
       },
@@ -87,35 +143,12 @@ export function createAuth(
   });
 }
 
-function inviteCodeFrom(body: unknown): string | undefined {
-  if (body && typeof body === 'object' && 'inviteCode' in body) {
-    const code = (body as { inviteCode: unknown }).inviteCode;
-    return typeof code === 'string' && code ? code : undefined;
-  }
-  return undefined;
-}
-
-function findUsableInvite(db: Db, code: string | undefined, email: string) {
-  const invite = code
-    ? db
-        .select()
-        .from(schema.invite)
-        .where(
-          and(
-            eq(schema.invite.code, code),
-            isNull(schema.invite.usedAt),
-            or(
-              isNull(schema.invite.expiresAt),
-              gt(schema.invite.expiresAt, new Date()),
-            ),
-          ),
-        )
-        .get()
-    : undefined;
-  if (!invite || (invite.email && invite.email !== email.toLowerCase())) {
-    throw new APIError('FORBIDDEN', {
-      message: 'A valid invite code is needed to join this instance.',
-    });
-  }
-  return invite;
+/** Better Auth's own password hashing, for upgrading a guest in place. */
+export async function passwordHasher(auth: Auth) {
+  const ctx = await auth.$context;
+  return {
+    hash: (password: string) => ctx.password.hash(password),
+    minLength: ctx.password.config.minPasswordLength,
+    maxLength: ctx.password.config.maxPasswordLength,
+  };
 }

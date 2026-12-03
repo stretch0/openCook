@@ -19,7 +19,6 @@ import { Button, buttonClass, cardClass, cx, Input } from '@opencook/ui';
 
 /** The signed-in cook's own recipes: search, and filter by meal, main ingredient, diet and time. */
 export function RecipesPage() {
-  const { data: me } = useMe();
   const [params, setParams] = useSearchParams();
   const filters = filtersFromParams(params);
   const active = filterCount(filters);
@@ -46,7 +45,6 @@ export function RecipesPage() {
   const setFilters = (next: Filters) =>
     setParams(filtersToParams(params, next), { replace: true });
 
-  if (!me) return null;
   const list = recipes.data ?? [];
 
   return (

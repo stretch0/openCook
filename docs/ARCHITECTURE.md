@@ -75,6 +75,49 @@ Matching (`matchItem`, `resolveItems`) looks for an exact key or alias, househol
 - Everyone is in exactly one household (`household`, `household_member`); it's created with the account. Items, shopping lists and purchases belong to the household; recipes stay with their owner.
 - `household_invite` is a single-use link valid for 7 days. Joining moves you across: whatever was still to buy on your old ongoing list is added to the new one (`carryOverList`), your recipes' ingredients are re-linked to items the new household can see (`relinkRecipeItems`), and a household left empty is deleted. Leaving gives you a fresh household of your own.
 
+## Guests
+
+People can use openCook without signing up. Everything lives in `apps/api/src/services/guests.ts`.
+
+- **What a guest is.** A guest is a real user, made with Better Auth's anonymous plugin. The row has `user.is_anonymous` set, the name "Guest" and an email on `guest.opencook.invalid`, a domain that can't receive mail. A guest gets a household like anyone else, so every service works unchanged.
+- **Made on the first save, not on opening the app.** Nobody becomes a guest by looking around. All of this happens in `api()` in `apps/web/src/lib/api.ts`:
+  - The first non-GET request with no session waits for one shared `signIn.anonymous()` promise, then sends. Changes sent at the same moment share the same guest.
+  - Reads, and `readOnly` POSTs such as the item preview, never create a guest.
+  - Offline list changes wait in their queue. TanStack pauses mutations offline, so no guest is created without signal.
+  - Live list updates (SSE) only open once there is a session.
+  - When the guest is made, every query is invalidated and refetched as them.
+- **Signed-out reads.** `routes/signed-out.ts` answers the main screens' GETs for a request with no session. These are recipes (Discover still shows public recipes), facets, collections, the feed, lists, the ongoing list, plan, pantry, purchases, shops, sections, aisles and items. The answers are what a new user would see, using an empty viewer. Everything else still goes through `requireUser` and returns 401. The web app lets a signed-out visitor into the pages when `/api/instance` says `guestAccess`. The header shows "Sign in", and guests see a bar asking them to sign up.
+- **Signing up upgrades the guest in place** (`POST /api/me/upgrade` → `upgradeGuest`). The same user row gets the name and email. A `credential` account is added, with the password hashed by Better Auth's own `password.hash`, so signing in with it works. Then `is_anonymous` is set to false. If they sign up with a passkey added as a guest, only the flag changes. The id never changes, so nothing has to move, and the household's "Guest’s kitchen" is renamed.
+  - _Why not Better Auth's own sign-up?_ The anonymous plugin's sign-up makes a _new_ user and calls `onLinkAccount` to move data from the guest. That would run the whole merge for every guest who signs up, the common case. A before hook on `/sign-up/email` would have to replace Better Auth's handler and fake its response. An explicit endpoint is simple, testable, checks invites and email clashes the same way sign-up does, and covers the passkey-only case. If a guest does call `/sign-up/email`, it still works: the new user gets the guest's things through the merge below.
+- **Signing in to an existing account merges** (`onLinkAccount` → `mergeGuestInto`, one transaction). Then the plugin deletes the guest. Every column that points at a user:
+
+  | Column                                                                                             | In the merge                                                              |
+  | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+  | `recipe.owner_id`, `image.owner_id`, `cook_log.user_id`                                            | moved                                                                     |
+  | `recipe_note.user_id`                                                                              | moved; the account's note wins on the same recipe                         |
+  | `collection.owner_id`                                                                              | moved; a collection with the same name gets the guest's recipes, appended |
+  | `follow.follower_id`, `follow.followee_id`                                                         | moved; dropped if already following, or if it would be a self-follow      |
+  | `shopping_list_item.added_by` / `checked_by`, `purchase_event.user_id`, `meal_plan_entry.added_by` | moved                                                                     |
+  | `shop_choice.user_id`                                                                              | moved, unless the account already picked a shop                           |
+  | `idempotency_key.user_id`                                                                          | moved; the account's key wins                                             |
+  | `passkey.user_id`                                                                                  | moved, so a passkey added as a guest still signs in                       |
+  | `invite.created_by` / `used_by`, `household_invite.created_by` / `used_by`                         | moved                                                                     |
+  | `household_member.user_id`                                                                         | the guest's membership is removed                                         |
+  | `session`, `account`, `api_token`, `oauth_code`, `oauth_grant`, `actor_key` (`user_id`)            | deleted with the guest; guests can't have tokens, grants or keys          |
+
+  When the guest was the only member of their household, its contents move to the account's household. That covers list lines (onto the account's ongoing list), named lists, purchases, plan entries, pantry, item preferences, sections, shops and household items. An item with the same normal key as one of the account's becomes that item, and everything pointing at it is re-linked. Where pantry or preference rows clash, the account's row is kept. A household the guest shared with others stays with those people, and the guest's recipes are re-linked to the account's household's items.
+
+- **Needs an account.** `needsAccount(action)` returns a 403 saying "Sign up to …". Routes use it through the `requireAccount` middleware, and services through `assertAccount`. It covers:
+  - API tokens, `/mcp`, and the OAuth consent API (`/connect`)
+  - fediverse opt-in, and a profile bio (a public profile)
+  - unlisted or public recipes; imports by guests are made private
+  - household invites
+
+  A guest's profile is a 404 to everyone else. The web app shows `SignUpPrompt` in place of each of these.
+
+- **Settings.** `GUEST_ACCESS` defaults to on, and to off when `INVITE_ONLY` is set. Demo mode always turns it off. There are no guests before the admin account exists. Creating a guest is limited to 20 an hour per address (`rateLimit.customRules`, Better Auth's in-memory store, active in production).
+- **Cleanup.** `scheduleGuestCleanup` runs at startup and then hourly. It deletes guests over a day old who saved nothing, and any guest unused for 90 days, judged by their latest session. Sharing a household with others counts as having saved something. Better Auth sessions last 7 days, so a guest who doesn't come back within a week has in practice lost their things before then. Photo files of deleted guests stay on disk.
+
 ## Shopping lists
 
 - `shopping_list`: one `ongoing` list per household (made when first needed; can't be deleted) plus any `named` lists. The API accepts `ongoing` in place of its id.
@@ -182,11 +225,12 @@ See [MCP.md](MCP.md) for connecting an assistant.
 
 - Vitest everywhere; `*.spec.ts` next to the code.
 - API tests run `createApp` against an in-memory database (`apps/api/src/test-utils.ts`). The MCP tests connect the real MCP client to the app through `app.request`.
+- `apps/api/src/routes.spec.ts` lists every Hono route (`app.routes`) and calls each one with no session. A mutating route must answer 401 (or be on its list of public routes), never 500, and must write no rows. Every GET must avoid a 500 and write nothing, and the main screens' GETs must answer 200. A new route is covered automatically. `guests.spec.ts` covers guests, upgrading, and the merge, with one test per area.
 - End to end (`apps/web-e2e`), with [playwright-bdd](https://vitalets.github.io/playwright-bdd/):
   - **Requirements:** feature files in `features/`, one EARS rule per requirement with the scenarios that prove it. People own them; see `features/README.md`.
   - **Steps:** step definitions in `steps/`, code that finds things by role and label.
   - **Running:** `bddgen` turns both into Playwright tests, which run against the production bundle with a fresh `DATA_DIR` on port 3100 (or `E2E_PORT`). `0-first-run.feature` runs first and sets up the admin.
-  - **Accounts:** every other scenario signs up a fresh cook through the API and seeds what it needs from there. The test server runs with `TRUST_PROXY=true`, and each sign-up comes from a made-up `X-Forwarded-For`, so the per-address sign-up limit doesn't slow the run.
+  - **Accounts:** every other scenario signs up a fresh cook through the API and seeds what it needs from there. `guests.feature` starts signed out instead, and becomes a guest in the browser. The test server runs with `TRUST_PROXY=true`, and each sign-up comes from a made-up `X-Forwarded-For`, so the per-address sign-up limit doesn't slow the run.
   - **Accessibility:** `accessibility.feature` runs axe (WCAG 2.2 AA) on the main screens in light and dark.
   - **Checks:** `nx run web-e2e:check` checks the rules' form, each scenario's source tag and `features.lock`.
   - **The guard:** a Claude Code hook (`.claude/hooks/guard-features.mjs`) puts back any agent edit to an existing feature file or the lock.

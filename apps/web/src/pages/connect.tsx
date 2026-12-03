@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { z } from 'zod';
 import type { TokenScope } from '@opencook/schemas';
 import { AuthCard, FormError } from '../components/auth-card';
+import { SignUpPrompt } from '../components/sign-up-prompt';
 import { SCOPE_LABELS } from '../components/ai-assistants';
 import { api } from '../lib/api';
 import { useMe } from '../lib/queries';
@@ -33,10 +34,13 @@ export function ConnectPage() {
   const { search } = useLocation();
   const { data: me } = useMe();
   const params = Object.fromEntries(new URLSearchParams(search));
+  // Connecting an assistant needs an account, not a guest.
+  const guest = !!me?.isAnonymous;
   const request = useQuery({
     queryKey: ['oauth-request', search],
     queryFn: () => api(`/oauth/request${search}`, requestSchema),
     retry: false,
+    enabled: !guest,
   });
   const [unticked, setUnticked] = useState<Set<string>>(new Set());
   const decide = useMutation({
@@ -54,6 +58,17 @@ export function ConnectPage() {
     // Back to the app, with a code or a "no".
     onSuccess: ({ redirectTo }) => window.location.assign(redirectTo),
   });
+
+  if (guest) {
+    return (
+      <AuthCard title="Sign up to connect an AI assistant">
+        <SignUpPrompt
+          card={false}
+          action="connect AI assistants like Claude or ChatGPT"
+        />
+      </AuthCard>
+    );
+  }
 
   if (request.data && 'redirectTo' in request.data) {
     window.location.assign(request.data.redirectTo);

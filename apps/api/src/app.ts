@@ -37,6 +37,7 @@ import { DbKvStore, DbMessageQueue } from './federation/store.js';
 import { fediverseRoutes, profilePageRoutes } from './routes/fediverse.js';
 import { remoteRoutes } from './routes/remote.js';
 import { sharedRecipeRoutes } from './routes/shared.js';
+import { signedOutReads } from './routes/signed-out.js';
 import { instanceRoutes } from './routes/instance.js';
 import { itemRoutes } from './routes/items.js';
 import { mcpRoutes } from './routes/mcp.js';
@@ -95,6 +96,7 @@ export function createApp({
     c.set('user', session?.user ?? null);
     c.set('db', db);
     c.set('config', config);
+    c.set('auth', auth);
     await next();
   });
   for (const path of [
@@ -109,6 +111,7 @@ export function createApp({
       c.set('user', null);
       c.set('db', db);
       c.set('config', config);
+      c.set('auth', auth);
       await next();
     });
   }
@@ -117,6 +120,8 @@ export function createApp({
     app.use('/api/*', demoLimits);
     app.use('/oauth/*', demoLimits);
   }
+  // Before anyone has an account or a guest: empty screens, not 401s.
+  app.use('/api/*', signedOutReads);
 
   app.onError((err, c) => {
     if (err instanceof HttpError) {
