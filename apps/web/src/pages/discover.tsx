@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FollowElsewhere } from '../components/follow-elsewhere';
+import { FindCooks } from '../components/find-cooks';
 import { useSearchParams } from 'react-router-dom';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
@@ -85,7 +85,7 @@ function Following() {
       <p className="text-sm text-muted">
         New recipes from cooks you follow, newest first.
       </p>
-      <FollowElsewhere />
+      <FindCooks />
       {feed.isPending ? (
         <p className="text-muted">Loading…</p>
       ) : feed.isError ? (
@@ -108,8 +108,8 @@ function Following() {
         </div>
       ) : (
         <p className="text-muted">
-          Nothing here yet. Tap a cook's name on a recipe to see their profile
-          and follow them.
+          Nothing here yet. Find someone to follow above, or tap a cook's name
+          on a recipe to see their profile.
         </p>
       )}
     </>

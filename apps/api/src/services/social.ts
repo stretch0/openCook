@@ -1,8 +1,21 @@
-import { type SQL, and, count, desc, eq, lt, or } from 'drizzle-orm';
+import {
+  type SQL,
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { type Db, schema } from '@opencook/db';
 import { feedCursor, parseCookRef, parseFeedCursor } from '@opencook/domain';
 import {
   type Cook,
+  type CookMatch,
   type CookProfile,
   type FeedPage,
   type FeedQuery,
@@ -108,6 +121,83 @@ function followingCount(db: Db, userId: string) {
     .where(and(eq(schema.follow.followerId, userId), accepted))
     .all();
   return row?.n ?? 0;
+}
+
+/** `%` and `_` typed into a search mean themselves. */
+function likeAny(text: string) {
+  return `%${text.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/**
+ * Cooks on this server whose name or username has every word typed ("dan
+ * lop" finds Danica Lopez). "@dan" and "@dan@this-server" look for that
+ * username. Anyone signed in here can find anyone here, as they can on the
+ * recipes and profiles they open; only public recipes are ever counted.
+ */
+export function searchCooks(
+  db: Db,
+  viewer: Viewer,
+  q: string,
+  localHost: string,
+): CookMatch[] {
+  let text = q.trim();
+  const handle = text.match(/^@?([^@\s]+)@([^@\s]+)$/);
+  if (handle && handle[2].toLowerCase() === localHost.toLowerCase()) {
+    text = handle[1];
+  }
+  text = text.replace(/^@/, '');
+  const words = text.split(/\s+/).filter(Boolean).slice(0, 5);
+  if (!words.length) return [];
+  const rows = db
+    .select({
+      id: schema.user.id,
+      name: schema.user.name,
+      bio: schema.user.bio,
+      username: schema.user.username,
+    })
+    .from(schema.user)
+    .where(
+      and(
+        ne(schema.user.id, viewer.userId),
+        ...words.map(
+          (w) =>
+            sql`(lower(${schema.user.name}) like ${likeAny(w)} escape '\\' or lower(coalesce(${schema.user.username}, '')) like ${likeAny(w)} escape '\\')`,
+        ),
+      ),
+    )
+    .orderBy(asc(schema.user.name))
+    .limit(20)
+    .all();
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const recipes = new Map(
+    db
+      .select({ id: schema.recipe.ownerId, n: count() })
+      .from(schema.recipe)
+      .where(and(inArray(schema.recipe.ownerId, ids), isPublic))
+      .groupBy(schema.recipe.ownerId)
+      .all()
+      .map((r) => [r.id, r.n]),
+  );
+  const followed = new Set(
+    db
+      .select({ id: schema.follow.followeeId })
+      .from(schema.follow)
+      .where(
+        and(
+          eq(schema.follow.followerId, viewer.userId),
+          inArray(schema.follow.followeeId, ids),
+          accepted,
+        ),
+      )
+      .all()
+      .map((r) => r.id),
+  );
+  return rows.map((r) => ({
+    ...r,
+    publicRecipes: recipes.get(r.id) ?? 0,
+    followedByMe: followed.has(r.id),
+  }));
 }
 
 /** A cook's profile: who they are, follow counts and their public recipes. */

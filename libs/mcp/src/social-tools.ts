@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type {
+  CookMatch,
   CookProfile,
   FeedPage,
   FeedQuery,
@@ -14,6 +15,7 @@ import type {
 export type SocialServices = {
   getFeed(query: FeedQuery): FeedPage;
   getCook(id: string): CookProfile;
+  findCooks(q: string): CookMatch[];
   followCook(id: string): FollowState;
   unfollowCook(id: string): FollowState;
   getRecipe(id: string): Recipe;
@@ -90,6 +92,36 @@ export function registerSocialTools(
             next: page.next,
           };
         }),
+    );
+
+    server.registerTool(
+      'find_cooks',
+      {
+        title: 'Find cooks by name',
+        description:
+          'Cooks on this server whose name (or username) has every word given, e.g. "danica lopez" or "lopez". Use it to get a cook_id for get_cook or follow_cook. People on other servers are found by handle in the app, not here.',
+        inputSchema: {
+          name: z
+            .string()
+            .trim()
+            .min(1)
+            .max(100)
+            .describe('Their name, or part of it.'),
+        },
+        annotations: { readOnlyHint: true },
+      },
+      (args) =>
+        run(() =>
+          s.findCooks(args.name).map((c) => ({
+            id: c.id,
+            url: `${ctx.origin}/cooks/${c.id}`,
+            name: c.name,
+            username: c.username,
+            bio: c.bio,
+            public_recipes: c.publicRecipes,
+            following: c.followedByMe,
+          })),
+        ),
     );
 
     server.registerTool(

@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
+  cookMatchSchema,
   cookProfileSchema,
   cookSchema,
   feedPageSchema,
@@ -18,6 +19,17 @@ export function useCook(id: string | undefined) {
     queryKey: ['cook', id],
     queryFn: () => api(`/cooks/${id}`, cookProfileSchema),
     enabled: !!id,
+  });
+}
+
+/** Cooks on this server by name or username; nothing until there's a query. */
+export function useFindCooks(q: string) {
+  return useQuery({
+    queryKey: ['cooks', 'find', q],
+    queryFn: () =>
+      api(`/cooks?q=${encodeURIComponent(q)}`, z.array(cookMatchSchema)),
+    enabled: q.length > 0,
+    placeholderData: (previous) => previous,
   });
 }
 

@@ -206,6 +206,59 @@ describe('following', () => {
   });
 });
 
+describe('finding cooks here', () => {
+  async function find(app: App, cookie: string, q: string) {
+    const res = await get(app, `/api/cooks?q=${encodeURIComponent(q)}`, cookie);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Body[];
+  }
+
+  it('finds people by any part of their name, and not yourself', async () => {
+    const { app, db, ada, ben } = await cooks();
+    const danica = await person(app, 'dan@example.com', 'Danica Lopez');
+    await person(app, 'dani@example.com', 'Daniel Okafor');
+    await recipe(app, danica.cookie, 'Mole', 'public');
+    await recipe(app, danica.cookie, 'Family stew', 'private');
+    await send(app, ada.cookie, 'PUT', `/api/cooks/${danica.id}/follow`);
+    db.update(schema.user)
+      .set({ username: 'danica' })
+      .where(eq(schema.user.id, danica.id))
+      .run();
+
+    expect((await find(app, ada.cookie, 'dan')).map((c) => c.name)).toEqual([
+      'Danica Lopez',
+      'Daniel Okafor',
+    ]);
+    // Every word has to match, in any order and case.
+    const [found, ...rest] = await find(app, ada.cookie, 'LOPEZ dan');
+    expect(rest).toEqual([]);
+    expect(found).toEqual({
+      id: danica.id,
+      name: 'Danica Lopez',
+      bio: null,
+      username: 'danica',
+      publicRecipes: 1,
+      followedByMe: true,
+    });
+    expect((await find(app, ben.cookie, 'lopez'))[0].followedByMe).toBe(false);
+    // By username, with or without this server's name.
+    for (const q of ['@danica', '@danica@localhost:3000'])
+      expect((await find(app, ben.cookie, q)).map((c) => c.id)).toEqual([
+        danica.id,
+      ]);
+    // Not yourself, and wildcards are just characters.
+    expect(await find(app, danica.cookie, 'danica')).toEqual([]);
+    expect(await find(app, ada.cookie, '%')).toEqual([]);
+    expect(await find(app, ada.cookie, '_')).toEqual([]);
+  });
+
+  it('needs something to search for, and a signed-in cook', async () => {
+    const { app, ada } = await cooks();
+    expect((await get(app, '/api/cooks?q=', ada.cookie)).status).toBe(400);
+    expect((await get(app, '/api/cooks?q=ada', '')).status).toBe(401);
+  });
+});
+
 describe('the feed', () => {
   it("has followed cooks' public recipes, newest first, and nothing else", async () => {
     const { app, db, ada, ben } = await cooks();
@@ -314,6 +367,7 @@ describe('social MCP tools', () => {
     const names = (await reader.listTools()).tools.map((t) => t.name);
     expect(names).toContain('get_feed');
     expect(names).toContain('get_cook');
+    expect(names).toContain('find_cooks');
     expect(names).not.toContain('follow_cook');
 
     const writer = await connect(app, ben.cookie, [
@@ -339,6 +393,25 @@ describe('social MCP tools', () => {
       cook: { id: ada.id, name: 'Ada' },
       url: `http://localhost:3000/recipes/${loaf.id}`,
     });
+
+    expect(
+      data(
+        await reader.callTool({
+          name: 'find_cooks',
+          arguments: { name: 'ad' },
+        }),
+      ),
+    ).toEqual([
+      {
+        id: ada.id,
+        url: `http://localhost:3000/cooks/${ada.id}`,
+        name: 'Ada',
+        username: null,
+        bio: null,
+        public_recipes: 1,
+        following: true,
+      },
+    ]);
 
     const cook = data(
       await reader.callTool({
