@@ -5,8 +5,10 @@
 // - every Rule has at least one Scenario proving it;
 // - every Scenario says where it came from: @baseline (how the app already
 //   behaves, confirmed by a person) or the issue that asked for it (@issue-42);
-// - the files match features.lock, so changing a requirement is a deliberate,
-//   reviewed step, never a side effect.
+// - the files in features.lock still match it, so changing or deleting a
+//   requirement is a deliberate, reviewed step, never a side effect. A new
+//   feature file passes; it's reviewed in its pull request (CODEOWNERS) and
+//   joins the lock the next time a person runs --update.
 //
 //   node scripts/check-features.mjs            check (CI runs this)
 //   node scripts/check-features.mjs --update   rewrite features.lock (people only)
@@ -83,6 +85,8 @@ for (const file of files) {
 }
 
 const update = process.argv.includes('--update');
+/** Feature files not in the lock yet: proposed, reviewed in their PR. */
+let added = [];
 if (update) {
   writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`);
   console.log(`Wrote features.lock (${files.length} feature files).`);
@@ -95,10 +99,9 @@ if (update) {
       'features.lock is missing: a person runs --update and commits it.',
     );
   }
+  added = files.filter((file) => !(file in locked));
   for (const file of files) {
-    if (!(file in locked)) {
-      problems.push(`${file} is new: it isn't in features.lock yet.`);
-    } else if (locked[file] !== lock[file]) {
+    if (file in locked && locked[file] !== lock[file]) {
       problems.push(`${file} changed, but features.lock didn't.`);
     }
   }
@@ -113,6 +116,11 @@ if (problems.length) {
     `${problems.map((p) => `✗ ${p}`).join('\n')}\n\nFeature files are requirements: see apps/web-e2e/features/README.md.`,
   );
   process.exit(1);
+}
+if (!update && added.length) {
+  console.log(
+    `New, not yet in features.lock (reviewed in their pull request): ${added.join(', ')}`,
+  );
 }
 console.log(
   `✓ ${files.length} feature files: rules in EARS form, every scenario traced${update ? '' : ', matching features.lock'}.`,

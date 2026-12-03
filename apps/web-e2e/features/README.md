@@ -4,7 +4,7 @@ The `.feature` files here say what openCook must do, in plain language. They're 
 
 **Feature files are requirements. People own them.**
 
-- **Agents can propose a requirement** by adding a new feature file. A person reviews it, and it doesn't pass CI until a person updates `features.lock`.
+- **Agents can propose a requirement** by adding a new feature file. A person reviews it in the pull request (`CODEOWNERS` asks for a review of `features/`). New files pass CI; a person adds them to `features.lock` with `--update`, after which they're guarded like the rest.
 - **Agents can't edit or delete an existing feature file.** A Claude Code hook (`.claude/hooks/guard-features.mjs`) puts back any change made during a tool call. If a requirement looks wrong, say so; don't change it.
 - **Changing a requirement is a deliberate step.** Edit the file, run `node scripts/check-features.mjs --update` (from `apps/web-e2e`), and commit both. `CODEOWNERS` asks for a review of `features/` and the lock.
 
@@ -32,7 +32,7 @@ Every scenario carries a tag saying where it came from:
 - **`@issue-42`**: the GitHub issue that asked for it.
 - **`@quarantine`** (alongside one of the above): the scenario is flaky. It has an issue, and it doesn't run in CI until that's fixed (`QUARANTINE=1 npx playwright test` runs it). A suite people learn to ignore is worse than none.
 
-`scripts/check-features.mjs` runs in CI (`nx run web-e2e:check`). It fails a rule that isn't EARS or has no scenario, a scenario with no source tag, and any feature file that doesn't match `features.lock`.
+`scripts/check-features.mjs` runs in CI (`nx run web-e2e:check`). It fails a rule that isn't EARS or has no scenario, a scenario with no source tag, and any feature file in `features.lock` that was changed or deleted without updating the lock. New feature files pass, with a note that they aren't locked yet.
 
 ## Running them
 
