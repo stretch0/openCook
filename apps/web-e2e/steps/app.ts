@@ -296,7 +296,7 @@ When(
     await page.getByLabel('Add to list').fill(entry);
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     // Ticked in shopping mode; bought when the shop is finished.
-    await page.getByRole('link', { name: 'Start shopping' }).click();
+    await page.getByRole('link', { name: 'Shop', exact: true }).click();
     await got(page, tick).check();
     await page.getByRole('button', { name: /^Finish shop/ }).click();
     await expect(bought(page, tick)).toHaveCount(0);
@@ -359,7 +359,7 @@ Then('the list shows {string} once', async ({ page }, name: string) => {
 });
 
 When('I tick off {string} and put it back', async ({ page }, name: string) => {
-  await page.getByRole('link', { name: 'Start shopping' }).click();
+  await page.getByRole('link', { name: 'Shop', exact: true }).click();
   await got(page, name).check();
   await got(page, name).uncheck();
   await page.getByRole('link', { name: 'List' }).click();

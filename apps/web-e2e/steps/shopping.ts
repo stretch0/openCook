@@ -72,7 +72,7 @@ Then('Sam sees {string} on the list', async ({ world }, name: string) => {
 When('Sam ticks off {string}', async ({ world }, name: string) => {
   // In shopping mode; it's bought when Sam finishes the shop.
   const page = sam(world);
-  await page.getByRole('link', { name: 'Start shopping' }).click();
+  await page.getByRole('link', { name: 'Shop', exact: true }).click();
   await got(page, name).check();
   await page.getByRole('button', { name: /^Finish shop/ }).click();
   await expect(page.getByText(/Shop done/)).toBeVisible();
@@ -84,7 +84,7 @@ Then('I no longer see {string} on the list', async ({ page }, name: string) => {
 
 Then('I see {string} under recently bought', async ({ page }, text: string) => {
   // What's been bought is under Regulars, with when and how much.
-  await page.getByRole('link', { name: 'Regulars' }).click();
+  await listOption(page, 'Regulars');
   await expect(
     page
       .getByRole('list', { name: 'Regulars' })
@@ -394,7 +394,7 @@ Then('my list has no {string} section', async ({ page }, name: string) => {
 
 When('I start shopping', async ({ page }) => {
   await openList(page);
-  await page.getByRole('link', { name: 'Start shopping' }).click();
+  await page.getByRole('link', { name: 'Shop', exact: true }).click();
 });
 
 const toGet = (page: Page) => page.getByRole('group', { name: 'To get' });
