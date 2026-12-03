@@ -9,9 +9,9 @@ Feature: Sending a shopping list in a message
       Then the message reads:
         """
         Shopping list
-        - 2 x milk
-        - 500 g mince
-        - butter
+        - 2 x Milk
+        - 500 g Mince
+        - Butter
         """
 
   Rule: WHERE a browser can't open the share menu, THE SYSTEM SHALL copy the list so it can be pasted into a message
@@ -25,5 +25,5 @@ Feature: Sending a shopping list in a message
       And what's copied reads:
         """
         Shopping list
-        - 2 x milk
+        - 2 x Milk
         """
