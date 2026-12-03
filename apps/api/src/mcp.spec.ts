@@ -60,6 +60,52 @@ describe('mcp', () => {
     expect(client.getInstructions()).toContain('Search before creating');
   });
 
+  it('says what each ingredient shops as and asks about new names', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const client = await connect(
+      app,
+      await tokenFor(app, cookie, ['recipes:read', 'recipes:write']),
+    );
+    const created = data(
+      await client.callTool({
+        name: 'create_recipe',
+        arguments: {
+          title: 'Ginger rice',
+          servings: 2,
+          ingredients: [
+            { quantity: 1, unit: 'piece', name: 'ginger', note: 'thumb-size' },
+            'Scallions, sliced',
+            'mouthwsh',
+          ],
+        },
+      }),
+    );
+    expect(
+      created.ingredients.map((i: { shops_as: string }) => i.shops_as),
+    ).toEqual(['ginger', 'spring onion', 'mouthwsh']);
+    expect(created.new_items).toMatchObject([
+      { name: 'mouthwsh', did_you_mean: [{ name: 'mouthwash' }] },
+    ]);
+    expect(created.new_items[0].item_id).toEqual(expect.any(String));
+
+    const updated = data(
+      await client.callTool({
+        name: 'update_recipe',
+        arguments: { id: created.id, ingredients: ['2 tbsp mouthwsh'] },
+      }),
+    );
+    // Known now, so nothing to ask about.
+    expect(updated.new_items).toEqual([]);
+    const renamed = data(
+      await client.callTool({
+        name: 'update_recipe',
+        arguments: { id: created.id, title: 'Rice' },
+      }),
+    );
+    expect(renamed.new_items).toBeUndefined();
+  });
+
   it('saves, scales, edits and finds recipes like the app does', async () => {
     const { app } = setup();
     const { cookie } = await signUp(app, 'cook@example.com');

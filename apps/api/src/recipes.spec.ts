@@ -53,6 +53,58 @@ describe('recipes', () => {
     expect(recipe.steps).toHaveLength(2);
   });
 
+  it('saves ingredients by the name you shop for', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const recipe = await createRecipe(app, cookie, {
+      ingredients: [
+        'Thumb-size piece fresh ginger',
+        '1 thumb-sized piece of ginger, grated',
+        'Thinly sliced spring onions and steamed rice',
+      ],
+    });
+    const parts = recipe.ingredients.map((i: Record<string, unknown>) => [
+      i.quantity,
+      i.unit,
+      i.name,
+      i.preparation,
+    ]);
+    expect(parts).toEqual([
+      [1, 'piece', 'fresh ginger', null],
+      [1, 'piece', 'ginger', 'grated'],
+      [null, null, 'spring onions', 'thinly sliced'],
+      [null, null, 'rice', 'steamed'],
+    ]);
+    // Both gingers shop as the same item.
+    expect(recipe.ingredients[0].itemId).toBe(recipe.ingredients[1].itemId);
+    expect(
+      new Set(recipe.ingredients.map((i: { id: string }) => i.id)).size,
+    ).toBe(4);
+  });
+
+  it('previews what names shop as without creating items', async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const preview = await json(
+      await send(app, cookie, 'POST', '/api/items/preview', {
+        names: ['Scallions', 'garlic', 'thumb-size piece gnger'],
+      }),
+    );
+    expect(preview).toMatchObject([
+      { match: 'alias', item: { name: 'spring onion' } },
+      { match: 'exact', item: { name: 'garlic' } },
+      { match: 'new', item: null },
+    ]);
+    const again = await json(
+      await get(
+        app,
+        '/api/items/match?name=thumb-size%20piece%20gnger',
+        cookie,
+      ),
+    );
+    expect(again.match).toBeNull();
+  });
+
   it('lists, searches and filters by tag', async () => {
     const { app } = setup();
     const { cookie } = await signUp(app, 'cook@example.com');

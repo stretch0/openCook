@@ -34,6 +34,9 @@ const DESCRIPTORS = new Set([
   'thinly',
   'peeled',
   'washed',
+  'steamed',
+  'cooked',
+  'boiled',
 ]);
 
 /** Keep these as they are: they end in s but aren't plurals. */
@@ -215,6 +218,9 @@ export function suggestItems(
       if (d <= max) best = Math.min(best, d);
       else if (key.length >= 3 && k.startsWith(key))
         best = Math.min(best, max + 0.5);
+      // "thumb-size piece ginger" → Ginger: a whole item inside a longer name.
+      else if (k.length >= 4 && key.length > k.length && key.includes(k))
+        best = Math.min(best, max + 1 - k.length / key.length);
     }
     if (best < Infinity) {
       scored.push({ c, score: best });

@@ -74,6 +74,19 @@ describe('matchItem', () => {
     });
   });
 
+  it('suggests an item named inside a longer name', () => {
+    const long = matchItem('Thumb-size piece fresh milk', candidates);
+    expect(long.kind === 'new' && long.suggestions[0]?.id).toBe('3');
+    const both = matchItem('spring onions and mouthwash', candidates);
+    expect(
+      both.kind === 'new' && both.suggestions.map((s) => s.id).sort(),
+    ).toEqual(['1', '2']);
+  });
+
+  it('reads steamed rice as rice', () => {
+    expect(normalItemKey('steamed rice')).toBe(normalItemKey('rice'));
+  });
+
   it('computes edit distance', () => {
     expect(editDistance('kitten', 'sitting')).toBe(3);
     expect(editDistance('abc', 'abc')).toBe(0);

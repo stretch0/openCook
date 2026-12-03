@@ -18,7 +18,7 @@ import { HttpError } from '../services/errors.js';
 import { downloadImage } from '../services/images.js';
 import { searchPhotos, usePhoto } from '../services/photos.js';
 import { householdOf, householdRecipeIds } from '../services/households.js';
-import { mergeItems } from '../services/items.js';
+import { mergeItems, previewItems } from '../services/items.js';
 import {
   addRecipeToList,
   addToList,
@@ -128,6 +128,7 @@ function servicesFor(
       checkListItems(db, viewer, id, ids, checked, 'mcp'),
     addRecipeToList: (id, input) => addRecipeToList(db, viewer, id, input),
     purchaseHistory: (input) => purchaseHistory(db, viewer, input),
+    previewItems: (names) => previewItems(db, viewer.householdId, names),
     mergeItems: (from, into) =>
       mergeItems(
         db,

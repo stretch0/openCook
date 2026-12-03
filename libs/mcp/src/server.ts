@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   type MeasurePreference,
   displayAmount,
+  parseIngredientLine,
   servingsFactor,
   scaleStepText,
 } from '@opencook/domain';
@@ -11,6 +12,7 @@ import {
   type CookLogEntry,
   type CookedInput,
   type ImportResult,
+  type ItemPreview,
   type PhotoSearchResult,
   type Recipe,
   type RecipeInput,
@@ -47,6 +49,8 @@ export type OpenCookServices = {
   logCooked(id: string, input: CookedInput): CookLogEntry;
   forkRecipe(id: string): Recipe;
   importFromUrl(url: string): Promise<ImportResult>;
+  /** What names would shop as, without creating items. */
+  previewItems(names: string[]): ItemPreview[];
   /** Photo search (Pexels); absent when the server has no key for it. */
   photos?: {
     search(q: string, page: number): Promise<PhotoSearchResult>;
@@ -73,7 +77,8 @@ export const INSTRUCTIONS = `openCook is the user's self-hosted recipe book.
 
 - Search before creating, so you don't save a recipe the user already has.
 - When the user shares a link, call import_recipe_from_url first. If it finds a recipe, show the user the title and ingredients and save it with create_recipe once they agree. If it finds no structured recipe (often social media posts), read page_text yourself and pass the recipe you find to create_recipe.
-- Ingredients can be plain lines like "200 g butter, softened": openCook parses the amount, unit and preparation, so amounts scale when the user changes servings. Write one ingredient per line with its amount first.
+- Save ingredients as objects: quantity, unit, name, preparation and note. The name is the base thing you'd buy, the same way every time ("ginger", not "thumb-size piece fresh ginger"; "spring onions", not "thinly sliced spring onions"), so the shopping list adds them up. Size and form go in note ("thumb-size") and preparation ("grated", "thinly sliced"). Use one ingredient per thing: "salt and pepper" is two. Plain lines like "200 g butter, softened" also work.
+- After saving, each ingredient shows shops_as, the shopping item it counts as. new_items lists names openCook hadn't seen; when one has did_you_mean, ask the user whether it's the same thing and call merge_items if so.
 - Write amounts in steps with units ("add 200 g flour") so they scale too.
 - To share a recipe with someone, give them its share_url. A private recipe has none: ask the user before changing it to unlisted (anyone with the link) with update_recipe.
 - Ask before deleting anything.
@@ -185,7 +190,7 @@ const recipeFields = {
     .max(200)
     .optional()
     .describe(
-      'One per ingredient. Plain lines like "2 cloves garlic, crushed" are best; objects with quantity, unit (g, ml, tsp, tbsp, cup, clove, can…), name and preparation also work.',
+      'One per ingredient, best as objects: {quantity, unit (g, ml, tsp, tbsp, cup, clove, can, piece…), name, preparation, note}. name is the base thing to buy, written the same way every time ("ginger", "spring onions"); size goes in note ("thumb-size"), cutting in preparation ("grated"). Plain lines like "2 cloves garlic, crushed" also work.',
     ),
   steps: z
     .array(stepInputSchema)
@@ -249,6 +254,51 @@ function recipeAsInput(r: Recipe): RecipeInput {
       text: s.text,
       timerSeconds: s.timerSeconds,
     })),
+  };
+}
+
+/** The names ingredient input will be saved under, for checking items. */
+function ingredientNames(input: RecipeInput['ingredients'] | undefined) {
+  return (input ?? []).map((i) =>
+    typeof i === 'string' ? parseIngredientLine(i).name : i.name,
+  );
+}
+
+/**
+ * A saved recipe plus what each ingredient shops as, and the names openCook
+ * hadn't seen before (with close matches to ask the user about).
+ */
+function withShoppingItems(
+  presented: ReturnType<typeof presentRecipe>,
+  recipe: Recipe,
+  before: ItemPreview[],
+  after: ItemPreview[],
+) {
+  const wasNew = new Map(
+    before.filter((p) => p.match === 'new').map((p) => [p.name, p]),
+  );
+  const newItems = recipe.ingredients.flatMap((i) => {
+    const p = wasNew.get(i.name);
+    if (!p || !i.itemId) return [];
+    wasNew.delete(i.name);
+    return [
+      {
+        name: i.name,
+        item_id: i.itemId,
+        did_you_mean: p.suggestions.map((s) => ({
+          item_id: s.id,
+          name: s.name,
+        })),
+      },
+    ];
+  });
+  return {
+    ...presented,
+    ingredients: presented.ingredients.map((i, n) => ({
+      ...i,
+      shops_as: after[n]?.item?.name ?? null,
+    })),
+    new_items: newItems,
   };
 }
 
@@ -380,9 +430,17 @@ export function createMcpServer(ctx: McpContext): McpServer {
         inputSchema: recipeFields,
       },
       (args) =>
-        run(async () =>
-          present(await s.createRecipe(toInput(args) as RecipeInput)),
-        ),
+        run(async () => {
+          const input = toInput(args) as RecipeInput;
+          const before = s.previewItems(ingredientNames(input.ingredients));
+          const recipe = await s.createRecipe(input);
+          return withShoppingItems(
+            present(recipe),
+            recipe,
+            before,
+            s.previewItems(recipe.ingredients.map((i) => i.name)),
+          );
+        }),
     );
 
     server.registerTool(
@@ -410,12 +468,19 @@ export function createMcpServer(ctx: McpContext): McpServer {
         run(async () => {
           const { id, expected_revision, ...fields } = args;
           const current = s.getRecipe(id);
-          const merged = { ...recipeAsInput(current), ...toInput(fields) };
-          return present(
-            await s.updateRecipe(id, {
-              ...merged,
-              expectedRevision: expected_revision,
-            }),
+          const changes = toInput(fields);
+          const merged = { ...recipeAsInput(current), ...changes };
+          const before = s.previewItems(ingredientNames(changes.ingredients));
+          const recipe = await s.updateRecipe(id, {
+            ...merged,
+            expectedRevision: expected_revision,
+          });
+          if (!changes.ingredients) return present(recipe);
+          return withShoppingItems(
+            present(recipe),
+            recipe,
+            before,
+            s.previewItems(recipe.ingredients.map((i) => i.name)),
           );
         }),
     );

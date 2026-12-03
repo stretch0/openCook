@@ -14,7 +14,9 @@ import {
 import { type Db, schema } from '@opencook/db';
 import {
   type RecipeFacets,
+  compoundParts,
   parseIngredientLine,
+  splitCompoundIngredient,
   recipeFacets,
   unitDef,
 } from '@opencook/domain';
@@ -35,7 +37,7 @@ import {
 import { HttpError, notFound } from './errors.js';
 import { imageCredit, imageUrl } from './images.js';
 import { recipeChanged } from './recipe-events.js';
-import { resolveItems } from './items.js';
+import { knownItemCheck, resolveItems } from './items.js';
 
 /** Who is asking: their account and the household they cook with. */
 export type Viewer = { userId: string; householdId: string };
@@ -331,13 +333,23 @@ function normaliseIngredients(
   input: ParsedInput['ingredients'],
 ): (Ingredient & { position: number })[] {
   const used = new Set<string>();
-  const list = input.map((entry) => {
+  let isKnown: ((name: string) => boolean) | undefined;
+  const list = input.flatMap((entry) => {
     if (typeof entry === 'string') {
-      return {
+      const parsed = parseIngredientLine(entry);
+      // "Salt and pepper": two things to buy, when both are known items.
+      const parts =
+        parsed.quantity === null && compoundParts(parsed.name)
+          ? splitCompoundIngredient(
+              parsed,
+              (isKnown ??= knownItemCheck(db, viewer.householdId)),
+            )
+          : [parsed];
+      return parts.map((p) => ({
         id: undefined as string | undefined,
-        section: null,
-        ...parseIngredientLine(entry),
-      };
+        section: null as string | null,
+        ...p,
+      }));
     }
     const unit = entry.unit
       ? unitDef(entry.unit)
