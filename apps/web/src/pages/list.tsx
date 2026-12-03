@@ -85,11 +85,13 @@ export function ListPage() {
   };
 
   const menuItems: { label: string; run: () => void; danger?: boolean }[] = [
+    ...(data.items.length > 0
+      ? [{ label: 'Send as a message', run: () => void shareList() }]
+      : []),
     {
       label: 'New list',
       run: () => setNaming(true),
     },
-    { label: 'Regulars', run: () => navigate(listPath(listId, 'regulars')) },
     { label: 'Section order', run: () => setOrdering(true) },
     {
       label: data.shops.length > 0 ? 'Edit shops' : 'Add a shop',
@@ -125,21 +127,10 @@ export function ListPage() {
     <>
       <div className="flex items-center gap-2">
         <ListSwitcher current={data.id} name={data.name} />
-        {data.items.length > 0 && (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="ml-auto"
-            aria-label="Share list"
-            onClick={() => void shareList()}
-          >
-            <Icon name="share" className="h-5 w-5" />
-          </Button>
-        )}
         <Button
           variant="secondary"
           size="sm"
-          className={data.items.length > 0 ? undefined : 'ml-auto'}
+          className="ml-auto"
           aria-haspopup="dialog"
           aria-label="List options"
           onClick={() => setMenu(true)}

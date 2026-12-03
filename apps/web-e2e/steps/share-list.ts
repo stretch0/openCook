@@ -36,7 +36,11 @@ When('I send the list to a friend', async ({ page, world }) => {
   }
   await page.goto('/list');
   await openList(page);
-  await page.getByRole('button', { name: 'Share list' }).click();
+  await page.getByRole('button', { name: 'List options' }).click();
+  await page
+    .getByRole('dialog', { name: 'List options' })
+    .getByRole('button', { name: 'Send as a message' })
+    .click();
 });
 
 Then('the message reads:', async ({ page }, text: string) => {
