@@ -74,7 +74,7 @@ export function SettingsPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <h1 className="sr-only">Settings</h1>
 
       <form onSubmit={onSubmit} className={cx(cardClass(), 'space-y-3')}>
         <h2 className="font-semibold">Profile</h2>

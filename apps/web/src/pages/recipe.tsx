@@ -169,15 +169,6 @@ export function RecipePage() {
           tags={recipe.tags}
           className="aspect-[4/3] w-full rounded-2xl"
         />
-        {recipe.mine && (
-          <Button
-            variant="secondary"
-            className="absolute bottom-3 right-3 shadow-sm"
-            onClick={() => setPhotoSheet('choices')}
-          >
-            {recipe.imageUrl ? 'Change photo' : 'Add a photo'}
-          </Button>
-        )}
       </div>
       <PhotoCredit credit={recipe.imageCredit} />
       {photoSheet === 'choices' && (
@@ -284,13 +275,16 @@ export function RecipePage() {
         )}
       </header>
 
-      <Actions recipe={recipe} servings={servings} />
+      <Actions
+        recipe={recipe}
+        servings={servings}
+        onPhoto={() => setPhotoSheet('choices')}
+      />
       {canKeepScreenOn() && (
         <Switch
-          className="rounded-xl bg-surface-muted px-4 py-2.5 text-sm"
+          className="ml-auto w-fit text-sm"
           checked={screenOn}
           onChange={(e) => setScreenOn(e.target.checked)}
-          description="So it doesn't go dark while you cook"
         >
           Keep screen on
         </Switch>
@@ -515,7 +509,15 @@ export function ServingsStepper({
   );
 }
 
-function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
+function Actions({
+  recipe,
+  servings,
+  onPhoto,
+}: {
+  recipe: Recipe;
+  servings: number;
+  onPhoto: () => void;
+}) {
   const navigate = useNavigate();
   const fork = useForkRecipe();
   const remove = useDeleteRecipe();
@@ -591,6 +593,10 @@ function Actions({ recipe, servings }: { recipe: Recipe; servings: number }) {
                 : []),
               ...(recipe.mine
                 ? [
+                    {
+                      label: recipe.imageUrl ? 'Change photo' : 'Add a photo',
+                      run: onPhoto,
+                    },
                     {
                       label: 'Edit',
                       run: () => navigate(`/recipes/${recipe.id}/edit`),

@@ -666,7 +666,14 @@ function ListSwitcher({ current, name }: { current: string; name: string }) {
 
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <h1 className="truncate text-2xl font-semibold">{name}</h1>
+      {/* The ongoing list is just "the list"; a named one says which. */}
+      <h1
+        className={
+          others.length > 1 ? 'sr-only' : 'truncate text-2xl font-semibold'
+        }
+      >
+        {name}
+      </h1>
       {others.length > 1 && (
         <Select
           className="w-auto py-1.5 text-sm"

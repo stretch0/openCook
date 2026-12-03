@@ -17,7 +17,7 @@ export function DiscoverPage() {
     setParams(t === 'everyone' ? {} : { tab: t }, { replace: true });
   return (
     <>
-      <h1 className="text-2xl font-semibold">Discover</h1>
+      <h1 className="sr-only">Discover</h1>
       <div
         role="tablist"
         aria-label="Whose recipes"
@@ -51,7 +51,7 @@ function Everyone() {
   return (
     <>
       <p className="text-sm text-muted">
-        Recipes other cooks here have made public. Copy one to make it your own.
+        Public recipes from other cooks here. Copy one to make it yours.
       </p>
       <Input
         type="search"
@@ -83,8 +83,7 @@ function Following() {
   return (
     <>
       <p className="text-sm text-muted">
-        New public recipes from cooks you follow, here and on other servers,
-        newest first.
+        New recipes from cooks you follow, newest first.
       </p>
       <FollowElsewhere />
       {feed.isPending ? (
