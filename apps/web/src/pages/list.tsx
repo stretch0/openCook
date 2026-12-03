@@ -18,6 +18,7 @@ import {
   useShoppingList,
 } from '../lib/shopping';
 import { useRestock } from '../lib/planner';
+import { listAsText } from '@opencook/domain';
 import {
   Button,
   buttonClass,
@@ -57,25 +58,47 @@ export function ListPage() {
   const create = useCreateList();
   const remove = useDeleteList();
   const [naming, setNaming] = useState(false);
+  const [shared, setShared] = useState<string | null>(null);
   const [confirm, confirming] = useConfirm();
 
   if (list.isPending) return <p className="text-muted">Loading…</p>;
   if (list.error || !list.data) return <p>This list doesn't exist.</p>;
   const data = list.data;
 
+  const shareList = async () => {
+    const text = listAsText(data.name, data.items);
+    setShared(null);
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: data.name, text });
+        return;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return; // closed the sheet
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setShared('List copied. Paste it into a message.');
+    } catch {
+      setShared('Sharing isn’t available in this browser.');
+    }
+  };
+
   const menuItems: { label: string; run: () => void; danger?: boolean }[] = [
+    ...(data.items.length > 0
+      ? [{ label: 'Share', run: () => void shareList() }]
+      : []),
     {
       label: 'New list',
       run: () => setNaming(true),
     },
-    { label: 'Regulars', run: () => navigate(listPath(listId, 'regulars')) },
     { label: 'Section order', run: () => setOrdering(true) },
     {
       label: data.shops.length > 0 ? 'Edit shops' : 'Add a shop',
       run: () => setEditingShops(true),
     },
     { label: 'Pantry', run: () => navigate('/pantry') },
-    { label: 'Share this list', run: () => setInviting(true) },
+    { label: 'Invite someone', run: () => setInviting(true) },
     ...(data.kind === 'named'
       ? [
           {
@@ -116,6 +139,7 @@ export function ListPage() {
         </Button>
       </div>
       <SharedWith what="list" />
+      {shared && <Notice>{shared}</Notice>}
       <SyncStatus />
       {finished ? (
         <Notice>

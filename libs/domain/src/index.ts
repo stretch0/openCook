@@ -14,3 +14,4 @@ export * from './sections.js';
 export * from './username.js';
 export * from './facets.js';
 export * from './buying.js';
+export * from './list-text.js';
