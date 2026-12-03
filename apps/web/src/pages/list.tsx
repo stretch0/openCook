@@ -1,10 +1,9 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { groupByAisle } from '@opencook/domain';
 import type { AddedListItem, ListItem } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
 import { EditItemButton, EditSheet, ItemText } from '../components/list-item';
-import { SectionOrderSheet, ShopPicker, ShopsSheet } from '../components/shops';
+import { SectionOrderSheet, ShopsSheet } from '../components/shops';
 import { InviteSheet, SharedWith } from '../components/invite-sheet';
 import { SyncStatus } from '../components/sync-status';
 import { useListChanges } from '../lib/list-sync';
@@ -29,6 +28,7 @@ import {
   Notice,
   Select,
   Sheet,
+  useConfirm,
 } from '@opencook/ui';
 
 /** Where a list's pages live: /list for the ongoing one, /list/:id otherwise. */
@@ -38,9 +38,9 @@ export function listPath(listId: string, page = '') {
 }
 
 /**
- * The household's shopping list: add things, tidy them up, then start
- * shopping to tick them off in the shop. Sections follow the walk round the
- * shop picked. Changes from anyone else in the household appear live.
+ * The household's shopping list: one plain list to add things to and tidy
+ * up. Start shopping shows it by section, in the order of the shop picked,
+ * to tick off. Changes from anyone else in the household appear live.
  */
 export function ListPage() {
   const { listId = 'ongoing' } = useParams();
@@ -56,29 +56,17 @@ export function ListPage() {
   const finished = (useLocation().state as { bought?: number } | null)?.bought;
   const create = useCreateList();
   const remove = useDeleteList();
+  const [naming, setNaming] = useState(false);
+  const [confirm, confirming] = useConfirm();
 
   if (list.isPending) return <p className="text-muted">Loading…</p>;
   if (list.error || !list.data) return <p>This list doesn't exist.</p>;
   const data = list.data;
-  const groups = groupByAisle(
-    data.items,
-    data.aisleOrder,
-    data.sections.filter((s) => s.custom),
-  );
 
   const menuItems: { label: string; run: () => void; danger?: boolean }[] = [
     {
       label: 'New list',
-      run: () => {
-        const listName = window.prompt(
-          'Name for the new list (e.g. BBQ Saturday)',
-        );
-        if (listName?.trim()) {
-          create.mutate(listName.trim(), {
-            onSuccess: (l) => navigate(`/list/${l.id}`),
-          });
-        }
-      },
+      run: () => setNaming(true),
     },
     { label: 'Regulars', run: () => navigate(listPath(listId, 'regulars')) },
     { label: 'Section order', run: () => setOrdering(true) },
@@ -93,8 +81,15 @@ export function ListPage() {
           {
             label: 'Delete list',
             danger: true,
-            run: () => {
-              if (window.confirm(`Delete “${data.name}”?`)) {
+            run: async () => {
+              if (
+                await confirm({
+                  title: `Delete “${data.name}”?`,
+                  message: 'Everything on it goes too.',
+                  confirmLabel: 'Delete',
+                  danger: true,
+                })
+              ) {
                 remove.mutate(data.id, {
                   onSuccess: () => navigate('/list'),
                 });
@@ -143,9 +138,6 @@ export function ListPage() {
         >
           Regulars
         </Link>
-        {data.shops.length > 0 && (
-          <ShopPicker list={data} className="ml-auto text-sm" />
-        )}
       </div>
       {data.kind === 'ongoing' && <RestockBanner />}
 
@@ -160,32 +152,21 @@ export function ListPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-3" aria-label="To get" role="group">
-          {groups.map((g) => (
-            <section
-              key={g.category}
-              className={cx(cardClass('none'), 'p-0')}
-              aria-label={g.name}
-            >
-              <h2 className="border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                {g.name}
-              </h2>
-              <ul className="divide-y divide-border">
-                {g.items.map((item) => (
-                  <li key={item.id} className="flex items-stretch">
-                    <div className="flex min-h-12 min-w-0 flex-1 items-center py-2.5 pl-4">
-                      <ItemText item={item} />
-                    </div>
-                    <EditItemButton
-                      item={item}
-                      onEdit={() => setEditing(item)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
+        // One plain list, in the order things were added: sections are
+        // for the shop, so they're in shopping mode.
+        <ul
+          aria-label="To get"
+          className={cx(cardClass('none'), 'divide-y divide-border p-0')}
+        >
+          {data.items.map((item) => (
+            <li key={item.id} className="flex items-stretch">
+              <div className="flex min-h-12 min-w-0 flex-1 items-center py-2.5 pl-4">
+                <ItemText item={item} />
+              </div>
+              <EditItemButton item={item} onEdit={() => setEditing(item)} />
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       {menu && (
@@ -228,7 +209,68 @@ export function ListPage() {
           onClose={() => setEditing(null)}
         />
       )}
+      {naming && (
+        <NewListSheet
+          pending={create.isPending}
+          onCreate={(name) =>
+            create.mutate(name, {
+              onSuccess: (l) => {
+                setNaming(false);
+                navigate(`/list/${l.id}`);
+              },
+            })
+          }
+          onClose={() => setNaming(false)}
+        />
+      )}
+      {confirming}
     </>
+  );
+}
+
+/** Names a new list, e.g. for a barbecue, alongside the ongoing one. */
+function NewListSheet({
+  pending,
+  onCreate,
+  onClose,
+}: {
+  pending: boolean;
+  onCreate: (name: string) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (name.trim()) onCreate(name.trim());
+  };
+  return (
+    <Sheet label="New list" onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">New list</h2>
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          List name
+          <Input
+            autoFocus
+            value={name}
+            placeholder="e.g. BBQ Saturday"
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <div className="flex gap-2">
+          <Button
+            type="submit"
+            variant="primary"
+            className="flex-1"
+            disabled={pending || !name.trim()}
+          >
+            Create list
+          </Button>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Sheet>
   );
 }
 

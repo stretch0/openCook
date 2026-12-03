@@ -10,6 +10,7 @@ import {
   quoted,
   unique,
 } from './fixtures';
+import { confirmSheet } from './dialogs';
 
 // ---- Collections ----
 
@@ -137,8 +138,8 @@ Then('I see the collection {string}', async ({ page }, name: string) => {
 });
 
 When('I delete the collection', async ({ page }) => {
-  page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Delete' }).click();
+  await confirmSheet(page).getByRole('button', { name: 'Delete' }).click();
 });
 
 // ---- Following ----
@@ -369,8 +370,8 @@ Then(
 
 When('I turn off the fediverse', async ({ page }) => {
   await page.goto('/settings');
-  page.once('dialog', (d) => void d.accept());
   await fediverse(page).getByRole('button', { name: 'Turn off' }).click();
+  await confirmSheet(page).getByRole('button', { name: 'Turn off' }).click();
   await expect(
     fediverse(page).getByRole('button', { name: 'Turn on' }),
   ).toBeVisible();

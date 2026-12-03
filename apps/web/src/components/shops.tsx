@@ -12,7 +12,7 @@ import {
   useRenameShop,
   useSaveSectionOrder,
 } from '../lib/shops';
-import { Button, Input, Select, Sheet } from '@opencook/ui';
+import { Button, Input, Select, Sheet, useConfirm } from '@opencook/ui';
 
 /** Which of the household's shops you're at; it sets the section order. */
 export function ShopPicker({
@@ -140,6 +140,7 @@ export function SectionOrderSheet({
   shop: ShopRef | null;
   onClose: () => void;
 }) {
+  const [confirm, confirming] = useConfirm();
   const [draft, setDraft] = useState(order);
   const [renaming, setRenaming] = useState<string | null>(null);
   const save = useSaveSectionOrder(shop?.id ?? null);
@@ -163,124 +164,133 @@ export function SectionOrderSheet({
   };
 
   return (
-    <Sheet label="Section order" onClose={onClose}>
-      <h2 className="text-lg font-semibold">Section order</h2>
-      <p className="text-sm text-muted">
-        {shop
-          ? `The order you come to the sections in ${shop.name}.`
-          : 'Put the sections in the order you come to them in your shop.'}{' '}
-        Everyone in your household shares this order.
-      </p>
-      <ol className="divide-y divide-border">
-        {keys.map((key, i) => {
-          const section = names.get(key);
-          const name = section?.name ?? key;
-          return (
-            <li key={key} className="flex items-center gap-2 py-1.5">
-              <span className="w-6 text-right text-sm text-muted">{i + 1}</span>
-              {renaming === key ? (
-                <RenameForm
-                  label={`New name for ${name}`}
-                  value={name}
-                  pending={rename.isPending}
-                  onCancel={() => setRenaming(null)}
-                  onSave={(n) =>
-                    rename.mutate(
-                      { key, name: n },
-                      { onSuccess: () => setRenaming(null) },
-                    )
-                  }
-                />
-              ) : (
-                <>
-                  <span className="min-w-0 flex-1 truncate">{name}</span>
-                  {section?.custom && (
-                    <>
-                      <Button
-                        variant="tertiary"
-                        size="sm"
+    <>
+      <Sheet label="Section order" onClose={onClose}>
+        <h2 className="text-lg font-semibold">Section order</h2>
+        <p className="text-sm text-muted">
+          {shop
+            ? `The order you come to the sections in ${shop.name}.`
+            : 'Put the sections in the order you come to them in your shop.'}{' '}
+          Everyone in your household shares this order.
+        </p>
+        <ol className="divide-y divide-border">
+          {keys.map((key, i) => {
+            const section = names.get(key);
+            const name = section?.name ?? key;
+            return (
+              <li key={key} className="flex items-center gap-2 py-1.5">
+                <span className="w-6 text-right text-sm text-muted">
+                  {i + 1}
+                </span>
+                {renaming === key ? (
+                  <RenameForm
+                    label={`New name for ${name}`}
+                    value={name}
+                    pending={rename.isPending}
+                    onCancel={() => setRenaming(null)}
+                    onSave={(n) =>
+                      rename.mutate(
+                        { key, name: n },
+                        { onSuccess: () => setRenaming(null) },
+                      )
+                    }
+                  />
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1 truncate">{name}</span>
+                    {section?.custom && (
+                      <>
+                        <Button
+                          variant="tertiary"
+                          size="sm"
 
-                        aria-label={`Rename ${name}`}
-                        onClick={() => setRenaming(key)}
-                      >
-                        Rename
-                      </Button>
-                      <Button
-                        variant="tertiary"
-                        size="sm"
-                        danger
+                          aria-label={`Rename ${name}`}
+                          onClick={() => setRenaming(key)}
+                        >
+                          Rename
+                        </Button>
+                        <Button
+                          variant="tertiary"
+                          size="sm"
+                          danger
 
-                        aria-label={`Remove ${name}`}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `Remove “${name}”? Things in it go back to their usual section.`,
-                            )
-                          ) {
-                            remove.mutate(key, {
-                              onSuccess: () =>
-                                setDraft((d) => d.filter((k) => k !== key)),
-                            });
-                          }
-                        }}
-                      >
-                        ✕
-                      </Button>
-                    </>
-                  )}
-                </>
-              )}
-              <button
-                type="button"
-                className="rounded-lg px-3 py-1 text-lg disabled:opacity-30"
-                aria-label={`Move ${name} up`}
-                disabled={i === 0}
-                onClick={() => move(i, -1)}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className="rounded-lg px-3 py-1 text-lg disabled:opacity-30"
-                aria-label={`Move ${name} down`}
-                disabled={i === keys.length - 1}
-                onClick={() => move(i, 1)}
-              >
-                ↓
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <AddForm
-        label="New section"
-        placeholder="Add a section, e.g. Deli counter"
-        pending={add.isPending}
-        onAdd={(name, done) => add.mutate(name, { onSuccess: done })}
-      />
-      <FormError
-        message={
-          save.error?.message ??
-          add.error?.message ??
-          rename.error?.message ??
-          remove.error?.message ??
-          null
-        }
-      />
-      <div className="flex gap-2">
-        <Button
-          variant="primary"
-          className="flex-1"
-          disabled={save.isPending}
-          onClick={() => save.mutate(keys, { onSuccess: onClose })}
-        >
-          Save order
-        </Button>
-        <Button variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-      </div>
-    </Sheet>
+                          aria-label={`Remove ${name}`}
+                          onClick={async () => {
+                            if (
+                              await confirm({
+                                title: `Remove “${name}”?`,
+                                message:
+                                  'Things in it go back to their usual section.',
+                                confirmLabel: 'Remove',
+                                danger: true,
+                              })
+                            ) {
+                              remove.mutate(key, {
+                                onSuccess: () =>
+                                  setDraft((d) => d.filter((k) => k !== key)),
+                              });
+                            }
+                          }}
+                        >
+                          ✕
+                        </Button>
+                      </>
+                    )}
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="rounded-lg px-3 py-1 text-lg disabled:opacity-30"
+                  aria-label={`Move ${name} up`}
+                  disabled={i === 0}
+                  onClick={() => move(i, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="rounded-lg px-3 py-1 text-lg disabled:opacity-30"
+                  aria-label={`Move ${name} down`}
+                  disabled={i === keys.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  ↓
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <AddForm
+          label="New section"
+          placeholder="Add a section, e.g. Deli counter"
+          pending={add.isPending}
+          onAdd={(name, done) => add.mutate(name, { onSuccess: done })}
+        />
+        <FormError
+          message={
+            save.error?.message ??
+            add.error?.message ??
+            rename.error?.message ??
+            remove.error?.message ??
+            null
+          }
+        />
+        <div className="flex gap-2">
+          <Button
+            variant="primary"
+            className="flex-1"
+            disabled={save.isPending}
+            onClick={() => save.mutate(keys, { onSuccess: onClose })}
+          >
+            Save order
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </Sheet>
+      {confirming}
+    </>
   );
 }
 
@@ -292,82 +302,92 @@ export function ShopsSheet({
   shops: ShopRef[];
   onClose: () => void;
 }) {
+  const [confirm, confirming] = useConfirm();
   const [renaming, setRenaming] = useState<string | null>(null);
   const add = useAddShop();
   const rename = useRenameShop();
   const remove = useRemoveShop();
   return (
-    <Sheet label="Shops" onClose={onClose}>
-      <h2 className="text-lg font-semibold">Shops</h2>
-      <p className="text-sm text-muted">
-        Each shop keeps its own section order. Pick the one you’re at on your
-        list; everyone picks their own.
-      </p>
-      {shops.length > 0 && (
-        <ul className="divide-y divide-border">
-          {shops.map((s) => (
-            <li key={s.id} className="flex items-center gap-2 py-1.5">
-              {renaming === s.id ? (
-                <RenameForm
-                  label={`New name for ${s.name}`}
-                  value={s.name}
-                  pending={rename.isPending}
-                  onCancel={() => setRenaming(null)}
-                  onSave={(name) =>
-                    rename.mutate(
-                      { id: s.id, name },
-                      { onSuccess: () => setRenaming(null) },
-                    )
-                  }
-                />
-              ) : (
-                <>
-                  <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                  <Button
-                    variant="tertiary"
-                    size="sm"
+    <>
+      <Sheet label="Shops" onClose={onClose}>
+        <h2 className="text-lg font-semibold">Shops</h2>
+        <p className="text-sm text-muted">
+          Each shop keeps its own section order. Pick the one you’re at on your
+          list; everyone picks their own.
+        </p>
+        {shops.length > 0 && (
+          <ul className="divide-y divide-border">
+            {shops.map((s) => (
+              <li key={s.id} className="flex items-center gap-2 py-1.5">
+                {renaming === s.id ? (
+                  <RenameForm
+                    label={`New name for ${s.name}`}
+                    value={s.name}
+                    pending={rename.isPending}
+                    onCancel={() => setRenaming(null)}
+                    onSave={(name) =>
+                      rename.mutate(
+                        { id: s.id, name },
+                        { onSuccess: () => setRenaming(null) },
+                      )
+                    }
+                  />
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1 truncate">{s.name}</span>
+                    <Button
+                      variant="tertiary"
+                      size="sm"
 
-                    aria-label={`Rename ${s.name}`}
-                    onClick={() => setRenaming(s.id)}
-                  >
-                    Rename
-                  </Button>
-                  <Button
-                    variant="tertiary"
-                    size="sm"
-                    danger
+                      aria-label={`Rename ${s.name}`}
+                      onClick={() => setRenaming(s.id)}
+                    >
+                      Rename
+                    </Button>
+                    <Button
+                      variant="tertiary"
+                      size="sm"
+                      danger
 
-                    aria-label={`Remove ${s.name}`}
-                    onClick={() => {
-                      if (window.confirm(`Remove “${s.name}”?`))
-                        remove.mutate(s.id);
-                    }}
-                  >
-                    ✕
-                  </Button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <AddForm
-        label="New shop"
-        placeholder="Add a shop, e.g. Big Tesco"
-        pending={add.isPending}
-        onAdd={(name, done) => add.mutate(name, { onSuccess: done })}
-      />
-      <FormError
-        message={
-          add.error?.message ??
-          rename.error?.message ??
-          remove.error?.message ??
-          null
-        }
-      />
-      <Button variant="secondary" className="w-full" onClick={onClose}>
-        Done
-      </Button>
-    </Sheet>
+                      aria-label={`Remove ${s.name}`}
+                      onClick={async () => {
+                        if (
+                          await confirm({
+                            title: `Remove “${s.name}”?`,
+                            confirmLabel: 'Remove',
+                            danger: true,
+                          })
+                        )
+                          remove.mutate(s.id);
+                      }}
+                    >
+                      ✕
+                    </Button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <AddForm
+          label="New shop"
+          placeholder="Add a shop, e.g. Big Tesco"
+          pending={add.isPending}
+          onAdd={(name, done) => add.mutate(name, { onSuccess: done })}
+        />
+        <FormError
+          message={
+            add.error?.message ??
+            rename.error?.message ??
+            remove.error?.message ??
+            null
+          }
+        />
+        <Button variant="secondary" className="w-full" onClick={onClose}>
+          Done
+        </Button>
+      </Sheet>
+      {confirming}
+    </>
   );
 }

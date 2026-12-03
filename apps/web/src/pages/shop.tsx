@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { groupByAisle } from '@opencook/domain';
-import type { ListItem } from '@opencook/schemas';
-import { EditItemButton, EditSheet, ItemText } from '../components/list-item';
+import { ItemText } from '../components/list-item';
 import { ShopPicker } from '../components/shops';
 import { SyncStatus } from '../components/sync-status';
 import { useListChanges } from '../lib/list-sync';
@@ -26,7 +25,6 @@ export function ShopPage() {
   useWakeLock(screenOn);
   const changes = useListChanges(listId);
   const navigate = useNavigate();
-  const [editing, setEditing] = useState<ListItem | null>(null);
   const items = list.data?.items;
   const { ticked, toggle, clear } = useShopTicks(
     listId,
@@ -119,7 +117,7 @@ export function ShopPage() {
                         {/* The whole line ticks it: easy with a basket in hand. */}
                         <label
                           className={cx(
-                            'flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-4 text-lg active:bg-accent-soft',
+                            'flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 text-lg active:bg-accent-soft',
                             on && 'text-muted',
                           )}
                         >
@@ -136,10 +134,6 @@ export function ShopPage() {
                             <ItemText item={item} />
                           </span>
                         </label>
-                        <EditItemButton
-                          item={item}
-                          onEdit={() => setEditing(item)}
-                        />
                       </li>
                     );
                   })}
@@ -166,15 +160,6 @@ export function ShopPage() {
           </p>
         )}
       </footer>
-
-      {editing && (
-        <EditSheet
-          listId={listId}
-          item={editing}
-          sections={list.data.sections}
-          onClose={() => setEditing(null)}
-        />
-      )}
     </div>
   );
 }
