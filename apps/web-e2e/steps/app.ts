@@ -293,15 +293,11 @@ When(
     // A ticked line leaves the list at once, so click rather than check().
     await bought(page, tick).click();
     await expect(bought(page, tick)).toHaveCount(0);
-    await page
-      .getByRole('button', { name: new RegExp(`^${edit}`, 'i') })
-      .click();
+    await page.getByRole('button', { name: `Edit ${edit}` }).click();
     await page.getByLabel('Note').fill(note);
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText(`· ${note}`)).toBeVisible();
-    await page
-      .getByRole('button', { name: new RegExp(`^${remove}`, 'i') })
-      .click();
+    await page.getByRole('button', { name: `Edit ${remove}` }).click();
     await page.getByRole('button', { name: 'Remove from list' }).click();
   },
 );
@@ -357,11 +353,9 @@ Then('the list shows {string} once', async ({ page }, name: string) => {
 
 When('I tick off {string} and put it back', async ({ page }, name: string) => {
   await bought(page, name).click();
-  await page.getByRole('button', { name: /Recently bought/ }).click();
   await page
-    .getByRole('listitem')
-    .filter({ hasText: name })
-    .getByRole('button', { name: 'Put back' })
+    .getByRole('region', { name: 'In the trolley' })
+    .getByRole('button', { name: `Put back ${name}` })
     .click();
   await expect(bought(page, name)).toBeVisible();
 });
@@ -647,6 +641,7 @@ const SCREENS: Record<string, (w: World) => string> = {
   'a recipe': (w) => `/recipes/${[...w.recipes.values()][0]?.id}`,
   "this week's plan": () => '/plan',
   'the shopping list': () => '/list',
+  // Shopping happens on the list now; the old address still leads there.
   'shopping mode': () => '/list/shop',
   Settings: () => '/settings',
   Discover: () => '/discover',

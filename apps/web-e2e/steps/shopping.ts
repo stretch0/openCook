@@ -12,6 +12,16 @@ async function openList(page: Page) {
   }
 }
 
+/** Opens something from the list's ⋯ menu. */
+async function listOption(page: Page, label: string) {
+  await openList(page);
+  await page.getByRole('button', { name: 'List options' }).click();
+  await page
+    .getByRole('dialog', { name: 'List options' })
+    .getByRole('button', { name: label })
+    .click();
+}
+
 async function addToList(page: Page, entry: string) {
   await openList(page);
   await page.getByLabel('Add to list').fill(entry);
@@ -69,8 +79,10 @@ Then('I no longer see {string} on the list', async ({ page }, name: string) => {
 });
 
 Then('I see {string} under recently bought', async ({ page }, text: string) => {
-  await page.getByRole('button', { name: /Recently bought/ }).click();
-  await expect(page.getByText(text)).toBeVisible();
+  // Just bought: it waits in the trolley, where it can be put back.
+  await expect(
+    page.getByRole('region', { name: 'In the trolley' }).getByText(text),
+  ).toBeVisible();
 });
 
 Then('the list has one line for mouthwash', async ({ page }) => {
@@ -241,8 +253,7 @@ const orderSheet = (page: Page) =>
   page.getByRole('dialog', { name: 'Section order' });
 
 async function putFirst(page: Page, section: string) {
-  await openList(page);
-  await page.getByRole('button', { name: 'Section order' }).click();
+  await listOption(page, 'Section order');
   await moveAllTheWay(
     orderSheet(page).getByRole('button', { name: `Move ${section} up` }),
   );
@@ -257,7 +268,7 @@ Given('my shop has the bakery first', async ({ page }) => {
 When(
   'I put {string} first in its order',
   async ({ page, world }, section: string) => {
-    await page.getByRole('button', { name: 'Section order' }).click();
+    await listOption(page, 'Section order');
     // The order being changed is the shop's, not the usual one.
     await expect(
       orderSheet(page).getByText(`in ${world.notes.get('shop')}`),
@@ -270,8 +281,7 @@ When(
 );
 
 async function addSection(page: Page, name: string) {
-  await openList(page);
-  await page.getByRole('button', { name: 'Section order' }).click();
+  await listOption(page, 'Section order');
   await orderSheet(page).getByLabel('New section').fill(name);
   await orderSheet(page).getByRole('button', { name: 'Add' }).click();
   await moveAllTheWay(
@@ -282,7 +292,7 @@ async function addSection(page: Page, name: string) {
 }
 
 async function moveItem(page: Page, item: string, section: string) {
-  await page.getByRole('button', { name: new RegExp(item) }).click();
+  await page.getByRole('button', { name: `Edit ${item}` }).click();
   await page
     .getByLabel('Section', { exact: true })
     .selectOption({ label: section });
@@ -320,8 +330,7 @@ Then(
 
 When('I add the shop {string}', async ({ page, world }, name: string) => {
   world.notes.set('shop', name);
-  await openList(page);
-  await page.getByRole('button', { name: 'Add a shop' }).click();
+  await listOption(page, 'Add a shop');
   const shops = page.getByRole('dialog', { name: 'Shops' });
   await shops.getByLabel('New shop').fill(name);
   await shops.getByRole('button', { name: 'Add' }).click();
@@ -344,12 +353,12 @@ When(
     await page
       .getByRole('combobox', { name: 'Shop' })
       .selectOption({ label: name });
-    await page.getByRole('link', { name: 'Start shopping' }).click();
+    // The list is what you shop from.
   },
 );
 
 When('I remove the section {string}', async ({ page }, name: string) => {
-  await page.getByRole('button', { name: 'Section order' }).click();
+  await listOption(page, 'Section order');
   page.once('dialog', (d) => void d.accept());
   await orderSheet(page)
     .getByRole('button', { name: `Remove ${name}` })
@@ -364,34 +373,38 @@ Then('my list has no {string} section', async ({ page }, name: string) => {
   await expect(page.getByRole('region', { name })).toHaveCount(0);
 });
 
-// ---- Shopping mode ----
+// ---- Shopping from the list ----
 
 When('I start shopping', async ({ page }) => {
   await openList(page);
-  await page.getByRole('link', { name: 'Start shopping' }).click();
 });
+
+const toGet = (page: Page) => page.getByRole('group', { name: 'To get' });
 
 Then(
   /^the sections are (.+), in that order$/,
   async ({ page }, list: string) => {
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(
-      quoted(list).map((s) => new RegExp(`^${s}`)),
+    await expect(toGet(page).getByRole('heading', { level: 2 })).toHaveText(
+      quoted(list).map((s) => new RegExp(`^${s}`, 'i')),
     );
   },
 );
 
 Then('the first section is {string}', async ({ page }, name: string) => {
-  await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText(
-    new RegExp(`^${name}`),
-  );
+  await expect(
+    toGet(page).getByRole('heading', { level: 2 }).first(),
+  ).toHaveText(new RegExp(`^${name}`, 'i'));
 });
 
-/** An item's button in shopping mode: "Got 2 Milk", "Got Sourdough". */
-const got = (page: Page, name: string) =>
-  page.getByRole('button', { name: new RegExp(`^Got (.+ )?${name}( |$)`) });
-
 When(/^I get (".+)$/, async ({ page }, list: string) => {
-  for (const name of quoted(list)) await got(page, name).click();
+  for (const name of quoted(list)) {
+    // Tapping anywhere on the line ticks it.
+    await toGet(page)
+      .locator('label')
+      .filter({ has: bought(page, name) })
+      .click({ position: { x: 120, y: 12 } });
+    await expect(bought(page, name)).toHaveCount(0);
+  }
 });
 
 When('I put {string} back', async ({ page }, name: string) => {
@@ -402,7 +415,7 @@ When('I put {string} back', async ({ page }, name: string) => {
 });
 
 Then('{string} is still to get', async ({ page }, name: string) => {
-  await expect(got(page, name)).toBeVisible();
+  await expect(bought(page, name)).toBeVisible();
 });
 
 Then("I'm told it's all done", async ({ page }) => {

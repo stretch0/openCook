@@ -128,3 +128,19 @@ export function guessCategory(
   }
   return 'other';
 }
+
+/**
+ * How long something ticked off stays "in the trolley" on the list, where it
+ * can be put back, before it's just recently bought: about one shop.
+ */
+export const TROLLEY_MS = 3 * 60 * 60 * 1000;
+
+/** Whether a line ticked at `checkedAt` is still in this trip's trolley. */
+export function inTrolley(
+  checkedAt: string | Date | null,
+  now: Date = new Date(),
+): boolean {
+  if (!checkedAt) return false;
+  const at = new Date(checkedAt).getTime();
+  return now.getTime() - at < TROLLEY_MS;
+}

@@ -30,7 +30,6 @@ import { RecipePage } from '../pages/recipe';
 import { RecipeEditPage } from '../pages/recipe-edit';
 import { RecipesPage } from '../pages/recipes';
 import { RegisterPage } from '../pages/register';
-import { ShopPage } from '../pages/shop';
 import { SettingsPage } from '../pages/settings';
 
 function RequireUser({ admin = false }: { admin?: boolean }) {
@@ -83,8 +82,9 @@ export function App() {
           {/* Cooking happens on the recipe page now. */}
           <Route path="recipes/:id/cook" element={<CookRedirect />} />
           <Route path="connect" element={<ConnectPage />} />
-          <Route path="list/shop" element={<ShopPage />} />
-          <Route path="list/:listId/shop" element={<ShopPage />} />
+          {/* Shopping happens on the list now. */}
+          <Route path="list/shop" element={<Navigate to="/list" replace />} />
+          <Route path="list/:listId/shop" element={<ShopRedirect />} />
           <Route element={<Layout />}>
             <Route index element={<RecipesPage />} />
             <Route path="discover" element={<DiscoverPage />} />
@@ -115,6 +115,11 @@ export function App() {
 }
 
 export default App;
+
+function ShopRedirect() {
+  const { listId } = useParams();
+  return <Navigate to={`/list/${listId}`} replace />;
+}
 
 function CookRedirect() {
   const { id } = useParams();
