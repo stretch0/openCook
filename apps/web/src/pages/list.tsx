@@ -86,7 +86,7 @@ export function ListPage() {
 
   const menuItems: { label: string; run: () => void; danger?: boolean }[] = [
     ...(data.items.length > 0
-      ? [{ label: 'Send as a message', run: () => void shareList() }]
+      ? [{ label: 'Share', run: () => void shareList() }]
       : []),
     {
       label: 'New list',

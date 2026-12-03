@@ -39,7 +39,7 @@ When('I send the list to a friend', async ({ page, world }) => {
   await page.getByRole('button', { name: 'List options' }).click();
   await page
     .getByRole('dialog', { name: 'List options' })
-    .getByRole('button', { name: 'Send as a message' })
+    .getByRole('button', { name: 'Share', exact: true })
     .click();
 });
 
