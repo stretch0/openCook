@@ -188,6 +188,7 @@ export function joinHousehold(
       .set({ usedAt: new Date(), usedBy: userId })
       .where(eq(schema.householdInvite.id, invite.id))
       .run();
+    movePrivateLists(tx, userId, invite.householdId);
     removeIfEmpty(tx, current);
   });
   return invite.householdId;
@@ -238,7 +239,29 @@ export function leaveHousehold(db: Db, userId: string): string {
       }
     }
   });
-  return createHousehold(db, userId);
+  const next = createHousehold(db, userId);
+  movePrivateLists(db, userId, next);
+  return next;
+}
+
+/**
+ * Someone's private lists go with them when they change household: nobody
+ * left behind could see them, and an emptied household is deleted.
+ */
+function movePrivateLists(
+  tx: Pick<Db, 'update'>,
+  userId: string,
+  toHouseholdId: string,
+) {
+  tx.update(schema.shoppingList)
+    .set({ householdId: toHouseholdId })
+    .where(
+      and(
+        eq(schema.shoppingList.ownerId, userId),
+        eq(schema.shoppingList.shared, false),
+      ),
+    )
+    .run();
 }
 
 function removeIfEmpty(

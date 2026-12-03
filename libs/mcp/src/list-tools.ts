@@ -106,7 +106,7 @@ export function registerListTools(
       {
         title: 'List shopping lists',
         description:
-          "The household's shopping lists: the ongoing one, and any named ones, with how much is left on each.",
+          "The shopping lists this person can see: the household's ongoing one, and named ones (shared with the household, or private to them: see shared), with how much is left on each.",
         annotations: { readOnlyHint: true },
       },
       () => run(() => s.listLists()),

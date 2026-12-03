@@ -25,6 +25,7 @@ import type {
   RecipeToList,
   ShoppingList,
   ShoppingListSummary,
+  UpdateList,
   UpdateListItem,
 } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
@@ -60,7 +61,37 @@ export function ongoingList(db: Db, householdId: string): ListRow {
   return created;
 }
 
-/** A list in the viewer's household; "ongoing" means the household's ongoing list. */
+/** Shared with the household, or private to this person. */
+function canSee(list: ListRow, viewer: Viewer) {
+  return (
+    list.householdId === viewer.householdId &&
+    (list.shared || list.ownerId === viewer.userId)
+  );
+}
+
+/**
+ * The ongoing list is always shared. A list made before sharing was a choice
+ * has no owner: anyone in the household can make it private, and it becomes
+ * theirs.
+ */
+function canChangeSharing(list: ListRow, viewer: Viewer) {
+  return (
+    list.kind === 'named' &&
+    (list.ownerId === null || list.ownerId === viewer.userId)
+  );
+}
+
+function sharing(list: ListRow, viewer: Viewer) {
+  return {
+    shared: list.shared,
+    canChangeSharing: canChangeSharing(list, viewer),
+  };
+}
+
+/**
+ * A list this person can see: in their household, and shared or theirs.
+ * "ongoing" means the household's ongoing list.
+ */
 export function loadList(db: Db, viewer: Viewer, listId: string): ListRow {
   if (listId === 'ongoing') return ongoingList(db, viewer.householdId);
   const list = db
@@ -68,9 +99,9 @@ export function loadList(db: Db, viewer: Viewer, listId: string): ListRow {
     .from(schema.shoppingList)
     .where(eq(schema.shoppingList.id, listId))
     .get();
-  if (!list || list.householdId !== viewer.householdId) {
-    throw notFound('List not found');
-  }
+  // Someone else's private list is "not found", not "forbidden": it
+  // shouldn't give away that it exists.
+  if (!list || !canSee(list, viewer)) throw notFound('List not found');
   return list;
 }
 
@@ -81,7 +112,8 @@ export function listLists(db: Db, viewer: Viewer): ShoppingListSummary[] {
     .from(schema.shoppingList)
     .where(eq(schema.shoppingList.householdId, viewer.householdId))
     .orderBy(asc(schema.shoppingList.createdAt))
-    .all();
+    .all()
+    .filter((l) => canSee(l, viewer));
   const remaining = new Map(
     db
       .select({ listId: schema.shoppingListItem.listId, n: count() })
@@ -105,10 +137,12 @@ export function listLists(db: Db, viewer: Viewer): ShoppingListSummary[] {
       id: l.id,
       name: l.name,
       kind: l.kind,
+      ...sharing(l, viewer),
       remaining: remaining.get(l.id) ?? 0,
     }));
 }
 
+/** A new named list starts private to whoever made it. */
 export function createList(
   db: Db,
   viewer: Viewer,
@@ -116,21 +150,52 @@ export function createList(
 ): ShoppingListSummary {
   const [list] = db
     .insert(schema.shoppingList)
-    .values({ householdId: viewer.householdId, name, kind: 'named' })
+    .values({
+      householdId: viewer.householdId,
+      name,
+      kind: 'named',
+      ownerId: viewer.userId,
+      shared: false,
+    })
     .returning()
     .all();
-  return { id: list.id, name: list.name, kind: list.kind, remaining: 0 };
+  return {
+    id: list.id,
+    name: list.name,
+    kind: list.kind,
+    ...sharing(list, viewer),
+    remaining: 0,
+  };
 }
 
-export function renameList(
+/** Renames a list, or shares it with the household or makes it private. */
+export function updateList(
   db: Db,
   viewer: Viewer,
   listId: string,
-  name: string,
+  change: UpdateList,
 ) {
   const list = loadList(db, viewer, listId);
+  if (change.shared !== undefined && change.shared !== list.shared) {
+    if (!canChangeSharing(list, viewer)) {
+      throw new HttpError(
+        422,
+        list.kind === 'ongoing'
+          ? 'The ongoing list is always shared with your household.'
+          : 'Only the person who made this list can make it private.',
+      );
+    }
+  }
   db.update(schema.shoppingList)
-    .set({ name })
+    .set({
+      ...(change.name !== undefined && { name: change.name }),
+      ...(change.shared !== undefined &&
+        change.shared !== list.shared && {
+          shared: change.shared,
+          // Making an ownerless list private makes it yours.
+          ownerId: list.ownerId ?? viewer.userId,
+        }),
+    })
     .where(eq(schema.shoppingList.id, list.id))
     .run();
   listChanged(list.id, viewer.userId);
@@ -202,6 +267,7 @@ export function getList(db: Db, viewer: Viewer, listId: string): ShoppingList {
     id: list.id,
     name: list.name,
     kind: list.kind,
+    ...sharing(list, viewer),
     ...shopView(db, viewer),
     items: toListItems(db, viewer.householdId, open),
     recentlyBought: toListItems(db, viewer.householdId, recent),

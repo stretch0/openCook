@@ -18,7 +18,7 @@ export async function openList(page: Page) {
 export async function shopView(page: Page) {
   if (!new URL(page.url()).pathname.endsWith('/shop')) {
     await openList(page);
-    await page.getByRole('link', { name: 'Start shopping' }).click();
+    await page.getByRole('link', { name: 'Shop', exact: true }).click();
   }
   await expect(page.getByRole('group', { name: 'To get' })).toBeVisible();
 }

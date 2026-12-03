@@ -16,7 +16,7 @@ function hintDismissed() {
 }
 
 /** "Alex", "Alex and Sam", "Alex, Sam and Jo", "4 others". */
-function othersText(names: string[]) {
+export function othersText(names: string[]) {
   if (names.length > 3) return `${names.length} others`;
   if (names.length === 1) return names[0];
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;

@@ -54,6 +54,8 @@ const serverList = (): ShoppingList => ({
   id: 'list-1',
   name: 'Shopping list',
   kind: 'ongoing',
+  shared: true,
+  canChangeSharing: false,
   aisleOrder: [],
   sections: [],
   shop: null,

@@ -4,7 +4,7 @@ import type { AddedListItem, ListItem } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
 import { EditItemButton, EditSheet, ItemText } from '../components/list-item';
 import { SectionOrderSheet, ShopsSheet } from '../components/shops';
-import { InviteSheet, SharedWith } from '../components/invite-sheet';
+import { InviteSheet, othersText } from '../components/invite-sheet';
 import { SyncStatus } from '../components/sync-status';
 import { useListChanges } from '../lib/list-sync';
 import { useItemSuggestions } from '../lib/recipes';
@@ -12,12 +12,15 @@ import {
   useAddToList,
   useCreateList,
   useDeleteList,
+  useHousehold,
   useLists,
+  useListSharing,
   useLiveList,
   useMergeItems,
   useShoppingList,
 } from '../lib/shopping';
 import { useRestock } from '../lib/planner';
+import { useMe } from '../lib/queries';
 import { listAsText } from '@opencook/domain';
 import {
   Button,
@@ -27,8 +30,8 @@ import {
   Icon,
   Input,
   Notice,
-  Select,
   Sheet,
+  Tag,
   useConfirm,
 } from '@opencook/ui';
 
@@ -39,8 +42,9 @@ export function listPath(listId: string, page = '') {
 }
 
 /**
- * The household's shopping list: one plain list to add things to and tidy
- * up. Start shopping shows it by section, in the order of the shop picked,
+ * A shopping list: one plain list to add things to and tidy up. The ongoing
+ * list is the household's; a named one is private to whoever made it until
+ * they share it. Start shopping shows it by section, in the order of the shop picked,
  * to tick off. Changes from anyone else in the household appear live.
  */
 export function ListPage() {
@@ -57,12 +61,21 @@ export function ListPage() {
   const finished = (useLocation().state as { bought?: number } | null)?.bought;
   const create = useCreateList();
   const remove = useDeleteList();
+  const sharing = useListSharing(listId);
   const [naming, setNaming] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
   const [confirm, confirming] = useConfirm();
 
   if (list.isPending) return <p className="text-muted">Loading…</p>;
-  if (list.error || !list.data) return <p>This list doesn't exist.</p>;
+  if (list.error || !list.data)
+    return (
+      <p>
+        This list doesn't exist, or it's private.{' '}
+        <Link to="/list" className="underline">
+          Back to the shopping list
+        </Link>
+      </p>
+    );
   const data = list.data;
 
   const shareList = async () => {
@@ -88,16 +101,29 @@ export function ListPage() {
     ...(data.items.length > 0
       ? [{ label: 'Share', run: () => void shareList() }]
       : []),
-    {
-      label: 'New list',
-      run: () => setNaming(true),
-    },
+    { label: 'Regulars', run: () => navigate(listPath(listId, 'regulars')) },
     { label: 'Section order', run: () => setOrdering(true) },
     {
       label: data.shops.length > 0 ? 'Edit shops' : 'Add a shop',
       run: () => setEditingShops(true),
     },
     { label: 'Pantry', run: () => navigate('/pantry') },
+    ...(data.canChangeSharing
+      ? [
+          {
+            label: data.shared ? 'Make private' : 'Share with household',
+            run: () =>
+              sharing.mutate(!data.shared, {
+                onSuccess: (l) =>
+                  setShared(
+                    l.shared
+                      ? `Everyone in your household can see “${l.name}” now.`
+                      : `Only you can see “${l.name}” now.`,
+                  ),
+              }),
+          },
+        ]
+      : []),
     { label: 'Invite someone', run: () => setInviting(true) },
     ...(data.kind === 'named'
       ? [
@@ -126,11 +152,28 @@ export function ListPage() {
   return (
     <>
       <div className="flex items-center gap-2">
-        <ListSwitcher current={data.id} name={data.name} />
+        <ListPicker
+          current={data.id}
+          name={data.name}
+          onNew={() => setNaming(true)}
+          onInvite={() => setInviting(true)}
+        />
+        {data.items.length > 0 && (
+          <Link
+            to={listPath(listId, 'shop')}
+            className={cx(
+              buttonClass({ variant: 'primary', size: 'sm' }),
+              'ml-auto gap-1.5',
+            )}
+          >
+            <Icon name="list" className="h-4 w-4" />
+            Shop
+          </Link>
+        )}
         <Button
           variant="secondary"
           size="sm"
-          className="ml-auto"
+          className={data.items.length > 0 ? undefined : 'ml-auto'}
           aria-haspopup="dialog"
           aria-label="List options"
           onClick={() => setMenu(true)}
@@ -138,7 +181,6 @@ export function ListPage() {
           <Icon name="more" className="h-5 w-5" />
         </Button>
       </div>
-      <SharedWith what="list" />
       {shared && <Notice>{shared}</Notice>}
       <SyncStatus />
       {finished ? (
@@ -147,22 +189,6 @@ export function ListPage() {
         </Notice>
       ) : null}
       <AddBox listId={listId} />
-      <div className="flex flex-wrap items-center gap-2">
-        {data.items.length > 0 && (
-          <Link
-            to={listPath(listId, 'shop')}
-            className={buttonClass({ variant: 'primary' })}
-          >
-            Start shopping
-          </Link>
-        )}
-        <Link
-          to={listPath(listId, 'regulars')}
-          className={buttonClass({ variant: 'secondary' })}
-        >
-          Regulars
-        </Link>
-      </div>
       {data.kind === 'ongoing' && <RestockBanner />}
 
       {data.items.length === 0 ? (
@@ -280,6 +306,9 @@ function NewListSheet({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
+        <p className="text-sm text-muted">
+          Only you can see it until you share it with your household.
+        </p>
         <div className="flex gap-2">
           <Button
             type="submit"
@@ -460,40 +489,87 @@ function withAmount(typed: string, name: string) {
   return amount ? `${amount} ${name}` : name;
 }
 
-function ListSwitcher({ current, name }: { current: string; name: string }) {
-  const lists = useLists();
-  const navigate = useNavigate();
-  const others = lists.data ?? [];
+/**
+ * The list's name, which opens the household's lists: switch between them
+ * or start a new one (e.g. for a barbecue). Every list is the household's.
+ */
+function ListPicker({
+  current,
+  name,
+  onNew,
+  onInvite,
+}: {
+  current: string;
+  name: string;
+  onNew: () => void;
+  onInvite: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const lists = useLists().data ?? [];
+  const { data: me } = useMe();
+  const household = useHousehold();
+  const others = (household.data?.members ?? [])
+    .filter((m) => m.id !== me?.id)
+    .map((m) => m.name);
+  const close = (then?: () => void) => {
+    setOpen(false);
+    then?.();
+  };
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      {/* The ongoing list is just "the list"; a named one says which. */}
-      <h1
-        className={
-          others.length > 1 ? 'sr-only' : 'truncate text-2xl font-semibold'
-        }
-      >
-        {name}
-      </h1>
-      {others.length > 1 && (
-        <Select
-          className="w-auto py-1.5 text-sm"
-          aria-label="Switch list"
-          value={current}
-          onChange={(e) => {
-            const l = others.find((x) => x.id === e.target.value);
-            navigate(
-              l?.kind === 'ongoing' ? '/list' : `/list/${e.target.value}`,
-            );
-          }}
+    <>
+      <h1 className="min-w-0">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          className="flex min-w-0 max-w-full items-center gap-1 rounded-md text-xl font-semibold"
+          onClick={() => setOpen(true)}
         >
-          {others.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name} ({l.remaining})
-            </option>
-          ))}
-        </Select>
+          <span className="truncate">{name}</span>
+          <Icon name="chevron" className="h-5 w-5 shrink-0 text-muted" />
+        </button>
+      </h1>
+      {open && (
+        <Sheet label="Lists" onClose={() => close()}>
+          <h2 className="text-lg font-semibold">Lists</h2>
+          <ul className="flex flex-col">
+            {lists.map((l) => (
+              <li key={l.id}>
+                <Link
+                  to={l.kind === 'ongoing' ? '/list' : `/list/${l.id}`}
+                  aria-current={l.id === current ? 'page' : undefined}
+                  className={cx(
+                    'flex min-h-12 items-center gap-2 rounded-md px-2',
+                    l.id === current && 'font-semibold',
+                  )}
+                  onClick={() => close()}
+                >
+                  <span className="min-w-0 flex-1 truncate">{l.name}</span>
+                  {!l.shared && <Tag>Only you</Tag>}
+                  <span className="text-sm text-muted">{l.remaining}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Button variant="secondary" onClick={() => close(onNew)}>
+            New list
+          </Button>
+          <p className="text-sm text-muted">
+            {others.length
+              ? `The shopping list is shared with your household: you and ${othersText(others)}.`
+              : 'The shopping list is shared with anyone you invite to your household.'}{' '}
+            New lists are just yours until you share them.{' '}
+            <Button
+              variant="link"
+              size="sm"
+              className="inline p-0"
+              onClick={() => close(onInvite)}
+            >
+              Invite someone
+            </Button>
+          </p>
+        </Sheet>
       )}
-    </div>
+    </>
   );
 }

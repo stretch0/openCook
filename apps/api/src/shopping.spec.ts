@@ -1,3 +1,5 @@
+import { eq } from 'drizzle-orm';
+import { schema } from '@opencook/db';
 import { type App, get, json, send, setup, signUp } from './test-utils.js';
 
 type Added = {
@@ -341,6 +343,175 @@ describe('households', () => {
         })
       ).status,
     ).toBe(404);
+  });
+
+  type Summary = {
+    id: string;
+    name: string;
+    shared: boolean;
+    canChangeSharing: boolean;
+  };
+  async function together(app: App) {
+    const both = await couple(app);
+    const { code } = (await (
+      await send(app, both.andrew.cookie, 'POST', '/api/household/invites')
+    ).json()) as { code: string };
+    await send(app, both.sam.cookie, 'POST', '/api/household/join', { code });
+    return both;
+  }
+  async function lists(app: App, cookie: string) {
+    return (await (await get(app, '/api/lists', cookie)).json()) as Summary[];
+  }
+  async function newList(app: App, cookie: string, name: string) {
+    return (await (
+      await send(app, cookie, 'POST', '/api/lists', { name })
+    ).json()) as Summary;
+  }
+
+  it('keeps a new list private until its maker shares it', async () => {
+    const { app } = setup();
+    const { andrew, sam } = await together(app);
+    const bbq = await newList(app, andrew.cookie, 'BBQ');
+    expect(bbq).toMatchObject({ shared: false, canChangeSharing: true });
+
+    // Sam can't see it, add to it or listen to it.
+    expect((await lists(app, sam.cookie)).map((l) => l.name)).toEqual([
+      'Shopping list',
+    ]);
+    for (const res of [
+      await get(app, `/api/lists/${bbq.id}`, sam.cookie),
+      await get(app, `/api/lists/${bbq.id}/events`, sam.cookie),
+      await send(app, sam.cookie, 'POST', `/api/lists/${bbq.id}/items`, {
+        items: ['x'],
+      }),
+      await send(app, sam.cookie, 'PATCH', `/api/lists/${bbq.id}`, {
+        shared: true,
+      }),
+      await send(app, sam.cookie, 'DELETE', `/api/lists/${bbq.id}`),
+    ])
+      expect(res.status).toBe(404);
+
+    // Shared, Sam sees it and can add to it, but can't make it private.
+    const shared = await json(
+      await send(app, andrew.cookie, 'PATCH', `/api/lists/${bbq.id}`, {
+        shared: true,
+      }),
+    );
+    expect(shared).toMatchObject({ shared: true, canChangeSharing: true });
+    expect(await lists(app, sam.cookie)).toEqual([
+      expect.objectContaining({ name: 'Shopping list', shared: true }),
+      expect.objectContaining({
+        name: 'BBQ',
+        shared: true,
+        canChangeSharing: false,
+      }),
+    ]);
+    await add(app, sam.cookie, ['sausages'], bbq.id);
+    expect(
+      (
+        await send(app, sam.cookie, 'PATCH', `/api/lists/${bbq.id}`, {
+          shared: false,
+        })
+      ).status,
+    ).toBe(422);
+
+    // Private again, it's gone for Sam.
+    await send(app, andrew.cookie, 'PATCH', `/api/lists/${bbq.id}`, {
+      shared: false,
+    });
+    expect((await get(app, `/api/lists/${bbq.id}`, sam.cookie)).status).toBe(
+      404,
+    );
+    expect((await list(app, andrew.cookie, bbq.id)).items).toHaveLength(1);
+  });
+
+  it('keeps the ongoing list shared', async () => {
+    const { app } = setup();
+    const { andrew } = await together(app);
+    const [ongoing] = await lists(app, andrew.cookie);
+    expect(ongoing).toMatchObject({ shared: true, canChangeSharing: false });
+    expect(
+      (
+        await send(app, andrew.cookie, 'PATCH', `/api/lists/${ongoing.id}`, {
+          shared: false,
+        })
+      ).status,
+    ).toBe(422);
+    // Renaming still works on its own.
+    expect(
+      (
+        await send(app, andrew.cookie, 'PATCH', `/api/lists/${ongoing.id}`, {
+          name: 'Weekly shop',
+        })
+      ).status,
+    ).toBe(200);
+  });
+
+  it('lets anyone make an older, ownerless list private, and then it is theirs', async () => {
+    const { app, db } = setup();
+    const { andrew, sam } = await together(app);
+    const old = await newList(app, andrew.cookie, 'Party');
+    // As made before sharing was a choice.
+    db.update(schema.shoppingList)
+      .set({ ownerId: null, shared: true })
+      .where(eq(schema.shoppingList.id, old.id))
+      .run();
+    expect((await lists(app, andrew.cookie))[1]).toMatchObject({
+      shared: true,
+      canChangeSharing: true,
+    });
+    await send(app, sam.cookie, 'PATCH', `/api/lists/${old.id}`, {
+      shared: false,
+    });
+    expect((await lists(app, andrew.cookie)).map((l) => l.name)).toEqual([
+      'Shopping list',
+    ]);
+    expect((await lists(app, sam.cookie))[1]).toMatchObject({
+      name: 'Party',
+      shared: false,
+      canChangeSharing: true,
+    });
+  });
+
+  it('brings private lists along when someone joins a household', async () => {
+    const { app } = setup();
+    const { andrew, sam } = await couple(app);
+    const mine = await newList(app, sam.cookie, 'Mine');
+    await add(app, sam.cookie, ['tofu'], mine.id);
+    const { code } = (await (
+      await send(app, andrew.cookie, 'POST', '/api/household/invites')
+    ).json()) as { code: string };
+    await send(app, sam.cookie, 'POST', '/api/household/join', { code });
+    expect((await lists(app, sam.cookie)).map((l) => l.name)).toEqual([
+      'Shopping list',
+      'Mine',
+    ]);
+    expect((await list(app, sam.cookie, mine.id)).items).toHaveLength(1);
+    expect((await lists(app, andrew.cookie)).map((l) => l.name)).toEqual([
+      'Shopping list',
+    ]);
+  });
+
+  it('takes private lists along when someone leaves, and leaves shared ones', async () => {
+    const { app } = setup();
+    const { andrew, sam } = await together(app);
+    const mine = await newList(app, sam.cookie, 'Mine');
+    const ours = await newList(app, sam.cookie, 'Ours');
+    await send(app, sam.cookie, 'PATCH', `/api/lists/${ours.id}`, {
+      shared: true,
+    });
+    await send(app, sam.cookie, 'POST', '/api/household/leave');
+    expect((await lists(app, sam.cookie)).map((l) => l.name)).toEqual([
+      'Shopping list',
+      'Mine',
+    ]);
+    expect((await lists(app, andrew.cookie)).map((l) => l.name)).toEqual([
+      'Shopping list',
+      'Ours',
+    ]);
+    expect((await get(app, `/api/lists/${mine.id}`, sam.cookie)).status).toBe(
+      200,
+    );
   });
 
   it('lets someone leave for a household of their own', async () => {
