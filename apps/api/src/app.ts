@@ -13,6 +13,12 @@ import type { AppEnv } from './context.js';
 import { securityHeaders } from './security-headers.js';
 import { demoLimits } from './demo/limits.js';
 import { HttpError } from './services/errors.js';
+import { invitePreviewForLink } from './services/households.js';
+import {
+  appPreview,
+  invitePreview,
+  withLinkPreview,
+} from './services/link-preview.js';
 import { adminRoutes } from './routes/admin.js';
 import { cookRoutes } from './routes/cooks.js';
 import { collectionRoutes } from './routes/collections.js';
@@ -157,7 +163,7 @@ export function createApp({
   app.all('/api/*', (c) => c.json({ error: 'Not found' }, 404));
 
   if (config.webDir && indexHtml !== undefined) {
-    serveWeb(app, config.webDir, indexHtml);
+    serveWeb(app, db, config, indexHtml);
   }
 
   return app;
@@ -192,7 +198,29 @@ function readIndexHtml(webDir: string) {
   return readFileSync(indexPath, 'utf8');
 }
 
-function serveWeb(app: Hono<AppEnv>, webDir: string, indexHtml: string) {
+function serveWeb(
+  app: Hono<AppEnv>,
+  db: Db,
+  config: Config,
+  indexHtml: string,
+) {
+  const webDir = config.webDir as string;
+  const page = withLinkPreview(indexHtml, appPreview(config.origin));
+  // An invite previews as an invite in chat apps, not as the app.
+  app.get('/join/:code', (c) => {
+    const code = c.req.param('code');
+    c.header('Cache-Control', 'no-cache');
+    return c.html(
+      withLinkPreview(
+        indexHtml,
+        invitePreview(config.origin, code, invitePreviewForLink(db, code)),
+      ),
+    );
+  });
+  app.get('/', (c) => {
+    c.header('Cache-Control', 'no-cache');
+    return c.html(page);
+  });
   app.use(
     '*',
     serveStatic({
@@ -208,5 +236,5 @@ function serveWeb(app: Hono<AppEnv>, webDir: string, indexHtml: string) {
       },
     }),
   );
-  app.get('*', (c) => c.html(indexHtml));
+  app.get('*', (c) => c.html(page));
 }

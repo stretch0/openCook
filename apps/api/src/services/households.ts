@@ -146,6 +146,23 @@ export function previewInvite(
 }
 
 /**
+ * Who sent an invite and to which household, for its link preview. Anyone
+ * holding the link sees this, as they will on the join page; null when the
+ * link no longer works.
+ */
+export function invitePreviewForLink(
+  db: Db,
+  code: string,
+): { householdName: string; invitedBy: string | null } | null {
+  try {
+    const { invitedBy, householdName } = previewInvite(db, '', code);
+    return { householdName, invitedBy };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Moves someone into the invite's household. Whatever was still to buy on
  * their old ongoing list comes with them (via `carryOver`), and a household
  * left with nobody in it is removed.
