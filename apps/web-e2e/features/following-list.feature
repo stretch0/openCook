@@ -20,3 +20,14 @@ Feature: The cooks you follow
       And I open their recipe "Mole"
       And I save it to my recipes
       Then my recipes include "Mole", saved from "Danica Lopez"
+
+  Rule: WHEN a cook follows more than five cooks, THE SYSTEM SHALL show the five they followed most recently on the Following tab, and link to a page of everyone they follow that they can filter by name
+    @baseline
+    Scenario: Finding one cook among many I follow
+      Given I am signed in as a new cook
+      And I follow six cooks, the first being "Danica Lopez"
+      When I open the cooks I follow
+      Then I see 5 of the cooks I follow and a link to see all 6
+      When I see all the cooks I follow
+      And I filter them by "danica"
+      Then I see only "Danica Lopez" among the cooks I follow

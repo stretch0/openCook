@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { CookRow, FindCooks } from '../components/find-cooks';
+import { FindCooks } from '../components/find-cooks';
+import { FollowedCooksList, followedCooks } from '../components/followed-cooks';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useRecipes } from '../lib/recipes';
 import { useFeed, useFollowing } from '../lib/social';
 import { useRemoteFollowing } from '../lib/remote';
-import { Button, cardClass, cx, Icon, Input } from '@opencook/ui';
+import { Button, cardClass, cx, Input } from '@opencook/ui';
+
+/** How many followed cooks the Following tab shows before "See all". */
+const PREVIEW = 5;
 
 type Tab = 'everyone' | 'following';
 
@@ -87,40 +91,23 @@ function Following() {
   const recipes = feed.data?.pages.flatMap((p) => p.recipes) ?? [];
   const here = useFollowing().data ?? [];
   const elsewhere = useRemoteFollowing().data ?? [];
-  const followsAnyone = here.length + elsewhere.length > 0;
+  const cooks = followedCooks(here, elsewhere);
+  const followsAnyone = cooks.length > 0;
   return (
     <>
       <FindCooks />
       {followsAnyone && (
         <section className={cx(cardClass('none'), 'p-0')}>
           <h2 className="px-4 pt-3 font-semibold">Cooks you follow</h2>
-          <ul aria-label="Cooks you follow" className="divide-y divide-border">
-            {here.map((c) => (
-              <li key={c.id}>
-                <Link
-                  to={`/cooks/${c.id}`}
-                  className="flex min-h-14 items-center gap-3 px-4 py-2"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{c.name}</span>
-                    <span className="block truncate text-sm text-muted">
-                      {c.publicRecipes} public{' '}
-                      {c.publicRecipes === 1 ? 'recipe' : 'recipes'}
-                    </span>
-                  </span>
-                  <Icon
-                    name="chevron"
-                    className="h-5 w-5 shrink-0 -rotate-90 text-muted"
-                  />
-                </Link>
-              </li>
-            ))}
-            {elsewhere.map((c) => (
-              <li key={c.uri} className="px-4">
-                <CookRow cook={c} />
-              </li>
-            ))}
-          </ul>
+          <FollowedCooksList cooks={cooks.slice(0, PREVIEW)} />
+          {cooks.length > PREVIEW && (
+            <Link
+              to="/following"
+              className="flex min-h-12 items-center border-t border-border px-4 font-medium text-accent-text"
+            >
+              See all {cooks.length}
+            </Link>
+          )}
         </section>
       )}
       <h2 className="pt-2 font-semibold">New from cooks you follow</h2>

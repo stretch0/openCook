@@ -552,3 +552,57 @@ Then("I'm told no one was found by that name", async ({ page }) => {
     elsewhere(page).getByText(/No one found by that name/),
   ).toBeVisible();
 });
+
+Given(
+  'I follow six cooks, the first being {string}',
+  async ({ browser, origin, page, world }, first: string) => {
+    const names = [
+      first,
+      'Ada Byrne',
+      'Bo Chen',
+      'Cy Ode',
+      'Di Ruiz',
+      'Ed Fox',
+    ];
+    for (const name of names) {
+      const cook = await newCook(browser, origin, unique(name));
+      world.others.set(name, cook);
+      // One after another, so "most recently followed" has an order.
+      await api(page.request, origin, 'PUT', `/api/cooks/${cook.id}/follow`);
+    }
+  },
+);
+
+When('I open the cooks I follow', async ({ page }) => {
+  await page.goto('/discover?tab=following');
+});
+
+Then(
+  'I see {int} of the cooks I follow and a link to see all {int}',
+  async ({ page }, shown: number, all: number) => {
+    await expect(followed(page).getByRole('listitem')).toHaveCount(shown);
+    await expect(
+      page.getByRole('link', { name: `See all ${all}` }),
+    ).toBeVisible();
+  },
+);
+
+When('I see all the cooks I follow', async ({ page }) => {
+  await page.getByRole('link', { name: /^See all/ }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Cooks you follow' }),
+  ).toBeVisible();
+});
+
+When('I filter them by {string}', async ({ page }, q: string) => {
+  await page.getByLabel('Filter the cooks you follow').fill(q);
+});
+
+Then(
+  'I see only {string} among the cooks I follow',
+  async ({ page, world }, name: string) => {
+    const rows = followed(page).getByRole('listitem');
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText(world.others.get(name)?.name ?? name);
+  },
+);
