@@ -8,6 +8,7 @@ import {
   useRenameHousehold,
 } from '../lib/shopping';
 import { FormError } from './auth-card';
+import { inviteMessage } from './invite-sheet';
 import { Button, cardClass, cx, Input } from '@opencook/ui';
 
 /** Who shares your shopping list, and inviting someone to. */
@@ -42,7 +43,8 @@ export function HouseholdSettings() {
     try {
       if (navigator.share)
         await navigator.share({
-          title: `Join ${h.name} on openCook`,
+          title: 'Shopping list invite',
+          text: inviteMessage(me?.name),
           url: link,
         });
       else await navigator.clipboard.writeText(link);

@@ -10,9 +10,7 @@ export function viewerOf(c: Context<AuthedEnv>): Viewer {
 }
 
 /** Downloads recipe photos into this instance's uploads. */
-export function imageFetcher(
-  c: Context<AuthedEnv>,
-): ImageFetcher | undefined {
+export function imageFetcher(c: Context<AuthedEnv>): ImageFetcher | undefined {
   const config = c.get('config');
   // The demo doesn't keep pictures from strangers' links.
   if (config.demo) return undefined;

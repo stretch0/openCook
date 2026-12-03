@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Household, HouseholdInvite } from '@opencook/schemas';
+import type { HouseholdInvite } from '@opencook/schemas';
 import { useMe } from '../lib/queries';
 import { createHouseholdInvite, useHousehold } from '../lib/shopping';
 import { FormError } from './auth-card';
@@ -68,26 +68,19 @@ export function SharedWith({ what }: { what: 'list' | 'plan' }) {
           ✕
         </button>
       )}
-      {inviting && (
-        <InviteSheet
-          household={household.data}
-          onClose={() => setInviting(false)}
-        />
-      )}
+      {inviting && <InviteSheet onClose={() => setInviting(false)} />}
     </div>
   );
 }
 
+/** What goes with an invite link when it's sent, so it reads as an invite. */
+export function inviteMessage(name?: string) {
+  return `${name ? `${name} invited you` : "You're invited"} to share our shopping list and meal plan on openCook. Tap the link to join:`;
+}
+
 /** A household invite link to copy or send, saying what it shares. */
-export function InviteSheet({
-  household,
-  onClose,
-}: {
-  household?: Household;
-  onClose: () => void;
-}) {
-  const fetched = useHousehold();
-  const h = household ?? fetched.data;
+export function InviteSheet({ onClose }: { onClose: () => void }) {
+  const { data: me } = useMe();
   const [invite, setInvite] = useState<HouseholdInvite | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -119,8 +112,8 @@ export function InviteSheet({
     if (!link) return;
     try {
       await navigator.share({
-        title: `Join ${h?.name ?? 'my household'} on openCook`,
-        text: 'Share our shopping list and meal plan on openCook',
+        title: 'Shopping list invite',
+        text: inviteMessage(me?.name),
         url: link,
       });
     } catch {
