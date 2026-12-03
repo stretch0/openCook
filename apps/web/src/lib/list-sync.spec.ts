@@ -116,6 +116,10 @@ const queue = (qc: QueryClient, change: ListChange) =>
   void queueListChange(qc, change).catch(() => undefined);
 const hang = () => new Promise<Response>(() => undefined);
 
+/** The page going away: a reload, or the app being closed. */
+const leavePage = () =>
+  (globalThis as unknown as EventTarget).dispatchEvent(new Event('pagehide'));
+
 let running: (() => void)[] = [];
 /** Opens the app: a fresh client that restores `user`'s saved changes. */
 function open(storage: Storage, user = 'u1') {
@@ -219,6 +223,45 @@ describe('list changes', () => {
       { method: 'DELETE', path: '/lists/ongoing/items/eggs' },
     ]);
     await vi.waitFor(() => expect(saved(storage)).toBe(0));
+  });
+
+  it('saves the waiting changes at once when the page goes away', async () => {
+    const storage = memoryStorage();
+    server();
+    onlineManager.setOnline(false);
+    const app = open(storage);
+    // Restored (nothing yet), so a save can't wipe what was there.
+    await vi.waitFor(() => expect(storage.data.size).toBe(1));
+
+    const milk = addMilk();
+    queue(app.queryClient, milk);
+    queue(app.queryClient, tick('bread'));
+    queue(app.queryClient, {
+      kind: 'remove',
+      key: newKey(),
+      listId: 'ongoing',
+      at,
+      lineId: 'jam',
+    });
+    // A reload or closing the app straight after the last tap: there's no
+    // time for the usual save, which runs a moment later.
+    leavePage();
+    expect(saved(storage)).toBe(3);
+  });
+
+  it('does not save over changes still being restored when the page goes away', async () => {
+    const storage = memoryStorage();
+    server();
+    onlineManager.setOnline(false);
+    const before = open(storage);
+    queue(before.queryClient, addMilk());
+    await vi.waitFor(() => expect(saved(storage)).toBe(1));
+    before.close();
+
+    open(storage);
+    // Gone before the restore finished: what was saved stays.
+    leavePage();
+    expect(saved(storage)).toBe(1);
   });
 
   it('never sends a tick and untick made offline, which could undo a partner', async () => {
