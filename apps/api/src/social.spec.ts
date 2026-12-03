@@ -252,6 +252,25 @@ describe('finding cooks here', () => {
     expect(await find(app, ada.cookie, '_')).toEqual([]);
   });
 
+  it("doesn't find someone who turned it off, though their profile still opens", async () => {
+    const { app, ada, ben } = await cooks();
+    expect((await json(await get(app, '/api/me', ada.cookie))).findable).toBe(
+      true,
+    );
+    const off = await json(
+      await send(app, ada.cookie, 'PATCH', '/api/me', { findable: false }),
+    );
+    expect(off.findable).toBe(false);
+    expect(await find(app, ben.cookie, 'ada')).toEqual([]);
+    expect((await get(app, `/api/cooks/${ada.id}`, ben.cookie)).status).toBe(
+      200,
+    );
+    await send(app, ada.cookie, 'PATCH', '/api/me', { findable: true });
+    expect((await find(app, ben.cookie, 'ada')).map((c) => c.id)).toEqual([
+      ada.id,
+    ]);
+  });
+
   it('needs something to search for, and a signed-in cook', async () => {
     const { app, ada } = await cooks();
     expect((await get(app, '/api/cooks?q=', ada.cookie)).status).toBe(400);

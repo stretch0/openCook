@@ -129,6 +129,7 @@ It prints a temporary password and signs that person out everywhere. Send it to 
 
 ## Your data and privacy
 
+- People on your server can find you by name to follow you (they only see your public recipes); turn that off in Settings if you'd rather not be found.
 - Recipes are private to you and your household unless you choose otherwise: unlisted (anyone signed in here with the link) or public (in Discover, by share link, and to followers on other servers if you turn the fediverse on).
 - Your household shares a shopping list (and any other lists you choose to share), a meal plan and a pantry, and can open each other's private recipes. Notes, collections and your cooking history are yours alone.
 - AI assistants only get what you allow when you connect them, and you can disconnect them in Settings at any time.

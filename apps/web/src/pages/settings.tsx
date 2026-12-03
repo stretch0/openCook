@@ -22,6 +22,7 @@ import {
   Input,
   Label,
   Select,
+  Switch,
   Textarea,
 } from '@opencook/ui';
 
@@ -44,6 +45,7 @@ export function SettingsPage() {
       bio: String(form.get('bio') ?? ''),
       units: form.get('units') as UpdateMe['units'],
       timezone: String(form.get('timezone')),
+      findable: form.get('findable') === 'on',
     });
   };
 
@@ -103,6 +105,13 @@ export function SettingsPage() {
             , with your public recipes.
           </p>
         </div>
+        <Switch
+          name="findable"
+          defaultChecked={me.findable}
+          description="People on this openCook can find you by name in Discover to follow you. They only ever see your public recipes."
+        >
+          Let people here find me
+        </Switch>
         <div>
           <Label htmlFor="units">Show amounts in</Label>
           <Select id="units" name="units" defaultValue={me.units}>

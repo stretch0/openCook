@@ -432,6 +432,29 @@ Then(
   },
 );
 
+Given(
+  /^"(.+)" has turned off letting people find (?:her|him|them)$/,
+  async ({ world }, name: string) => {
+    const page = world.others.get(name)?.page as Page;
+    await page.goto('/settings');
+    const findable = page.getByRole('switch', {
+      name: /Let people here find me/,
+    });
+    // The switch is drawn over a hidden checkbox: people click its label.
+    await page.getByText('Let people here find me').click();
+    await expect(findable).not.toBeChecked();
+    const saved = page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/me'),
+    );
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+  },
+);
+
+Then('I find no one', async ({ page }) => {
+  await expect(findCooks(page).getByText(/No one here called/)).toBeVisible();
+});
+
 When(
   'I follow {string} from what I found',
   async ({ page, world }, name: string) => {

@@ -34,6 +34,8 @@ export const user = sqliteTable('user', {
    * federation on.
    */
   username: text('username').unique(),
+  /** Whether people on this server can find them by name (Find cooks). */
+  findable: integer('findable', { mode: 'boolean' }).notNull().default(true),
   /** Whether people on other servers (Mastodon…) may follow them. */
   federated: integer('federated', { mode: 'boolean' }).notNull().default(false),
   ...timestamps,

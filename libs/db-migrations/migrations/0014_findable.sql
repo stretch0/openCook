@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `findable` integer DEFAULT true NOT NULL;

@@ -131,8 +131,8 @@ function likeAny(text: string) {
 /**
  * Cooks on this server whose name or username has every word typed ("dan
  * lop" finds Danica Lopez). "@dan" and "@dan@this-server" look for that
- * username. Anyone signed in here can find anyone here, as they can on the
- * recipes and profiles they open; only public recipes are ever counted.
+ * username. Anyone signed in here can find anyone here who hasn't turned
+ * that off (user.findable); only public recipes are ever counted.
  */
 export function searchCooks(
   db: Db,
@@ -159,6 +159,7 @@ export function searchCooks(
     .where(
       and(
         ne(schema.user.id, viewer.userId),
+        eq(schema.user.findable, true),
         ...words.map(
           (w) =>
             sql`(lower(${schema.user.name}) like ${likeAny(w)} escape '\\' or lower(coalesce(${schema.user.username}, '')) like ${likeAny(w)} escape '\\')`,

@@ -15,13 +15,15 @@ export const meSchema = z.object({
   timezone: z.string(),
   /** A short line about them, shown on their profile. */
   bio: z.string().nullable(),
+  /** Whether people on this server can find them by name. */
+  findable: z.boolean(),
 });
 export type Me = z.infer<typeof meSchema>;
 
 export const BIO_MAX = 200;
 
 export const updateMeSchema = meSchema
-  .pick({ name: true, units: true, timezone: true })
+  .pick({ name: true, units: true, timezone: true, findable: true })
   .extend({ bio: z.string().trim().max(BIO_MAX).nullable() })
   .partial();
 export type UpdateMe = z.infer<typeof updateMeSchema>;
