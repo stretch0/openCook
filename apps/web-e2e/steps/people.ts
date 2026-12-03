@@ -589,8 +589,9 @@ Then(
 
 When('I see all the cooks I follow', async ({ page }) => {
   await page.getByRole('link', { name: /^See all/ }).click();
+  await expect(page).toHaveURL(/\/following$/);
   await expect(
-    page.getByRole('heading', { name: 'Cooks you follow' }),
+    page.getByRole('heading', { level: 1, name: 'Cooks you follow' }),
   ).toBeVisible();
 });
 
