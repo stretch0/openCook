@@ -1,4 +1,5 @@
 import { type Page, expect } from '@playwright/test';
+import { onListPage, shopView } from './list-pages';
 import {
   Given,
   Then,
@@ -180,6 +181,10 @@ Given(/^my list has (".+)$/, async ({ page, origin, world }, list: string) => {
 Then(
   '{string} is under {string}',
   async ({ page }, item: string, section: string) => {
+    // The list is one plain list; its sections show in shopping mode.
+    if (onListPage(page)) {
+      await shopView(page);
+    }
     await expect(page.getByRole('region', { name: section })).toContainText(
       item,
     );

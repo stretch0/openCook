@@ -46,6 +46,7 @@ import {
   Icon,
   Sheet,
   Textarea,
+  useConfirm,
 } from '@opencook/ui';
 
 function savedServings(id: string): number | null {
@@ -518,6 +519,7 @@ function Actions({
   servings: number;
   onPhoto: () => void;
 }) {
+  const [confirm, confirming] = useConfirm();
   const navigate = useNavigate();
   const fork = useForkRecipe();
   const remove = useDeleteRecipe();
@@ -528,140 +530,146 @@ function Actions({
   const [menu, setMenu] = useState(false);
 
   return (
-    <div className="space-y-2">
-      {planning && (
-        <PlanSheet
-          recipe={recipe}
-          servings={servings}
-          onClose={() => setPlanning(false)}
-        />
-      )}
-      {shopping && (
-        <AddToListSheet
-          recipe={recipe}
-          servings={servings}
-          onClose={() => setShopping(false)}
-        />
-      )}
-      <div className="flex gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          className="flex-1"
-          disabled={!recipe.ingredients.length}
-          onClick={() => setShopping(true)}
-          aria-label="Add to shopping list"
-        >
-          <Icon name="list" className="h-5 w-5" />
-          Shopping list
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="flex-1"
-          onClick={() => setPlanning(true)}
-          aria-label="Add to meal plan"
-        >
-          <Icon name="plan" className="h-5 w-5" />
-          Meal plan
-        </Button>
-        <Button
-          variant="secondary"
-          size="sm"
+    <>
+      <div className="space-y-2">
+        {planning && (
+          <PlanSheet
+            recipe={recipe}
+            servings={servings}
+            onClose={() => setPlanning(false)}
+          />
+        )}
+        {shopping && (
+          <AddToListSheet
+            recipe={recipe}
+            servings={servings}
+            onClose={() => setShopping(false)}
+          />
+        )}
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="flex-1"
+            disabled={!recipe.ingredients.length}
+            onClick={() => setShopping(true)}
+            aria-label="Add to shopping list"
+          >
+            <Icon name="list" className="h-5 w-5" />
+            Shopping list
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="flex-1"
+            onClick={() => setPlanning(true)}
+            aria-label="Add to meal plan"
+          >
+            <Icon name="plan" className="h-5 w-5" />
+            Meal plan
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
 
-          onClick={() => setMenu(true)}
-          aria-haspopup="dialog"
-          aria-label="More actions"
-        >
-          <Icon name="more" className="h-5 w-5" />
-        </Button>
-      </div>
-      {recipe.timesCooked > 0 && (
-        <p className="text-center text-xs text-muted">
-          Cooked {recipe.timesCooked} time
-          {recipe.timesCooked === 1 ? '' : 's'}, last{' '}
-          {formatAgo(recipe.lastCookedAt as string)}
-        </p>
-      )}
-      {menu && (
-        <Sheet label="More actions" onClose={() => setMenu(false)}>
-          <div className="flex flex-col">
-            {[
-              { label: 'Add to collection', run: () => setCollecting(true) },
-              ...(recipe.mine || recipe.visibility !== 'private'
-                ? [{ label: 'Share', run: () => setSharing(true) }]
-                : []),
-              ...(recipe.mine
-                ? [
-                    {
-                      label: recipe.imageUrl ? 'Change photo' : 'Add a photo',
-                      run: onPhoto,
-                    },
-                    {
-                      label: 'Edit',
-                      run: () => navigate(`/recipes/${recipe.id}/edit`),
-                    },
-                    {
-                      label: 'Delete',
-                      danger: true,
-                      run: () => {
-                        if (
-                          window.confirm(
-                            `Delete “${recipe.title}”? This can't be undone.`,
-                          )
-                        ) {
-                          remove.mutate(recipe.id, {
-                            onSuccess: () => navigate('/', { replace: true }),
-                          });
-                        }
+            onClick={() => setMenu(true)}
+            aria-haspopup="dialog"
+            aria-label="More actions"
+          >
+            <Icon name="more" className="h-5 w-5" />
+          </Button>
+        </div>
+        {recipe.timesCooked > 0 && (
+          <p className="text-center text-xs text-muted">
+            Cooked {recipe.timesCooked} time
+            {recipe.timesCooked === 1 ? '' : 's'}, last{' '}
+            {formatAgo(recipe.lastCookedAt as string)}
+          </p>
+        )}
+        {menu && (
+          <Sheet label="More actions" onClose={() => setMenu(false)}>
+            <div className="flex flex-col">
+              {[
+                { label: 'Add to collection', run: () => setCollecting(true) },
+                ...(recipe.mine || recipe.visibility !== 'private'
+                  ? [{ label: 'Share', run: () => setSharing(true) }]
+                  : []),
+                ...(recipe.mine
+                  ? [
+                      {
+                        label: recipe.imageUrl ? 'Change photo' : 'Add a photo',
+                        run: onPhoto,
                       },
-                    },
-                  ]
-                : [
-                    {
-                      label: 'Copy to my recipes',
-                      disabled: fork.isPending,
-                      run: () =>
-                        fork.mutate(recipe.id, {
-                          onSuccess: (r) => navigate(`/recipes/${r.id}`),
-                        }),
-                    },
-                  ]),
-            ].map(
-              (item: {
-                label: string;
-                run: () => void;
-                danger?: boolean;
-                disabled?: boolean;
-              }) => (
-                <Button
-                  key={item.label}
-                  variant="tertiary"
-                  danger={item.danger}
-                  disabled={item.disabled}
-                  className="justify-start"
-                  onClick={() => {
-                    setMenu(false);
-                    item.run();
-                  }}
-                >
-                  {item.label}
-                </Button>
-              ),
-            )}
-          </div>
-        </Sheet>
-      )}
-      {sharing && (
-        <ShareSheet recipe={recipe} onClose={() => setSharing(false)} />
-      )}
-      {collecting && (
-        <AddToCollectionSheet
-          recipe={recipe}
-          onClose={() => setCollecting(false)}
-        />
-      )}
-    </div>
+                      {
+                        label: 'Edit',
+                        run: () => navigate(`/recipes/${recipe.id}/edit`),
+                      },
+                      {
+                        label: 'Delete',
+                        danger: true,
+                        run: async () => {
+                          if (
+                            await confirm({
+                              title: `Delete “${recipe.title}”?`,
+                              message: "This can't be undone.",
+                              confirmLabel: 'Delete',
+                              danger: true,
+                            })
+                          ) {
+                            remove.mutate(recipe.id, {
+                              onSuccess: () => navigate('/', { replace: true }),
+                            });
+                          }
+                        },
+                      },
+                    ]
+                  : [
+                      {
+                        label: 'Copy to my recipes',
+                        disabled: fork.isPending,
+                        run: () =>
+                          fork.mutate(recipe.id, {
+                            onSuccess: (r) => navigate(`/recipes/${r.id}`),
+                          }),
+                      },
+                    ]),
+              ].map(
+                (item: {
+                  label: string;
+                  run: () => void;
+                  danger?: boolean;
+                  disabled?: boolean;
+                }) => (
+                  <Button
+                    key={item.label}
+                    variant="tertiary"
+                    danger={item.danger}
+                    disabled={item.disabled}
+                    className="justify-start"
+                    onClick={() => {
+                      setMenu(false);
+                      item.run();
+                    }}
+                  >
+                    {item.label}
+                  </Button>
+                ),
+              )}
+            </div>
+          </Sheet>
+        )}
+        {sharing && (
+          <ShareSheet recipe={recipe} onClose={() => setSharing(false)} />
+        )}
+        {collecting && (
+          <AddToCollectionSheet
+            recipe={recipe}
+            onClose={() => setCollecting(false)}
+          />
+        )}
+      </div>
+      {confirming}
+    </>
   );
 }
 

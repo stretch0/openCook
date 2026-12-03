@@ -13,10 +13,11 @@ import {
   useToggleInCollection,
 } from '../lib/collections';
 import { useMe } from '../lib/queries';
-import { Button, cardClass, cx, Input, Sheet } from '@opencook/ui';
+import { Button, cardClass, cx, Input, Sheet, useConfirm } from '@opencook/ui';
 
 /** One collection's recipes, in the order its owner chose. */
 export function CollectionPage() {
+  const [confirm, confirming] = useConfirm();
   const { id } = useParams();
   const navigate = useNavigate();
   const { data: me } = useMe();
@@ -38,73 +39,79 @@ export function CollectionPage() {
   const count = collection.recipes.length;
   return (
     <>
-      <BackLink to="/">Recipes</BackLink>
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{collection.name}</h1>
-        <p className="text-sm text-muted">
-          {count} {count === 1 ? 'recipe' : 'recipes'}
-        </p>
-      </header>
-      <div className="flex flex-wrap gap-4 text-sm">
-        {count > 1 && (
+      <>
+        <BackLink to="/">Recipes</BackLink>
+        <header className="space-y-1">
+          <h1 className="text-2xl font-semibold">{collection.name}</h1>
+          <p className="text-sm text-muted">
+            {count} {count === 1 ? 'recipe' : 'recipes'}
+          </p>
+        </header>
+        <div className="flex flex-wrap gap-4 text-sm">
+          {count > 1 && (
+            <Button
+              variant="link"
+
+              aria-pressed={arranging}
+              onClick={() => setArranging((a) => !a)}
+            >
+              {arranging ? 'Done' : 'Change order'}
+            </Button>
+          )}
           <Button
             variant="link"
 
-            aria-pressed={arranging}
-            onClick={() => setArranging((a) => !a)}
+            onClick={() => setRenaming(true)}
           >
-            {arranging ? 'Done' : 'Change order'}
+            Rename
           </Button>
-        )}
-        <Button
-          variant="link"
+          <Button
+            variant="link"
+            danger
 
-          onClick={() => setRenaming(true)}
-        >
-          Rename
-        </Button>
-        <Button
-          variant="link"
-          danger
-
-          onClick={() => {
-            if (
-              window.confirm(
-                `Delete the “${collection.name}” collection? Its recipes stay in your recipe book.`,
-              )
-            ) {
-              remove.mutate(collection.id, {
-                onSuccess: () => navigate('/', { replace: true }),
-              });
-            }
-          }}
-        >
-          Delete
-        </Button>
-      </div>
-      {renaming && (
-        <RenameSheet
-          collection={collection}
-          onClose={() => setRenaming(false)}
-        />
-      )}
-      {!count ? (
-        <p className={cx(cardClass(), 'text-sm text-muted')}>
-          Nothing here yet. Open a recipe and choose Add to collection.
-        </p>
-      ) : arranging ? (
-        <Arrange collection={collection} />
-      ) : (
-        <div className="space-y-2">
-          {collection.recipes.map((r) => (
-            <RecipeCard
-              key={r.id}
-              recipe={r}
-              showOwner={r.owner.id !== me?.id}
-            />
-          ))}
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: `Delete the “${collection.name}” collection?`,
+                  message: 'Its recipes stay in your recipe book.',
+                  confirmLabel: 'Delete',
+                  danger: true,
+                })
+              ) {
+                remove.mutate(collection.id, {
+                  onSuccess: () => navigate('/', { replace: true }),
+                });
+              }
+            }}
+          >
+            Delete
+          </Button>
         </div>
-      )}
+        {renaming && (
+          <RenameSheet
+            collection={collection}
+            onClose={() => setRenaming(false)}
+          />
+        )}
+        {!count ? (
+          <p className={cx(cardClass(), 'text-sm text-muted')}>
+            Nothing here yet. Open a recipe and choose Add to collection.
+          </p>
+        ) : arranging ? (
+          <Arrange collection={collection} />
+        ) : (
+          <div className="space-y-2">
+            {collection.recipes.map((r) => (
+              <RecipeCard
+                key={r.id}
+                recipe={r}
+                showOwner={r.owner.id !== me?.id}
+              />
+            ))}
+          </div>
+        )}
+      </>
+      {confirming}
     </>
   );
 }
