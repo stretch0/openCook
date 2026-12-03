@@ -1,6 +1,8 @@
 import {
   compoundParts,
   displayAmount,
+  ingredientInMeasures,
+  ingredientLineInMeasures,
   ingredientLine,
   parseIngredientLine,
   scaleAmount,
@@ -314,5 +316,47 @@ describe('names you can shop for', () => {
     ]);
     expect(split('Fish and chips')).toEqual([['Fish and chips', null]]);
     expect(split('2 salt and pepper')).toHaveLength(1);
+  });
+});
+
+describe('ingredientInMeasures', () => {
+  it.each([
+    ['1 cup milk', '235 ml milk'],
+    ['4 oz cheddar, grated', '115 g cheddar, grated'],
+    ['2-3 cups stock', '470-710 ml stock'],
+    ['2 tbsp butter', '2 tbsp butter'],
+    ['3 cloves garlic', '3 cloves garlic'],
+    ['200 g flour', '200 g flour'],
+  ])('%s → %s for a metric cook', (line, expected) => {
+    expect(ingredientLineInMeasures(line, 'metric')).toBe(expected);
+  });
+
+  it('converts for a US cook', () => {
+    expect(ingredientLineInMeasures('300 ml double cream', 'imperial')).toBe(
+      '1 ¼ cups double cream',
+    );
+  });
+
+  it('reads unit spellings on structured ingredients', () => {
+    expect(
+      ingredientInMeasures(
+        { quantity: 1.375, unit: 'ounces', name: 'parmesan' },
+        'metric',
+      ),
+    ).toEqual({
+      quantity: 40,
+      quantityMax: undefined,
+      unit: 'g',
+      name: 'parmesan',
+    });
+  });
+
+  it('shows converted amounts rounded', () => {
+    expect(displayAmount({ quantity: 0.25, unit: 'cup' }, 1, 'metric')).toBe(
+      '60 ml',
+    );
+    expect(displayAmount({ quantity: 0.05, unit: 'oz' }, 1, 'metric')).toBe(
+      '1.5 g',
+    );
   });
 });

@@ -3,8 +3,13 @@ import {
   type Scaling,
   displayAmount,
 } from './ingredient.js';
-import { NUMBER_PATTERN, parseNumber } from './quantity.js';
-import { type MeasurePreference, UNITS } from './units.js';
+import { NUMBER_PATTERN, formatQuantity, parseNumber } from './quantity.js';
+import {
+  type MeasurePreference,
+  type UnitDef,
+  UNITS,
+  convertRangeForCook,
+} from './units.js';
 
 export type StepSegment = { text: string; amount?: boolean };
 
@@ -130,4 +135,83 @@ function merge(segments: StepSegment[]): StepSegment[] {
     else out.push({ ...s });
   }
   return out;
+}
+
+type FoundAmount = {
+  start: number;
+  end: number;
+  quantity: number;
+  quantityMax: number | null;
+  unit: UnitDef;
+};
+
+function findAmounts(text: string): FoundAmount[] {
+  const out: FoundAmount[] = [];
+  for (const m of text.matchAll(AMOUNT_IN_TEXT)) {
+    const quantity = parseNumber(m[1]);
+    const unit = UNITS.find((d) =>
+      [d.code, d.singular, d.plural, ...d.aliases].some(
+        (a) => a.toLowerCase() === m[3].toLowerCase(),
+      ),
+    );
+    if (quantity === null || !unit) continue;
+    const start = m.index ?? 0;
+    out.push({
+      start,
+      end: start + m[0].length,
+      quantity,
+      quantityMax: m[2] ? parseNumber(m[2]) : null,
+      unit,
+    });
+  }
+  return out;
+}
+
+/**
+ * Rewrites the amounts in a step in the reader's measures, rounded to what
+ * a cook can measure: "add 1 cup milk" → "add 235 ml milk". Where the step
+ * already gives both ("1 cup (240 ml)", "4 oz / 115 g"), the reader's one
+ * is kept and the other dropped.
+ */
+export function stepTextInMeasures(
+  text: string,
+  preference: MeasurePreference,
+): string {
+  const mine = preference === 'imperial' ? 'us' : 'metric';
+  const other = preference === 'imperial' ? 'metric' : 'us';
+  const amounts = findAmounts(text);
+  let out = '';
+  let last = 0;
+  for (let n = 0; n < amounts.length; n++) {
+    const a = amounts[n];
+    const b = amounts[n + 1];
+    // A pair like "1 cup (240 ml)" or "115 g/4 oz": keep the reader's half.
+    if (b) {
+      const between = text.slice(a.end, b.start);
+      const paren = /^ ?\( ?$/.test(between);
+      const close = paren ? /^ ?\)/.exec(text.slice(b.end)) : null;
+      const pair = (paren && close) || /^ ?(?:\/|or) ?$/.test(between);
+      const systems = [a.unit.system, b.unit.system];
+      if (pair && systems.includes(mine) && systems.includes(other)) {
+        const keep = a.unit.system === mine ? a : b;
+        out += text.slice(last, a.start) + text.slice(keep.start, keep.end);
+        last = b.end + (close ? close[0].length : 0);
+        n++;
+        continue;
+      }
+    }
+    if (a.unit.dimension === 'other') continue;
+    const c = convertRangeForCook(
+      a.quantity,
+      a.quantityMax,
+      a.unit.code,
+      preference,
+    );
+    if (!c.converted) continue;
+    out +=
+      text.slice(last, a.start) +
+      formatQuantity(c.quantity, c.unit, c.quantityMax);
+    last = a.end;
+  }
+  return out + text.slice(last);
 }

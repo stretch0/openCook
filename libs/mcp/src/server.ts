@@ -4,9 +4,12 @@ import { z } from 'zod';
 import {
   type MeasurePreference,
   displayAmount,
+  ingredientInMeasures,
+  ingredientLineInMeasures,
   parseIngredientLine,
   servingsFactor,
   scaleStepText,
+  stepTextInMeasures,
 } from '@opencook/domain';
 import {
   type CookLogEntry,
@@ -80,12 +83,50 @@ export const INSTRUCTIONS = `openCook is the user's self-hosted recipe book.
 - Save ingredients as objects: quantity, unit, name, preparation and note. The name is the base thing you'd buy, the same way every time ("ginger", not "thumb-size piece fresh ginger"; "spring onions", not "thinly sliced spring onions"), so the shopping list adds them up. Size and form go in note ("thumb-size") and preparation ("grated", "thinly sliced"). Use one ingredient per thing: "salt and pepper" is two. Plain lines like "200 g butter, softened" also work.
 - After saving, each ingredient shows shops_as, the shopping item it counts as. new_items lists names openCook hadn't seen; when one has did_you_mean, ask the user whether it's the same thing and call merge_items if so.
 - Write amounts in steps with units ("add 200 g flour") so they scale too.
+- Save amounts as the recipe gives them; don't convert them yourself. openCook converts amounts in the other measuring system into the user's when it saves (1 cup → 235 ml, 4 oz → 115 g), rounded to amounts a cook can measure. Pass keep_units: true only if the user asks to keep the original units.
 - To share a recipe with someone, give them its share_url. A private recipe has none: ask the user before changing it to unlisted (anyone with the link) with update_recipe.
 - Ask before deleting anything.
 - Shopping list: the household shares one ongoing list. Add plain lines like "2 x milk" or "500 g mince"; openCook matches names to items it knows and adds amounts to lines already there. When a result says match "new" and has suggestions, ask the user whether they meant one of them (merge_items teaches openCook for next time).
 - When the user says what they're cooking, use add_recipe_to_shopping_list with the servings they mention. It leaves out optional and "to taste" ingredients; ask about things they probably already have (spices, oil, salt) before adding them.
 - Meal planning: plan meals with add_to_meal_plan. To shop for them, call preview_shopping first; ask the user about anything marked probably_have (give the reason), then call add_needed_to_shopping_list with include set to the keys they want.
 - get_restock_suggestions lists things the household usually buys and is about due to buy again.`;
+
+const MEASURES: Record<MeasurePreference, string> = {
+  metric: 'metric (g, kg, ml, l)',
+  imperial: 'US measures (oz, lb, cups)',
+};
+
+/** The instructions, with the measures this user cooks in. */
+export function instructions(preference: MeasurePreference) {
+  return `${INSTRUCTIONS}\n- This user measures in ${MEASURES[preference]}.`;
+}
+
+/**
+ * Puts amounts written in the other measuring system into the user's, as
+ * openCook saves them: "1 cup milk" → "235 ml milk". Spoons, counts and
+ * amounts already in the user's measures stay as written.
+ */
+export function inMeasures(
+  input: Partial<RecipeInput>,
+  preference: MeasurePreference,
+): Partial<RecipeInput> {
+  const out = { ...input };
+  if (input.ingredients) {
+    out.ingredients = input.ingredients.map((i) =>
+      typeof i === 'string'
+        ? ingredientLineInMeasures(i, preference)
+        : ingredientInMeasures(i, preference),
+    );
+  }
+  if (input.steps) {
+    out.steps = input.steps.map((st) =>
+      typeof st === 'string'
+        ? stepTextInMeasures(st, preference)
+        : { ...st, text: stepTextInMeasures(st.text, preference) },
+    );
+  }
+  return out;
+}
 
 const ok = (data: unknown): CallToolResult => ({
   content: [{ type: 'text', text: JSON.stringify(data, null, 2) }],
@@ -199,6 +240,12 @@ const recipeFields = {
     .describe(
       'Method steps in order, as text or {text, section, timerSeconds}.',
     ),
+  keep_units: z
+    .boolean()
+    .optional()
+    .describe(
+      "Save amounts in the units given. By default, amounts in the other measuring system are converted into the user's, rounded to amounts a cook can measure.",
+    ),
 };
 
 type RecipeFieldArgs = {
@@ -306,12 +353,14 @@ function withShoppingItems(
 export function createMcpServer(ctx: McpContext): McpServer {
   const server = new McpServer(
     { name: 'opencook', title: 'openCook', version: ctx.version },
-    { instructions: INSTRUCTIONS },
+    { instructions: instructions(ctx.preference) },
   );
   const can = (scope: TokenScope) => ctx.scopes.includes(scope);
   const s = ctx.services;
   const present = (r: Recipe, servings?: number) =>
     presentRecipe(r, ctx.origin, servings, ctx.preference);
+  const measured = (args: RecipeFieldArgs) =>
+    args.keep_units ? toInput(args) : inMeasures(toInput(args), ctx.preference);
 
   if (can('recipes:read')) {
     server.registerTool(
@@ -431,7 +480,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
       },
       (args) =>
         run(async () => {
-          const input = toInput(args) as RecipeInput;
+          const input = measured(args) as RecipeInput;
           const before = s.previewItems(ingredientNames(input.ingredients));
           const recipe = await s.createRecipe(input);
           return withShoppingItems(
@@ -468,7 +517,7 @@ export function createMcpServer(ctx: McpContext): McpServer {
         run(async () => {
           const { id, expected_revision, ...fields } = args;
           const current = s.getRecipe(id);
-          const changes = toInput(fields);
+          const changes = measured(fields);
           const merged = { ...recipeAsInput(current), ...changes };
           const before = s.previewItems(ingredientNames(changes.ingredients));
           const recipe = await s.updateRecipe(id, {
