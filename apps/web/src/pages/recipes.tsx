@@ -15,15 +15,7 @@ import {
 import type { RecipeListQuery } from '@opencook/schemas';
 import { useAddPlanEntry, usePlan, useRemovePlanEntry } from '../lib/planner';
 import { today, weekStart } from '@opencook/domain';
-import {
-  Button,
-  buttonClass,
-  cardClass,
-  cx,
-  Icon,
-  Input,
-  Label,
-} from '@opencook/ui';
+import { Button, buttonClass, cardClass, cx, Input } from '@opencook/ui';
 
 /** The signed-in cook's own recipes: search, and filter by meal, main ingredient, diet and time. */
 export function RecipesPage() {
@@ -82,78 +74,72 @@ export function RecipesPage() {
       ) : (
         <ThisWeekBar count={week.count} />
       )}
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Recipes</h1>
-        {!picking && (
-          <Link
-            to="/recipes/new"
-            className={buttonClass({ variant: 'primary', size: 'sm' })}
-          >
-            Add recipe
-          </Link>
-        )}
-      </div>
+      <h1 className="sr-only">Recipes</h1>
       <form
         role="search"
+        className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           // Results update as you type; this puts the keyboard away.
           (document.activeElement as HTMLElement | null)?.blur();
         }}
       >
-        <Label htmlFor="recipe-search">Search your recipes</Label>
-        <div className="flex gap-2">
-          <Input
-            id="recipe-search"
-            className="flex-1"
-            type="search"
-            enterKeyHint="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <Button type="submit" variant="secondary" aria-label="Search">
-            <Icon name="discover" className="h-5 w-5" />
-          </Button>
-        </div>
-        <p className="mt-1 text-sm text-muted">
-          By name, tag or ingredient, like “chicken”
-        </p>
-      </form>
-      <div className="space-y-3">
+        <Input
+          id="recipe-search"
+          aria-label="Search your recipes"
+          className="flex-1"
+          type="search"
+          enterKeyHint="search"
+          placeholder="Name, tag or ingredient"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
         <Button
           variant="secondary"
-          size="sm"
+          className="shrink-0"
+          aria-label={active > 0 ? `Filter, ${active} selected` : undefined}
           onClick={() => setFiltering(true)}
         >
-          Filter{active > 0 && ` (${active} selected)`}
+          Filter{active > 0 && ` (${active})`}
         </Button>
-        {filtering && (
-          <FilterSheet
-            value={filters}
-            counts={counts.data}
-            results={recipes.isPending ? undefined : list.length}
-            onChange={setFilters}
-            onDone={() => {
-              setFiltering(false);
-              resultsRef.current?.focus();
-            }}
-          />
-        )}
-        <SelectedFilters value={filters} onChange={setFilters} />
-      </div>
+      </form>
+      {filtering && (
+        <FilterSheet
+          value={filters}
+          counts={counts.data}
+          results={recipes.isPending ? undefined : list.length}
+          onChange={setFilters}
+          onDone={() => {
+            setFiltering(false);
+            resultsRef.current?.focus();
+          }}
+        />
+      )}
+      <SelectedFilters value={filters} onChange={setFilters} />
       {!picking && !q && !filtered && <CollectionShelves />}
-      <p
-        ref={resultsRef}
-        tabIndex={-1}
-        role="status"
-        className="font-semibold outline-none"
-      >
-        {recipes.isPending
-          ? 'Loading…'
-          : list.length || q || filtered
-            ? `${list.length} ${list.length === 1 ? 'recipe' : 'recipes'}`
-            : ''}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p
+          ref={resultsRef}
+          tabIndex={-1}
+          role="status"
+          className="font-semibold outline-none"
+        >
+          {recipes.isPending
+            ? 'Loading…'
+            : list.length || q || filtered
+              ? `${list.length} ${list.length === 1 ? 'recipe' : 'recipes'}`
+              : ''}
+        </p>
+        {!picking && (
+          <Link
+            to="/recipes/new"
+            aria-label="Add recipe"
+            className={buttonClass({ variant: 'primary', size: 'sm' })}
+          >
+            + Add
+          </Link>
+        )}
+      </div>
       {recipes.isPending ? null : list.length ? (
         <div className="space-y-2">
           {list.map((r) => (

@@ -153,8 +153,10 @@ When(
   'I pick {string} for this week from my recipe book',
   async ({ page }, title: string) => {
     await page.goto('/plan');
+    await page.getByRole('button', { name: '+ Add meals' }).click();
     await page
-      .getByRole('link', { name: /Pick meals from your recipe book/ })
+      .getByRole('dialog', { name: 'Add meals' })
+      .getByRole('link', { name: /Browse your recipe book/ })
       .click();
     await expect(page.getByText("Pick this week's meals")).toBeVisible();
     const card = page.getByRole('button', { name: new RegExp(title) });

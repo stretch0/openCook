@@ -108,14 +108,6 @@ export function PlanPage() {
           </Button>
         </div>
       )}
-      {!past && week === current && (
-        <Link
-          to="/?plan=1"
-          className={buttonClass({ variant: 'link', size: 'sm' })}
-        >
-          Pick meals from your recipe book ›
-        </Link>
-      )}
 
       {plan.isPending ? (
         <p className="text-muted">Loading…</p>
@@ -180,6 +172,7 @@ export function PlanPage() {
       {adding && (
         <AddMealsSheet
           week={week}
+          browse={week === current}
           planned={meals}
           onClose={() => setAdding(false)}
         />
@@ -201,10 +194,13 @@ export function PlanPage() {
 /** Pick several recipes for the week at once, or add a note. */
 function AddMealsSheet({
   week,
+  browse,
   planned,
   onClose,
 }: {
   week: string;
+  /** Offer picking from the recipe book, with photos (this week only). */
+  browse: boolean;
   planned: PlanEntry[];
   onClose: () => void;
 }) {
@@ -238,7 +234,17 @@ function AddMealsSheet({
 
   return (
     <Sheet label="Add meals" onClose={onClose}>
-      <h2 className="text-lg font-semibold">Add meals</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Add meals</h2>
+        {browse && (
+          <Link
+            to="/?plan=1"
+            className={buttonClass({ variant: 'link', size: 'sm' })}
+          >
+            Browse your recipe book ›
+          </Link>
+        )}
+      </div>
       <form onSubmit={addNote}>
         <Input
           aria-label="Find a recipe"

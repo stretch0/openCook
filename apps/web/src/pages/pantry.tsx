@@ -4,7 +4,7 @@ import { FormError } from '../components/auth-card';
 import { formatQuantity } from '@opencook/domain';
 import { usePantry, useRestock, useUpdatePantry } from '../lib/planner';
 import { useAddToList } from '../lib/shopping';
-import { Button, cardClass, cx, Input } from '@opencook/ui';
+import { Button, cardClass, cx, Input, Sheet } from '@opencook/ui';
 
 /**
  * What the household keeps in: staples it always has (so the planner
@@ -18,6 +18,9 @@ export function PantryPage() {
   const addToList = useAddToList('ongoing');
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [staple, setStaple] = useState<{ itemId: string; name: string } | null>(
+    null,
+  );
 
   if (!pantry.data) return <p className="text-muted">Loading…</p>;
   const staples = pantry.data.items.filter((i) => i.staple);
@@ -118,36 +121,19 @@ export function PantryPage() {
         <h2 className="font-semibold">Staples you always have</h2>
         <p className="text-sm text-muted">
           When you shop for the week, these are put under “probably got” instead
-          of on the list. Mark one as running low and it goes back on.
+          of on the list. Tap one when it's running low and it goes back on.
         </p>
         {staples.length > 0 && (
           <ul className="flex flex-wrap gap-2">
             {staples.map((s) => (
-              <li
-                key={s.itemId}
-                className="flex items-center gap-1 rounded-full border border-border-strong py-1 pl-3 pr-1 text-sm"
-              >
-                {s.name}
+              <li key={s.itemId}>
                 <button
                   type="button"
-                  className="rounded-full px-2 text-muted"
-                  aria-label={`${s.name} is running low`}
-                  title="Running low"
-                  onClick={() =>
-                    update.mutate({
-                      status: [{ item: s.itemId, status: 'low' }],
-                    })
-                  }
+                  aria-haspopup="dialog"
+                  className="rounded-full border border-border-strong px-3 py-1 text-sm"
+                  onClick={() => setStaple(s)}
                 >
-                  ↓
-                </button>
-                <button
-                  type="button"
-                  className="rounded-full px-2 text-muted"
-                  aria-label={`Not a staple: ${s.name}`}
-                  onClick={() => update.mutate({ removeStaples: [s.itemId] })}
-                >
-                  ×
+                  {s.name}
                 </button>
               </li>
             ))}
@@ -170,6 +156,37 @@ export function PantryPage() {
           </Button>
         </form>
       </section>
+
+      {staple && (
+        <Sheet label={staple.name} onClose={() => setStaple(null)}>
+          <h2 className="text-lg font-semibold">{staple.name}</h2>
+          <div className="flex flex-col">
+            <Button
+              variant="tertiary"
+              className="justify-start"
+              onClick={() => {
+                update.mutate({
+                  status: [{ item: staple.itemId, status: 'low' }],
+                });
+                setStaple(null);
+              }}
+            >
+              Running low
+            </Button>
+            <Button
+              variant="tertiary"
+              danger
+              className="justify-start"
+              onClick={() => {
+                update.mutate({ removeStaples: [staple.itemId] });
+                setStaple(null);
+              }}
+            >
+              Not a staple
+            </Button>
+          </div>
+        </Sheet>
+      )}
 
       {suggested.length > 0 && (
         <section
