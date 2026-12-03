@@ -8,6 +8,7 @@ import {
 import type {
   Pantry,
   PantryEntry,
+  Regular,
   RestockSuggestion,
   UpdatePantry,
 } from '@opencook/schemas';
@@ -237,4 +238,79 @@ export function restockSuggestions(
       ...d,
       name: names.get(d.itemId) ?? 'Item',
     }));
+}
+
+/**
+ * Everything the household has bought, to put back on the list in a tap:
+ * what's about due first, then the most often bought.
+ */
+export function regulars(db: Db, viewer: Viewer, now = new Date()): Regular[] {
+  const events = db
+    .select({
+      itemId: schema.purchaseEvent.itemId,
+      at: schema.purchaseEvent.purchasedAt,
+      quantity: schema.purchaseEvent.quantity,
+      unit: schema.purchaseEvent.unit,
+    })
+    .from(schema.purchaseEvent)
+    .where(eq(schema.purchaseEvent.householdId, viewer.householdId))
+    .all();
+  const byItem = new Map<string, typeof events>();
+  for (const e of events) {
+    if (e.itemId) byItem.set(e.itemId, [...(byItem.get(e.itemId) ?? []), e]);
+  }
+  if (!byItem.size) return [];
+  const list = ongoingList(db, viewer.householdId);
+  const onList = new Set(
+    db
+      .select({ itemId: schema.shoppingListItem.itemId })
+      .from(schema.shoppingListItem)
+      .where(
+        and(
+          eq(schema.shoppingListItem.listId, list.id),
+          isNull(schema.shoppingListItem.checkedAt),
+        ),
+      )
+      .all()
+      .map((r) => r.itemId),
+  );
+  const ids = [...byItem.keys()];
+  const names = new Map(
+    db
+      .select({ id: schema.item.id, name: schema.item.name })
+      .from(schema.item)
+      .where(inArray(schema.item.id, ids))
+      .all()
+      .map((r) => [r.id, r.name.charAt(0).toUpperCase() + r.name.slice(1)]),
+  );
+  const categories = categoriesFor(db, viewer.householdId, ids);
+  const out = [...byItem].flatMap(([itemId, bought]) => {
+    const name = names.get(itemId);
+    if (!name) return [];
+    const last = bought.reduce((a, b) => (a.at > b.at ? a : b));
+    const state = restockState(
+      bought.map((e) => e.at),
+      now,
+    );
+    return [
+      {
+        itemId,
+        name,
+        category: categories.get(itemId) ?? 'other',
+        timesBought: bought.length,
+        lastBoughtAt: last.at.toISOString(),
+        lastQuantity: last.quantity,
+        lastUnit: last.unit,
+        intervalDays: state.intervalDays,
+        due: state.due && !onList.has(itemId),
+        onList: onList.has(itemId),
+      },
+    ];
+  });
+  return out.sort(
+    (a, b) =>
+      Number(b.due) - Number(a.due) ||
+      b.timesBought - a.timesBought ||
+      b.lastBoughtAt.localeCompare(a.lastBoughtAt),
+  );
 }

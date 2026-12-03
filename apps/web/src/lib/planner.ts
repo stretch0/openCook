@@ -10,6 +10,7 @@ import {
   mealPlanSchema,
   pantrySchema,
   planEntrySchema,
+  regularSchema,
   restockSuggestionSchema,
   shoppingNeedSchema,
 } from '@opencook/schemas';
@@ -104,6 +105,14 @@ export function useUpdatePantry() {
     mutationFn: (body: UpdatePantry) =>
       api('/pantry', pantrySchema, { method: 'PATCH', body: json(body) }),
     onSuccess: (p) => queryClient.setQueryData(['pantry'], p),
+  });
+}
+
+/** What the household buys, to put back on the list. */
+export function useRegulars() {
+  return useQuery({
+    queryKey: ['regulars'],
+    queryFn: () => api('/pantry/regulars', z.array(regularSchema)),
   });
 }
 

@@ -1,18 +1,12 @@
 import { type FormEvent, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import {
-  buyingAmount,
-  formatQuantity,
-  groupByAisle,
-  inTrolley,
-  parseIngredientLine,
-} from '@opencook/domain';
-import type { AddedListItem, ListItem, Section } from '@opencook/schemas';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { groupByAisle } from '@opencook/domain';
+import type { AddedListItem, ListItem } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
+import { EditItemButton, EditSheet, ItemText } from '../components/list-item';
 import { SectionOrderSheet, ShopPicker, ShopsSheet } from '../components/shops';
 import { InviteSheet, SharedWith } from '../components/invite-sheet';
 import { SyncStatus } from '../components/sync-status';
-import { formatAgo } from '../lib/format';
 import { useListChanges } from '../lib/list-sync';
 import { useItemSuggestions } from '../lib/recipes';
 import {
@@ -25,7 +19,6 @@ import {
   useShoppingList,
 } from '../lib/shopping';
 import { useRestock } from '../lib/planner';
-import { canKeepScreenOn, useWakeLock } from '../lib/wake-lock';
 import {
   Button,
   buttonClass,
@@ -33,31 +26,34 @@ import {
   cx,
   Icon,
   Input,
-  Label,
+  Notice,
   Select,
   Sheet,
-  Switch,
 } from '@opencook/ui';
 
+/** Where a list's pages live: /list for the ongoing one, /list/:id otherwise. */
+export function listPath(listId: string, page = '') {
+  const base = listId === 'ongoing' ? '/list' : `/list/${listId}`;
+  return page ? `${base}/${page}` : base;
+}
+
 /**
- * The household's shopping list, and what you shop from: add things, then in
- * the shop tap a line to put it in the trolley. Sections follow the walk round
- * the shop picked. Changes from anyone else in the household appear live.
+ * The household's shopping list: add things, tidy them up, then start
+ * shopping to tick them off in the shop. Sections follow the walk round the
+ * shop picked. Changes from anyone else in the household appear live.
  */
 export function ListPage() {
   const { listId = 'ongoing' } = useParams();
   const list = useShoppingList(listId);
   useLiveList(listId);
   const [editing, setEditing] = useState<ListItem | null>(null);
-  const [showBought, setShowBought] = useState(false);
   const [ordering, setOrdering] = useState(false);
   const [menu, setMenu] = useState(false);
   const [inviting, setInviting] = useState(false);
-  const changes = useListChanges(listId);
   const [editingShops, setEditingShops] = useState(false);
-  const [screenOn, setScreenOn] = useState(false);
-  useWakeLock(screenOn);
   const navigate = useNavigate();
+  // "Shop done: 5 bought", once, after finishing a shop.
+  const finished = (useLocation().state as { bought?: number } | null)?.bought;
   const create = useCreateList();
   const remove = useDeleteList();
 
@@ -68,13 +64,6 @@ export function ListPage() {
     data.items,
     data.aisleOrder,
     data.sections.filter((s) => s.custom),
-  );
-  const now = new Date();
-  const trolley = data.recentlyBought.filter((i) =>
-    inTrolley(i.checkedAt, now),
-  );
-  const earlier = data.recentlyBought.filter(
-    (i) => !inTrolley(i.checkedAt, now),
   );
 
   const menuItems: { label: string; run: () => void; danger?: boolean }[] = [
@@ -91,6 +80,7 @@ export function ListPage() {
         }
       },
     },
+    { label: 'Regulars', run: () => navigate(listPath(listId, 'regulars')) },
     { label: 'Section order', run: () => setOrdering(true) },
     {
       label: data.shops.length > 0 ? 'Edit shops' : 'Add a shop',
@@ -132,43 +122,43 @@ export function ListPage() {
       </div>
       <SharedWith what="list" />
       <SyncStatus />
+      {finished ? (
+        <Notice>
+          Shop done: {finished} {finished === 1 ? 'thing' : 'things'} bought.
+        </Notice>
+      ) : null}
       <AddBox listId={listId} />
-      {(data.items.length > 0 || data.shops.length > 0) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          {data.shops.length > 0 && <ShopPicker list={data} />}
-          {canKeepScreenOn() && data.items.length > 0 && (
-            <Switch
-              className="ml-auto text-sm"
-              checked={screenOn}
-              onChange={(e) => setScreenOn(e.target.checked)}
-            >
-              Keep screen on
-            </Switch>
-          )}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {data.items.length > 0 && (
+          <Link
+            to={listPath(listId, 'shop')}
+            className={buttonClass({ variant: 'primary' })}
+          >
+            Start shopping
+          </Link>
+        )}
+        <Link
+          to={listPath(listId, 'regulars')}
+          className={buttonClass({ variant: 'secondary' })}
+        >
+          Regulars
+        </Link>
+        {data.shops.length > 0 && (
+          <ShopPicker list={data} className="ml-auto text-sm" />
+        )}
+      </div>
       {data.kind === 'ongoing' && <RestockBanner />}
 
       {data.items.length === 0 ? (
-        trolley.length > 0 ? (
-          <div className={cx(cardClass(), 'space-y-1 text-center')}>
-            <p className="text-4xl" aria-hidden>
-              🛒
-            </p>
-            <h2 className="text-xl font-semibold">All done</h2>
-            <p className="text-muted">Everything's in the trolley.</p>
-          </div>
-        ) : (
-          <div className={cx(cardClass(), 'text-center text-muted')}>
-            <p className="text-4xl" aria-hidden>
-              🛒
-            </p>
-            <p className="mt-2">
-              Nothing to buy. Add something above, or add a recipe's ingredients
-              from its page.
-            </p>
-          </div>
-        )
+        <div className={cx(cardClass(), 'text-center text-muted')}>
+          <p className="text-4xl" aria-hidden>
+            🛒
+          </p>
+          <p className="mt-2">
+            Nothing to buy. Add something above, pick from your regulars, or add
+            a recipe's ingredients from its page.
+          </p>
+        </div>
       ) : (
         <div className="space-y-3" aria-label="To get" role="group">
           {groups.map((g) => (
@@ -182,61 +172,20 @@ export function ListPage() {
               </h2>
               <ul className="divide-y divide-border">
                 {g.items.map((item) => (
-                  <ListRow
-                    key={item.id}
-                    item={item}
-                    onToggle={() => changes.check(item.id, true)}
-                    onEdit={() => setEditing(item)}
-                  />
+                  <li key={item.id} className="flex items-stretch">
+                    <div className="flex min-h-12 min-w-0 flex-1 items-center py-2.5 pl-4">
+                      <ItemText item={item} />
+                    </div>
+                    <EditItemButton
+                      item={item}
+                      onEdit={() => setEditing(item)}
+                    />
+                  </li>
                 ))}
               </ul>
             </section>
           ))}
         </div>
-      )}
-
-      {trolley.length > 0 && (
-        <section aria-label="In the trolley" className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted">
-            In the trolley ({trolley.length})
-          </h2>
-          <ul className={cx(cardClass('none'), 'divide-y divide-border p-0')}>
-            {trolley.map((item) => (
-              <BoughtRow
-                key={item.id}
-                item={item}
-                action="Undo"
-                onPutBack={() => changes.check(item.id, false)}
-              />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {earlier.length > 0 && (
-        <section className="space-y-2">
-          <Button
-            variant="tertiary"
-            size="sm"
-            aria-expanded={showBought}
-            onClick={() => setShowBought((v) => !v)}
-          >
-            {showBought ? '▾' : '▸'} Recently bought ({earlier.length})
-          </Button>
-          {showBought && (
-            <ul className={cx(cardClass('none'), 'divide-y divide-border p-0')}>
-              {earlier.map((item) => (
-                <BoughtRow
-                  key={item.id}
-                  item={item}
-                  action="Put back"
-                  when={item.checkedAt ? formatAgo(item.checkedAt) : ''}
-                  onPutBack={() => changes.check(item.id, false)}
-                />
-              ))}
-            </ul>
-          )}
-        </section>
       )}
 
       {menu && (
@@ -283,35 +232,6 @@ export function ListPage() {
   );
 }
 
-function BoughtRow({
-  item,
-  action,
-  when,
-  onPutBack,
-}: {
-  item: ListItem;
-  action: string;
-  when?: string;
-  onPutBack: () => void;
-}) {
-  return (
-    <li className="flex items-center gap-3 px-4 py-2">
-      <span className="flex-1 text-muted line-through">
-        {buyingAmount(item.name, item.quantity, item.unit).amount} {item.name}
-      </span>
-      {when && <span className="text-xs text-muted">{when}</span>}
-      <Button
-        variant="link"
-        size="sm"
-        aria-label={`Put back ${item.name}`}
-        onClick={onPutBack}
-      >
-        {action}
-      </Button>
-    </li>
-  );
-}
-
 /** "You usually buy milk every 6 days; it's been 7." */
 function RestockBanner() {
   const restock = useRestock();
@@ -352,57 +272,6 @@ function RestockBanner() {
         </Link>
       )}
     </div>
-  );
-}
-
-function amountOf(item: ListItem) {
-  return formatQuantity(item.quantity, item.unit);
-}
-
-function ListRow({
-  item,
-  onToggle,
-  onEdit,
-}: {
-  item: ListItem;
-  onToggle: () => void;
-  onEdit: () => void;
-}) {
-  const { amount, needed } = buyingAmount(item.name, item.quantity, item.unit);
-  return (
-    <li className="flex items-stretch">
-      {/* The whole line ticks it off: easy to hit with a basket in hand. */}
-      <label className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 pl-4 active:bg-accent-soft">
-        <input
-          type="checkbox"
-          className="h-6 w-6 shrink-0 accent-accent"
-          aria-label={`Bought ${item.name}`}
-          checked={false}
-          onChange={onToggle}
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block">
-            {amount && <strong className="font-semibold">{amount} </strong>}
-            {item.name}
-            {needed && <span className="text-muted"> ({needed})</span>}
-            {item.note && <span className="text-muted"> · {item.note}</span>}
-          </span>
-          {item.sources.length > 0 && (
-            <span className="block truncate text-xs text-muted">
-              for {item.sources.map((s) => s.title).join(', ')}
-            </span>
-          )}
-        </span>
-      </label>
-      <button
-        type="button"
-        className="shrink-0 px-4 text-sm text-muted hover:text-text"
-        aria-label={`Edit ${item.name}`}
-        onClick={onEdit}
-      >
-        Edit
-      </button>
-    </li>
   );
 }
 
@@ -523,140 +392,6 @@ function AddBox({ listId }: { listId: string }) {
 function withAmount(typed: string, name: string) {
   const amount = typed.match(/^\s*([\d.,/½¼¾⅓⅔]+(?: ?x)?)\s/)?.[1];
   return amount ? `${amount} ${name}` : name;
-}
-
-function EditSheet({
-  listId,
-  item,
-  sections,
-  onClose,
-}: {
-  listId: string;
-  item: ListItem;
-  sections: Section[];
-  onClose: () => void;
-}) {
-  const changes = useListChanges(listId);
-  const [name, setName] = useState(item.name);
-  const [amount, setAmount] = useState(amountOf(item));
-  const [note, setNote] = useState(item.note ?? '');
-  const [category, setCategory] = useState(item.category);
-
-  const onSave = (e: FormEvent) => {
-    e.preventDefault();
-    const parsed = parseAmount(amount);
-    // Saved at once; sent when there's a connection.
-    changes.update(item.id, {
-      name: name.trim() || item.name,
-      ...(parsed ?? {}),
-      note: note.trim() || null,
-      ...(category !== item.category && item.itemId ? { category } : {}),
-    });
-    onClose();
-  };
-
-  return (
-    <Sheet label={`Edit ${item.name}`} onClose={onClose}>
-      <form onSubmit={onSave} className="space-y-3">
-        <h2 className="text-lg font-semibold">{item.name}</h2>
-        <div>
-          <Label htmlFor="edit-name">Name</Label>
-          <Input
-            id="edit-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <Label htmlFor="edit-amount">Amount</Label>
-            <Input
-              id="edit-amount"
-              value={amount}
-              placeholder="e.g. 2, 500 g"
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="edit-aisle">Section</Label>
-            <Select
-              id="edit-aisle"
-              value={category}
-              disabled={!item.itemId}
-              onChange={(e) => setCategory(e.target.value)}
-            >
-              {sections.map(({ key: k, name: v }) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </Select>
-          </div>
-        </div>
-        <div>
-          <Label htmlFor="edit-note">Note</Label>
-          <Input
-            id="edit-note"
-            value={note}
-            placeholder="Brand, size…"
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </div>
-        {item.sources.length > 0 && (
-          <p className="text-sm text-muted">
-            For{' '}
-            {item.sources.map((s, i) => (
-              <span key={s.recipeId}>
-                {i > 0 && ', '}
-                <Link
-                  className={buttonClass({ variant: 'link' })}
-                  to={`/recipes/${s.recipeId}`}
-                >
-                  {s.title}
-                </Link>
-                {s.servings ? ` (serves ${s.servings})` : ''}
-              </span>
-            ))}
-          </p>
-        )}
-        <div className="flex gap-2">
-          <Button type="submit" variant="primary" className="flex-1">
-            Save
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
-        <Button
-          variant="link"
-          size="sm"
-          danger
-          className="w-full justify-center"
-          onClick={() => {
-            changes.remove(item.id);
-            onClose();
-          }}
-        >
-          Remove from list
-        </Button>
-      </form>
-    </Sheet>
-  );
-}
-
-/**
- * Reads the amount box with the ingredient parser ("1 ½ cups", "500g", "2").
- * Empty clears the amount; anything unreadable leaves it as it was.
- */
-function parseAmount(
-  text: string,
-): { quantity: number | null; unit: string | null } | undefined {
-  const t = text.trim();
-  if (!t) return { quantity: null, unit: null };
-  const p = parseIngredientLine(`${t} x`);
-  return p.quantity === null
-    ? undefined
-    : { quantity: p.quantity, unit: p.unit };
 }
 
 function ListSwitcher({ current, name }: { current: string; name: string }) {

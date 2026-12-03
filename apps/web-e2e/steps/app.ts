@@ -264,14 +264,19 @@ Given(
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.reload();
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    await expect(page.getByRole('checkbox').first()).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^Edit / }).first(),
+    ).toBeVisible();
   },
 );
 
 const status = (page: Page) =>
   page.getByRole('status').filter({ hasText: /Offline/ });
+/** A line still on the list (each has its own Edit button). */
 const bought = (page: Page, name: string) =>
-  page.getByRole('checkbox', { name: `Bought ${name}` });
+  page.getByRole('button', { name: `Edit ${name}` });
+const got = (page: Page, name: string) =>
+  page.getByRole('checkbox', { name: `Got ${name}` });
 
 When('I lose signal', async ({ page }) => {
   await page.context().setOffline(true);
@@ -290,8 +295,10 @@ When(
   ) => {
     await page.getByLabel('Add to list').fill(entry);
     await page.getByRole('button', { name: 'Add', exact: true }).click();
-    // A ticked line leaves the list at once, so click rather than check().
-    await bought(page, tick).click();
+    // Ticked in shopping mode; bought when the shop is finished.
+    await page.getByRole('link', { name: 'Start shopping' }).click();
+    await got(page, tick).check();
+    await page.getByRole('button', { name: /^Finish shop/ }).click();
     await expect(bought(page, tick)).toHaveCount(0);
     await page.getByRole('button', { name: `Edit ${edit}` }).click();
     await page.getByLabel('Note').fill(note);
@@ -352,11 +359,10 @@ Then('the list shows {string} once', async ({ page }, name: string) => {
 });
 
 When('I tick off {string} and put it back', async ({ page }, name: string) => {
-  await bought(page, name).click();
-  await page
-    .getByRole('region', { name: 'In the trolley' })
-    .getByRole('button', { name: `Put back ${name}` })
-    .click();
+  await page.getByRole('link', { name: 'Start shopping' }).click();
+  await got(page, name).check();
+  await got(page, name).uncheck();
+  await page.getByRole('link', { name: 'List' }).click();
   await expect(bought(page, name)).toBeVisible();
 });
 

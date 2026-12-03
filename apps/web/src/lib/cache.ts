@@ -2,6 +2,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import type { Query, QueryClient } from '@tanstack/react-query';
 import type { PersistQueryClientOptions } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
+import { forgetShopTicks } from './shop-ticks';
 
 /**
  * Everything the app has fetched is kept on the device, so opening it shows
@@ -116,6 +117,7 @@ export function claimCache(queryClient: QueryClient, userId: string | null) {
 /** Signing out: nothing of theirs stays on the device. */
 export async function forgetCache(queryClient: QueryClient) {
   queryClient.clear();
+  forgetShopTicks();
   try {
     storage()?.removeItem(OWNER);
   } catch {

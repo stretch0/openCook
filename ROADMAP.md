@@ -32,7 +32,7 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 - ✅ **One ongoing list per household**, plus optional named lists ("BBQ Saturday")
 - ✅ Items resolve through the item catalogue: same key or alias joins the existing line and adds the amounts when the units are compatible ("200 g" + "1 kg" → "1.2 kg"), aisles group the list, "Did you mean…?" for close spellings, and "these are the same" merges teach the household's aliases (moving its lines and purchase history across)
 - ✅ Moving an item to another aisle is remembered for the household
-- ✅ Ticked items sit in "Recently bought" for a week, with "Put back"
+- ✅ Regulars: everything the household has bought, due things first, back on the list in a tap (replaced "Recently bought")
 - ✅ Live updates between phones (Server-Sent Events); ticks show at once and are sent in the background
 - ✅ Every tick-off writes a **purchase event** (item, amount, when, who); unticking removes it
 - ✅ Add a recipe's ingredients at the chosen servings, picking which ones (to-taste and optional ones start unticked); lines say which recipes wanted them
@@ -58,7 +58,7 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 ## Shopping by section ✅
 
 - ✅ The household's own section order (the order you walk round your shop), set from the list and shared
-- ✅ Shop from the list: tap a line to put it in the trolley with Undo, the screen kept on, live with a partner's changes (replaced the separate shopping mode)
+- ✅ Shopping mode: a checklist by section, the screen kept on, live with a partner's changes; ticks are kept on the phone and bought together when the shop is finished
 - ✅ New items get a section guessed from known items ("cherry vine tomatoes" goes in Fruit & veg) instead of Other
 - ✅ Your own sections (e.g. "Deli counter") and several shops, each with its own section order; everyone picks the shop they're at, on the list
 

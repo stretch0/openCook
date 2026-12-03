@@ -1,10 +1,14 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { Given, Then, When, type World, api, quoted, unique } from './fixtures';
 
+/** A line on the list: each has its own Edit button. */
 const bought = (page: Page, name: string | RegExp) =>
-  page.getByRole('checkbox', {
-    name: typeof name === 'string' ? `Bought ${name}` : name,
+  page.getByRole('button', {
+    name: typeof name === 'string' ? `Edit ${name}` : name,
   });
+/** A line in shopping mode, ticked as it goes in the trolley. */
+const got = (page: Page, name: string) =>
+  page.getByRole('checkbox', { name: `Got ${name}` });
 
 async function openList(page: Page) {
   if (!new URL(page.url()).pathname.startsWith('/list')) {
@@ -70,8 +74,12 @@ Then('Sam sees {string} on the list', async ({ world }, name: string) => {
 });
 
 When('Sam ticks off {string}', async ({ world }, name: string) => {
-  // A ticked line leaves the list at once, so click rather than check().
-  await bought(sam(world), name).click();
+  // In shopping mode; it's bought when Sam finishes the shop.
+  const page = sam(world);
+  await page.getByRole('link', { name: 'Start shopping' }).click();
+  await got(page, name).check();
+  await page.getByRole('button', { name: /^Finish shop/ }).click();
+  await expect(page.getByText(/Shop done/)).toBeVisible();
 });
 
 Then('I no longer see {string} on the list', async ({ page }, name: string) => {
@@ -79,14 +87,19 @@ Then('I no longer see {string} on the list', async ({ page }, name: string) => {
 });
 
 Then('I see {string} under recently bought', async ({ page }, text: string) => {
-  // Just bought: it waits in the trolley, where it can be put back.
+  // What's been bought is under Regulars, with when and how much.
+  await page.getByRole('link', { name: 'Regulars' }).click();
   await expect(
-    page.getByRole('region', { name: 'In the trolley' }).getByText(text),
+    page
+      .getByRole('list', { name: 'Regulars' })
+      .getByRole('listitem')
+      .filter({ hasText: text })
+      .filter({ hasText: 'last today' }),
   ).toBeVisible();
 });
 
 Then('the list has one line for mouthwash', async ({ page }) => {
-  await expect(bought(page, /^Bought mouth/i)).toHaveCount(1);
+  await expect(bought(page, /^Edit mouth/i)).toHaveCount(1);
 });
 
 Then('the list has {string}', async ({ page }, name: string) => {
@@ -355,7 +368,7 @@ When(
     await page
       .getByRole('combobox', { name: 'Shop' })
       .selectOption({ label: name });
-    // The list is what you shop from.
+    await page.getByRole('link', { name: 'Start shopping' }).click();
   },
 );
 
@@ -379,6 +392,7 @@ Then('my list has no {string} section', async ({ page }, name: string) => {
 
 When('I start shopping', async ({ page }) => {
   await openList(page);
+  await page.getByRole('link', { name: 'Start shopping' }).click();
 });
 
 const toGet = (page: Page) => page.getByRole('group', { name: 'To get' });
@@ -400,24 +414,21 @@ Then('the first section is {string}', async ({ page }, name: string) => {
 
 When(/^I get (".+)$/, async ({ page }, list: string) => {
   for (const name of quoted(list)) {
-    // Tapping anywhere on the line ticks it.
+    // Tapping anywhere on the line ticks it; it stays where it is.
     await toGet(page)
       .locator('label')
-      .filter({ has: bought(page, name) })
+      .filter({ has: got(page, name) })
       .click({ position: { x: 120, y: 12 } });
-    await expect(bought(page, name)).toHaveCount(0);
+    await expect(got(page, name)).toBeChecked();
   }
 });
 
 When('I put {string} back', async ({ page }, name: string) => {
-  await page
-    .getByRole('region', { name: 'In the trolley' })
-    .getByRole('button', { name: `Put back ${name}` })
-    .click();
+  await got(page, name).uncheck();
 });
 
 Then('{string} is still to get', async ({ page }, name: string) => {
-  await expect(bought(page, name)).toBeVisible();
+  await expect(got(page, name)).not.toBeChecked();
 });
 
 Then("I'm told it's all done", async ({ page }) => {
