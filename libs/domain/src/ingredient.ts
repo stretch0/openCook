@@ -105,6 +105,23 @@ export function parseIngredientLine(line: string): ParsedIngredient {
       s = s.slice(found.length);
     }
   }
+
+  // "Thumb-sized piece of ginger", "1 small knob of butter", "2 cm piece
+  // ginger": the size is a note and the amount is one piece (or knob).
+  if (unit === null) {
+    const piece = sizedPieceAt(s, quantity !== null);
+    if (piece) {
+      if (piece.cm && quantity !== null) {
+        notes.push(`${formatQuantity(quantity, null)} cm`);
+      } else if (piece.note) {
+        notes.push(piece.note);
+      }
+      if (piece.cm || quantity === null) quantity = 1;
+      quantityMax = null;
+      unit = piece.unit;
+      s = s.slice(piece.length);
+    }
+  }
   s = s.replace(/^\s*\.?\s*(of\s+)?/i, '');
 
   let name = s;
@@ -113,6 +130,12 @@ export function parseIngredientLine(line: string): ParsedIngredient {
   if (comma > 0) {
     preparation = name.slice(comma + 1).trim() || null;
     name = name.slice(0, comma);
+  }
+  // "Thinly sliced spring onions": the preparation goes with the others.
+  const leading = splitLeadingPreparation(name);
+  if (leading.preparation) {
+    name = leading.name;
+    preparation = [leading.preparation, preparation].filter(Boolean).join(', ');
   }
   const bracket = name.match(/ ?\(([^()]*)\) ?/);
   if (bracket) {
@@ -137,6 +160,120 @@ export function parseIngredientLine(line: string): ParsedIngredient {
     scaling,
     rawText,
   };
+}
+
+/**
+ * A piece of something by its size, at the start of what's left of a line:
+ * "thumb-sized piece of ginger", "small knob of butter", "cm piece of"
+ * (after "2"). Returns the size as a note, the unit, and how much it used.
+ */
+function sizedPieceAt(
+  s: string,
+  afterNumber: boolean,
+): {
+  note: string | null;
+  unit: 'piece' | 'knob';
+  cm: boolean;
+  length: number;
+} | null {
+  const unitOf = (w: string | undefined) =>
+    /knob/i.test(w ?? '') ? 'knob' : 'piece';
+  const cm =
+    afterNumber && s.match(/^\s*cm (piece|knob|chunk)s?(?: of)?(?= )/i);
+  if (cm)
+    return { note: null, unit: unitOf(cm[1]), cm: true, length: cm[0].length };
+  const thumb = s.match(
+    /^\s*(?:(?:a|an|one) )?((?:thumb|walnut)(?:[- ]?siz(?:e|ed))?)(?: (piece|knob|chunk)s?)?(?: of)?(?= )/i,
+  );
+  if (thumb) {
+    return {
+      note: thumb[1].toLowerCase(),
+      unit: unitOf(thumb[2]),
+      cm: false,
+      length: thumb[0].length,
+    };
+  }
+  const sized = s.match(
+    /^\s*(?:(?:a|an|one) )?(small|medium|large|big|\d+(?:\.\d+)? ?cm) (piece|knob|chunk)s?(?: of)?(?= )/i,
+  );
+  if (sized) {
+    return {
+      note: sized[1].toLowerCase(),
+      unit: unitOf(sized[2]),
+      cm: false,
+      length: sized[0].length,
+    };
+  }
+  return null;
+}
+
+const PREP_ADVERB =
+  '(?:very )?(?:thinly|finely|roughly|coarsely|freshly|lightly)';
+/** Preparations that are fine on their own at the start of a line. */
+const PREP_ALONE =
+  'diced|shredded|torn|peeled|halved|quartered|deseeded|trimmed|julienned|steamed|cooked|boiled';
+/** These name products on their own (chopped tomatoes, minced beef), so they need an adverb. */
+const PREP_WITH_ADVERB = `sliced|chopped|grated|minced|crushed|ground|${PREP_ALONE}`;
+const LEADING_PREP = new RegExp(
+  `^((?:${PREP_ADVERB} (?:${PREP_WITH_ADVERB}))|(?:${PREP_ALONE}))(?: and (?:${PREP_ADVERB} )?(?:${PREP_WITH_ADVERB}))? `,
+  'i',
+);
+
+/**
+ * Moves a preparation at the start of a name to its own field:
+ * "thinly sliced spring onions" → spring onions, "thinly sliced".
+ * "Chopped tomatoes" and "minced beef" stay as they are: they're products.
+ */
+export function splitLeadingPreparation(name: string): {
+  name: string;
+  preparation: string | null;
+} {
+  const m = name.match(LEADING_PREP);
+  if (!m || m[0].length >= name.length) return { name, preparation: null };
+  return {
+    name: name.slice(m[0].length).trim(),
+    preparation: m[0].trim().toLowerCase(),
+  };
+}
+
+/**
+ * "Spring onions and steamed rice" → ["spring onions", "steamed rice"]: two
+ * things to buy written as one line, usually to serve. Null when the name
+ * isn't two parts. Whether to split is up to the caller (both halves should
+ * be things the household buys: "macaroni and cheese" is one dish).
+ */
+export function compoundParts(name: string): [string, string] | null {
+  const parts = name.split(/ (?:and|&) /i);
+  if (parts.length !== 2) return null;
+  const [a, b] = parts.map((p) => p.trim());
+  if (!a || !b || /[,;/]/.test(a + b)) return null;
+  return [a, b];
+}
+
+/**
+ * "Salt and pepper" or "spring onions and steamed rice" written as one line
+ * with no amount: two ingredients, when both halves are things `isKnown`
+ * (the household's items). Anything else comes back as it was.
+ */
+export function splitCompoundIngredient<
+  T extends Pick<ParsedIngredient, 'name' | 'preparation' | 'quantity'>,
+>(ing: T, isKnown: (name: string) => boolean): T[] {
+  if (ing.quantity !== null) return [ing];
+  const parts = compoundParts(ing.name);
+  if (!parts) return [ing];
+  const [first, second] = parts.map(splitLeadingPreparation);
+  if (!isKnown(first.name) || !isKnown(second.name)) return [ing];
+  // A preparation after the comma belongs to the second; one before the
+  // name ("thinly sliced") was already moved off the first.
+  return [
+    {
+      ...ing,
+      name: first.name,
+      preparation:
+        [ing.preparation, first.preparation].filter(Boolean).join(', ') || null,
+    },
+    { ...ing, name: second.name, preparation: second.preparation },
+  ];
 }
 
 /** The unit at the start of `s` (after spaces), and how many characters it used. */

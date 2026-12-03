@@ -1,8 +1,11 @@
 import {
+  compoundParts,
   displayAmount,
   ingredientLine,
   parseIngredientLine,
   scaleAmount,
+  splitCompoundIngredient,
+  splitLeadingPreparation,
   servingsFactor,
 } from './ingredient.js';
 
@@ -182,5 +185,134 @@ describe('repeated brackets', () => {
     const started = Date.now();
     parseIngredientLine('(' + '(('.repeat(50_000));
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('names you can shop for', () => {
+  const parts = (line: string) => {
+    const p = parseIngredientLine(line);
+    return [p.quantity, p.unit, p.name, p.preparation, p.note];
+  };
+
+  it('reads a piece by its size as one piece', () => {
+    expect(parts('Thumb-size piece fresh ginger')).toEqual([
+      1,
+      'piece',
+      'fresh ginger',
+      null,
+      'thumb-size',
+    ]);
+    expect(parts('1 thumb-sized piece of ginger, grated')).toEqual([
+      1,
+      'piece',
+      'ginger',
+      'grated',
+      'thumb-sized',
+    ]);
+    expect(parts('a thumb of ginger')).toEqual([
+      1,
+      'piece',
+      'ginger',
+      null,
+      'thumb',
+    ]);
+    expect(parts('2 cm piece ginger, peeled')).toEqual([
+      1,
+      'piece',
+      'ginger',
+      'peeled',
+      '2 cm',
+    ]);
+    expect(parts('small knob of butter')).toEqual([
+      1,
+      'knob',
+      'butter',
+      null,
+      'small',
+    ]);
+  });
+
+  it('leaves sizes alone when there is no piece', () => {
+    expect(parts('1 large onion')).toEqual([
+      1,
+      null,
+      'large onion',
+      null,
+      null,
+    ]);
+    expect(parts('2 small courgettes')).toEqual([
+      2,
+      null,
+      'small courgettes',
+      null,
+      null,
+    ]);
+  });
+
+  it('moves a preparation at the start to the preparation', () => {
+    expect(parts('Thinly sliced spring onions')).toEqual([
+      null,
+      null,
+      'spring onions',
+      'thinly sliced',
+      null,
+    ]);
+    expect(parts('2 finely chopped shallots, to serve')).toEqual([
+      2,
+      null,
+      'shallots',
+      'finely chopped, to serve',
+      null,
+    ]);
+    expect(parts('Steamed rice')).toEqual([
+      null,
+      null,
+      'rice',
+      'steamed',
+      null,
+    ]);
+  });
+
+  it('keeps products whose name is a preparation', () => {
+    expect(parseIngredientLine('400 g chopped tomatoes').name).toBe(
+      'chopped tomatoes',
+    );
+    expect(parseIngredientLine('500 g minced beef').name).toBe('minced beef');
+    expect(parseIngredientLine('1 tsp ground cumin').name).toBe('ground cumin');
+    expect(parseIngredientLine('Grated parmesan').name).toBe('Grated parmesan');
+    expect(splitLeadingPreparation('sliced bread')).toEqual({
+      name: 'sliced bread',
+      preparation: null,
+    });
+  });
+
+  it('finds two things written as one', () => {
+    expect(compoundParts('spring onions and steamed rice')).toEqual([
+      'spring onions',
+      'steamed rice',
+    ]);
+    expect(compoundParts('salt & pepper')).toEqual(['salt', 'pepper']);
+    expect(compoundParts('salt, pepper and oil')).toBeNull();
+    expect(compoundParts('olive oil')).toBeNull();
+  });
+
+  it('splits two known things into two ingredients', () => {
+    const known = new Set(['spring onions', 'rice', 'salt', 'pepper']);
+    const isKnown = (n: string) => known.has(n.toLowerCase());
+    const split = (line: string) =>
+      splitCompoundIngredient(parseIngredientLine(line), isKnown).map((i) => [
+        i.name,
+        i.preparation,
+      ]);
+    expect(split('Thinly sliced spring onions and steamed rice')).toEqual([
+      ['spring onions', 'thinly sliced'],
+      ['rice', 'steamed'],
+    ]);
+    expect(split('Salt and pepper')).toEqual([
+      ['Salt', null],
+      ['pepper', null],
+    ]);
+    expect(split('Fish and chips')).toEqual([['Fish and chips', null]]);
+    expect(split('2 salt and pepper')).toHaveLength(1);
   });
 });

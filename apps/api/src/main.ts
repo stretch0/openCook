@@ -5,6 +5,7 @@ import { createAuth } from './auth.js';
 import { resetDemo, scheduleDemoReset } from './demo/reset.js';
 import { loadConfig } from './config.js';
 import { seedCatalogue } from './services/items.js';
+import { tidyIngredients } from './services/tidy.js';
 import { version } from './version.js';
 
 const config = loadConfig();
@@ -17,6 +18,12 @@ if (migrated) {
 }
 const seeded = seedCatalogue(db);
 if (seeded) console.log(`Added ${seeded} items to the shared catalogue`);
+const tidied = tidyIngredients(db);
+if (tidied.ingredients || tidied.items || tidied.lines) {
+  console.log(
+    `Tidied ingredient names: ${tidied.ingredients} ingredients re-read, ${tidied.items} items merged, ${tidied.lines} list lines combined`,
+  );
+}
 let stopDemo: (() => void) | undefined;
 if (config.demo) {
   // Before answering anyone: a visitor never sees a half-filled demo.

@@ -14,6 +14,7 @@ import {
   cookLogEntrySchema,
   imageSchema,
   importResultSchema,
+  itemPreviewSchema,
   itemSchema,
   photoSearchResultSchema,
   recipeFacetCountsSchema,
@@ -200,5 +201,21 @@ export function useItemSuggestions(text: string) {
       api(`/items?q=${encodeURIComponent(text)}`, z.array(itemSchema)),
     enabled: text.trim().length >= 2,
     staleTime: 60_000,
+  });
+}
+
+/** What ingredient names would shop as, for the editor's hints. */
+export function useItemPreview(names: string[]) {
+  const unique = [...new Set(names)].sort();
+  return useQuery({
+    queryKey: ['item-preview', unique],
+    queryFn: () =>
+      api('/items/preview', z.array(itemPreviewSchema), {
+        method: 'POST',
+        body: json({ names: unique.slice(0, 200) }),
+      }),
+    enabled: unique.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
   });
 }

@@ -1,11 +1,15 @@
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { mergeItemsSchema as mergeSchema } from '@opencook/schemas';
+import {
+  itemPreviewRequestSchema,
+  mergeItemsSchema as mergeSchema,
+} from '@opencook/schemas';
 import { type AuthedEnv, requireUser } from '../context.js';
 import {
   autocompleteItems,
   mergeItems,
+  previewItems,
   searchItems,
 } from '../services/items.js';
 import { householdRecipeIds } from '../services/households.js';
@@ -35,6 +39,16 @@ export const itemRoutes = new Hono<AuthedEnv>()
           c.req.valid('query').name,
         ),
       ),
+  )
+  /** What names would shop as, without creating items. */
+  .post('/preview', zValidator('json', itemPreviewRequestSchema), (c) =>
+    c.json(
+      previewItems(
+        c.get('db'),
+        viewerOf(c).householdId,
+        c.req.valid('json').names,
+      ),
+    ),
   )
   /** "These are the same": folds one item into another for the household. */
   .post('/merge', zValidator('json', mergeSchema), (c) => {

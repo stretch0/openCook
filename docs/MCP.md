@@ -26,29 +26,29 @@ Both kinds of connection use the same permissions (scopes): `recipes:read`, `rec
 
 ## Tools
 
-| Tool                     | What it does                                                                                                                                   | Needs           |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `search_recipes`         | Finds recipes by words in the title, description, tags or ingredients, and by meal, main ingredient, diet and time; yours or everyone's public | `recipes:read`  |
-| `get_recipe`             | A whole recipe; pass `servings` to get every amount scaled                                                                                     | `recipes:read`  |
-| `list_tags`              | Your tags, most used first                                                                                                                     | `recipes:read`  |
-| `import_recipe_from_url` | Reads the recipe on a web page without saving it; returns the page text when there's no recipe                                                 | `recipes:read`  |
-| `create_recipe`          | Saves a recipe. Ingredients can be plain lines like "200 g butter, softened"                                                                   | `recipes:write` |
-| `update_recipe`          | Changes only the fields passed; `expected_revision` stops it overwriting someone else's edit                                                   | `recipes:write` |
-| `delete_recipe`          | Deletes a recipe; needs `confirm: true`                                                                                                        | `recipes:write` |
-| `add_recipe_note`        | Sets your private note on a recipe                                                                                                             | `recipes:write` |
-| `log_cooked`             | Records that you cooked it, with an optional rating                                                                                            | `recipes:write` |
-| `fork_recipe`            | Copies someone's public recipe into yours so you can change it                                                                                 | `recipes:write` |
-| `find_recipe_photos`     | Searches Pexels for pictures of a dish (only when the server has `PEXELS_API_KEY`)                                                             | `recipes:read`  |
-| `set_recipe_photo`       | Makes one of those photos a recipe's picture, crediting the photographer                                                                       | `recipes:write` |
-| `list_collections`       | Your collections and how many recipes each holds                                                                                               | `recipes:read`  |
-| `get_collection`         | A collection's recipes, in order                                                                                                               | `recipes:read`  |
-| `create_collection`      | Makes a collection, optionally with recipes                                                                                                    | `recipes:write` |
-| `add_to_collection`      | Adds recipes to a collection (any recipe you can see)                                                                                          | `recipes:write` |
-| `remove_from_collection` | Takes a recipe out of a collection; never deletes the recipe                                                                                   | `recipes:write` |
-| `get_feed`               | New public recipes from cooks you follow, here and on other servers, newest first                                                              | `recipes:read`  |
-| `get_cook`               | A cook's bio, counts and public recipes                                                                                                        | `recipes:read`  |
-| `follow_cook`            | Follows a cook (by id, or the writer of a recipe); the person followed can see it                                                              | `recipes:write` |
-| `unfollow_cook`          | Stops following a cook                                                                                                                         | `recipes:write` |
+| Tool                     | What it does                                                                                                                                                                                                   | Needs           |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `search_recipes`         | Finds recipes by words in the title, description, tags or ingredients, and by meal, main ingredient, diet and time; yours or everyone's public                                                                 | `recipes:read`  |
+| `get_recipe`             | A whole recipe; pass `servings` to get every amount scaled                                                                                                                                                     | `recipes:read`  |
+| `list_tags`              | Your tags, most used first                                                                                                                                                                                     | `recipes:read`  |
+| `import_recipe_from_url` | Reads the recipe on a web page without saving it; returns the page text when there's no recipe                                                                                                                 | `recipes:read`  |
+| `create_recipe`          | Saves a recipe. Ingredients are best as `{quantity, unit, name, preparation, note}` with the base name ("ginger"); each comes back with `shops_as`, and `new_items` lists unfamiliar names with `did_you_mean` | `recipes:write` |
+| `update_recipe`          | Changes only the fields passed; `expected_revision` stops it overwriting someone else's edit                                                                                                                   | `recipes:write` |
+| `delete_recipe`          | Deletes a recipe; needs `confirm: true`                                                                                                                                                                        | `recipes:write` |
+| `add_recipe_note`        | Sets your private note on a recipe                                                                                                                                                                             | `recipes:write` |
+| `log_cooked`             | Records that you cooked it, with an optional rating                                                                                                                                                            | `recipes:write` |
+| `fork_recipe`            | Copies someone's public recipe into yours so you can change it                                                                                                                                                 | `recipes:write` |
+| `find_recipe_photos`     | Searches Pexels for pictures of a dish (only when the server has `PEXELS_API_KEY`)                                                                                                                             | `recipes:read`  |
+| `set_recipe_photo`       | Makes one of those photos a recipe's picture, crediting the photographer                                                                                                                                       | `recipes:write` |
+| `list_collections`       | Your collections and how many recipes each holds                                                                                                                                                               | `recipes:read`  |
+| `get_collection`         | A collection's recipes, in order                                                                                                                                                                               | `recipes:read`  |
+| `create_collection`      | Makes a collection, optionally with recipes                                                                                                                                                                    | `recipes:write` |
+| `add_to_collection`      | Adds recipes to a collection (any recipe you can see)                                                                                                                                                          | `recipes:write` |
+| `remove_from_collection` | Takes a recipe out of a collection; never deletes the recipe                                                                                                                                                   | `recipes:write` |
+| `get_feed`               | New public recipes from cooks you follow, here and on other servers, newest first                                                                                                                              | `recipes:read`  |
+| `get_cook`               | A cook's bio, counts and public recipes                                                                                                                                                                        | `recipes:read`  |
+| `follow_cook`            | Follows a cook (by id, or the writer of a recipe); the person followed can see it                                                                                                                              | `recipes:write` |
+| `unfollow_cook`          | Stops following a cook                                                                                                                                                                                         | `recipes:write` |
 
 | `get_shopping_lists` | The household's lists and how much is left on each | `lists:read` |
 | `get_shopping_list` | What's still to buy, by section, in the order of the shop you're at; optionally what was bought this week | `lists:read` |
@@ -77,5 +77,11 @@ Try: _"Plan dinners Monday to Friday from my recipes, nothing too long on weekda
 Recipes that aren't private come with a `share_url`: a page anyone can open without an account. Ask _"send me a link to the dal for my sister"_ and the assistant will offer to make it shareable first.
 
 With photo search on, try _"give my recipes without a photo a nice picture"_: `search_recipes` says which have one (`has_photo`).
+
+### Ingredient names
+
+The shopping list adds up ingredients by the item they shop as, so "1 thumb-size piece ginger, grated" and "ginger" should both be **ginger**. The server instructions ask assistants to save ingredients as objects with a base name, putting size in `note` and cutting in `preparation`, and one ingredient per thing ("salt and pepper" is two). After `create_recipe` or `update_recipe`, each ingredient shows `shops_as`, and `new_items` lists names openCook hadn't seen, with close matches to ask the user about before calling `merge_items`.
+
+Plain lines still work: openCook reads "Thumb-size piece fresh ginger" as 1 piece of fresh ginger, moves a leading "thinly sliced" to the preparation, and splits "spring onions and steamed rice" into two ingredients when it knows both.
 
 Most recipe websites publish their recipe in a structured form, which `import_recipe_from_url` reads directly. Instagram, TikTok and YouTube usually don't: there, the tool returns the post's caption and page text, and the assistant reads the recipe out of it and saves it with `create_recipe`. If the page needs a login, paste the caption into the chat instead.

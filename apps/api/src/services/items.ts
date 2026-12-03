@@ -8,7 +8,7 @@ import {
   normalItemKey,
   suggestItems,
 } from '@opencook/domain';
-import type { Item, ItemSearch } from '@opencook/schemas';
+import type { Item, ItemPreview, ItemSearch } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
 
 type ItemRow = typeof schema.item.$inferSelect;
@@ -136,6 +136,49 @@ export function searchItems(
       toItem(rows.get(s.id) as ItemRow),
     ),
   };
+}
+
+/**
+ * What each name would shop as, without creating anything: for the recipe
+ * editor's "shops as" hints and assistants checking names before saving.
+ */
+export function previewItems(
+  db: Db,
+  householdId: string,
+  names: string[],
+): ItemPreview[] {
+  const { list, rows } = candidates(db, householdId);
+  return names.map((name) => {
+    const key = normalItemKey(name);
+    if (!key) return { name, item: null, match: 'new', suggestions: [] };
+    const result = matchItem(name, list, 3);
+    if (result.kind === 'exact') {
+      const row = rows.get(result.item.id) as ItemRow;
+      return {
+        name,
+        item: toItem(row),
+        match: row.normalKey === key ? 'exact' : 'alias',
+        suggestions: [],
+      };
+    }
+    return {
+      name,
+      item: null,
+      match: 'new',
+      suggestions: result.suggestions.map((s) =>
+        toItem(rows.get(s.id) as ItemRow),
+      ),
+    };
+  });
+}
+
+/** Whether a name is already one of the household's (or shared) items. */
+export function knownItemCheck(
+  db: Db,
+  householdId: string,
+): (name: string) => boolean {
+  const keys = new Set(candidates(db, householdId).list.flatMap((c) => c.keys));
+  return (name) => keys.has(normalItemKey(name));
 }
 
 export type ResolvedItem = {

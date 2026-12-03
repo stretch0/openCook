@@ -1,12 +1,15 @@
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  compoundParts,
   displayAmount,
   ingredientLine,
   parseIngredientLine,
+  splitLeadingPreparation,
 } from '@opencook/domain';
 import type {
   Ingredient,
+  ItemPreview,
   Recipe,
   RecipeInput,
   Visibility,
@@ -15,7 +18,12 @@ import { FormError } from '../components/auth-card';
 import { PhotoChoices, PhotoSearchSheet } from '../components/photo-search';
 import { BackLink } from '../components/back-link';
 import { ApiError } from '../lib/api';
-import { importRecipe, useRecipe, useSaveRecipe } from '../lib/recipes';
+import {
+  importRecipe,
+  useItemPreview,
+  useRecipe,
+  useSaveRecipe,
+} from '../lib/recipes';
 import {
   Button,
   cardClass,
@@ -312,7 +320,10 @@ function RecipeForm({
               onChange={(e) => set('ingredients', e.target.value)}
             />
           </Field>
-          <IngredientPreview text={draft.ingredients} />
+          <IngredientPreview
+            text={draft.ingredients}
+            onChange={(text) => set('ingredients', text)}
+          />
         </section>
 
         <section className={cardClass()}>
@@ -407,35 +418,170 @@ function Field({
   );
 }
 
-/** Shows how each ingredient line was understood, so mistakes are easy to spot. */
-function IngredientPreview({ text }: { text: string }) {
-  const parsed = useMemo(
-    () => linesWithSections(text, (line) => parseIngredientLine(line)),
-    [text],
+/** `value`, once it has stopped changing for a moment. */
+function useSettled<T>(value: T, ms = 400): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
+
+type PreviewLine = {
+  /** Index into the text's lines, for rewriting it. */
+  index: number;
+  line: string;
+  parsed: ReturnType<typeof parseIngredientLine>;
+  /** "Salt and pepper": the two things it would be saved as, if both known. */
+  halves: [string, string] | null;
+};
+
+/**
+ * Shows how each ingredient line was understood and the shopping item it
+ * counts as, so "thumb-size piece ginger" and "ginger" add up on the list.
+ * A name openCook hasn't seen gets "Did you mean…?" to use a known one.
+ */
+function IngredientPreview({
+  text,
+  onChange,
+}: {
+  text: string;
+  onChange: (text: string) => void;
+}) {
+  const lines = useMemo(() => {
+    const out: PreviewLine[] = [];
+    text.split('\n').forEach((raw, index) => {
+      const line = raw.trim();
+      if (!line || SECTION.test(line)) return;
+      const parsed = parseIngredientLine(line);
+      const parts =
+        parsed.quantity === null ? compoundParts(parsed.name) : null;
+      out.push({
+        index,
+        line,
+        parsed,
+        halves: parts
+          ? [
+              splitLeadingPreparation(parts[0]).name,
+              splitLeadingPreparation(parts[1]).name,
+            ]
+          : null,
+      });
+    });
+    return out;
+  }, [text]);
+  const names = useSettled(
+    useMemo(
+      () => lines.flatMap((l) => [l.parsed.name, ...(l.halves ?? [])]),
+      [lines],
+    ),
   );
-  if (!parsed.length) return null;
+  const { data } = useItemPreview(names);
+  const preview = useMemo(
+    () => new Map((data ?? []).map((p) => [p.name, p])),
+    [data],
+  );
+  const bothKnown = (l: PreviewLine) =>
+    !!l.halves && l.halves.every((h) => preview.get(h)?.item);
+  const suggestions = lines.filter(
+    (l) => !bothKnown(l) && preview.get(l.parsed.name)?.suggestions.length,
+  ).length;
+  if (!lines.length) return null;
+
+  const rewrite = (l: PreviewLine, name: string) => {
+    const all = text.split('\n');
+    const at = all[l.index].toLowerCase().indexOf(l.parsed.name.toLowerCase());
+    all[l.index] =
+      at < 0
+        ? name
+        : all[l.index].slice(0, at) +
+          name +
+          all[l.index].slice(at + l.parsed.name.length);
+    onChange(all.join('\n'));
+  };
+
   return (
-    <details className="text-sm">
+    <details className="text-sm" open={suggestions > 0 || undefined}>
       <summary className="cursor-pointer text-muted">
         How openCook reads these
+        {suggestions > 0 && ` · ${suggestions} to check`}
       </summary>
-      <ul className="mt-2 space-y-1">
-        {parsed.map((p, i) => (
-          <li key={i} className="flex gap-2">
-            <span className="w-24 shrink-0 text-right font-medium text-accent-text">
-              {displayAmount(p) ||
-                (p.scaling === 'to_taste' ? 'to taste' : '—')}
-            </span>
-            <span>
-              {p.name}
-              {p.preparation && (
-                <span className="text-muted"> · {p.preparation}</span>
-              )}
-            </span>
-          </li>
-        ))}
+      <ul className="mt-2 space-y-2">
+        {lines.map((l) => {
+          const p = l.parsed;
+          const halves = bothKnown(l) ? l.halves : null;
+          return (
+            <li key={l.index} className="flex gap-2">
+              <span className="w-24 shrink-0 text-right font-medium text-accent-text">
+                {displayAmount(p) ||
+                  (p.scaling === 'to_taste' ? 'to taste' : '—')}
+              </span>
+              <span className="min-w-0">
+                {p.name}
+                {p.preparation && (
+                  <span className="text-muted"> · {p.preparation}</span>
+                )}
+                {halves ? (
+                  <ShopsAs
+                    text={`two things: ${halves
+                      .map((h) => preview.get(h)?.item?.name)
+                      .join(' and ')}`}
+                  />
+                ) : (
+                  <ShopsAsItem
+                    preview={preview.get(p.name)}
+                    onPick={(name) => rewrite(l, name)}
+                  />
+                )}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </details>
+  );
+}
+
+function ShopsAs({ text }: { text: string }) {
+  return (
+    <span className="block text-xs text-muted">
+      shops as <strong className="font-semibold text-text">{text}</strong>
+    </span>
+  );
+}
+
+function ShopsAsItem({
+  preview,
+  onPick,
+}: {
+  preview: ItemPreview | undefined;
+  onPick: (name: string) => void;
+}) {
+  if (!preview) return null;
+  if (preview.item) return <ShopsAs text={preview.item.name} />;
+  return (
+    <span className="block text-xs text-muted">
+      a new item
+      {preview.suggestions.length > 0 && (
+        <>
+          {' · Did you mean '}
+          {preview.suggestions.map((s, n) => (
+            <span key={s.id}>
+              {n > 0 && ' or '}
+              <button
+                type="button"
+                className="font-semibold text-accent-text underline underline-offset-2"
+                onClick={() => onPick(s.name)}
+              >
+                {s.name}
+              </button>
+            </span>
+          ))}
+          ?
+        </>
+      )}
+    </span>
   );
 }
 
