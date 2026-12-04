@@ -219,7 +219,9 @@ const recipeFields = {
   tags: z.array(z.string().max(50)).max(30).optional(),
   visibility: visibilitySchema
     .optional()
-    .describe('private (default), unlisted (anyone with the link) or public.'),
+    .describe(
+      "private, unlisted (anyone with the link) or public. Leave out for the cook's own setting (public unless they changed it).",
+    ),
   source_url: z.url().optional().describe('Where the recipe came from.'),
   source_name: z.string().max(200).optional(),
   image_url: z

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { visibilitySchema } from './recipe.js';
 
 export const unitsSchema = z.enum(['metric', 'imperial']);
 export type Units = z.infer<typeof unitsSchema>;
@@ -17,13 +18,21 @@ export const meSchema = z.object({
   bio: z.string().nullable(),
   /** Whether people on this server can find them by name. */
   findable: z.boolean(),
+  /** Who can see a recipe they make, until they change it. */
+  newRecipeVisibility: visibilitySchema,
 });
 export type Me = z.infer<typeof meSchema>;
 
 export const BIO_MAX = 200;
 
 export const updateMeSchema = meSchema
-  .pick({ name: true, units: true, timezone: true, findable: true })
+  .pick({
+    name: true,
+    units: true,
+    timezone: true,
+    findable: true,
+    newRecipeVisibility: true,
+  })
   .extend({ bio: z.string().trim().max(BIO_MAX).nullable() })
   .partial();
 export type UpdateMe = z.infer<typeof updateMeSchema>;

@@ -240,7 +240,12 @@ async function importOne(
     created = await createRecipe(
       db,
       viewer,
-      imageId ? { ...recipe, imageId, imageUrl: null } : recipe,
+      {
+        ...recipe,
+        ...(imageId ? { imageId, imageUrl: null } : {}),
+        // Another app's recipes, or a backup without a say, stay private.
+        visibility: recipe.visibility ?? 'private',
+      },
       // A restored backup isn't news: don't post it to followers.
       { fetchImage, announce: false },
     );

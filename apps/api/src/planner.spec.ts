@@ -13,7 +13,10 @@ type Need = {
 };
 
 async function recipe(app: App, cookie: string, body: object) {
-  const res = await send(app, cookie, 'POST', '/api/recipes', body);
+  const res = await send(app, cookie, 'POST', '/api/recipes', {
+    visibility: 'private',
+    ...body,
+  });
   expect(res.status).toBe(201);
   return (await res.json()) as {
     id: string;

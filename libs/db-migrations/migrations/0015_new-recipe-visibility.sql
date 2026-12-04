@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `new_recipe_visibility` text DEFAULT 'public' NOT NULL;

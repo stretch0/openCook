@@ -1,4 +1,4 @@
-import { type Page, expect } from '@playwright/test';
+import { type Browser, type Page, expect } from '@playwright/test';
 import { Given, Then, When, type World, quoted } from './fixtures';
 
 const ingredients = (page: Page) =>
@@ -214,17 +214,44 @@ When('I stop sharing it', async ({ page }) => {
   await page.getByRole('button', { name: /Stop sharing/ }).click();
 });
 
+async function openAsStranger(browser: Browser, world: World, link: string) {
+  let stranger = world.notes.get('stranger') as Page | undefined;
+  if (!stranger) {
+    const context = await browser.newContext();
+    world.cleanup.push(() => context.close());
+    stranger = await context.newPage();
+    world.notes.set('stranger', stranger);
+  }
+  await stranger.goto(link);
+}
+
+When('someone without an account opens the link', async ({ browser, world }) =>
+  openAsStranger(browser, world, world.notes.get('link') as string),
+);
+
+/** The recipe just saved, at its public address, whether or not it's shared. */
 When(
-  'someone without an account opens the link',
-  async ({ browser, world }) => {
-    let stranger = world.notes.get('stranger') as Page | undefined;
-    if (!stranger) {
-      const context = await browser.newContext();
-      world.cleanup.push(() => context.close());
-      stranger = await context.newPage();
-      world.notes.set('stranger', stranger);
-    }
-    await stranger.goto(world.notes.get('link') as string);
+  'someone without an account opens its link',
+  async ({ page, browser, world }) => {
+    await page.waitForURL(
+      (url) =>
+        /^\/recipes\/[\w-]+$/.test(url.pathname) &&
+        !url.pathname.endsWith('/new'),
+    );
+    const id = new URL(page.url()).pathname.split('/').pop();
+    await openAsStranger(browser, world, new URL(`/r/${id}`, page.url()).href);
+  },
+);
+
+Given(
+  "I've chosen {string} for new recipes in Settings",
+  async ({ page }, choice: string) => {
+    await page.goto('/settings');
+    await page
+      .getByLabel('Who can see new recipes')
+      .selectOption({ label: choice });
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   },
 );
 

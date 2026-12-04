@@ -111,7 +111,10 @@ describe('shared recipe pages', () => {
     const owner = await signUp(app, 'a@example.com');
     const other = await signUp(app, 'b@example.com');
     const recipe = await json(
-      await send(app, owner.cookie, 'POST', '/api/recipes', { title: 'Soup' }),
+      await send(app, owner.cookie, 'POST', '/api/recipes', {
+        title: 'Soup',
+        visibility: 'private',
+      }),
     );
     const path = `/api/recipes/${recipe.id}/visibility`;
     expect((await page(app, `/r/${recipe.id}`)).status).toBe(404);

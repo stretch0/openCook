@@ -4,6 +4,8 @@ import { type App, get, json, send, setup, signUp } from './test-utils.js';
 async function createRecipe(app: App, cookie: string, body: object = {}) {
   const res = await send(app, cookie, 'POST', '/api/recipes', {
     title: 'Garlic pasta',
+    // Most tests here are about one cook's own recipes; say so.
+    visibility: 'private',
     servings: 2,
     tags: ['Quick', 'pasta'],
     ingredients: [
@@ -17,6 +19,52 @@ async function createRecipe(app: App, cookie: string, body: object = {}) {
   expect(res.status).toBe(201);
   return (await res.json()) as Record<string, any>;
 }
+
+describe('who can see a new recipe', () => {
+  const post = (app: App, cookie: string, body: object) =>
+    send(app, cookie, 'POST', '/api/recipes', { title: 'Soup', ...body }).then(
+      (r) => r.json() as Promise<Record<string, any>>,
+    );
+
+  it("follows the cook's setting, public unless they change it", async () => {
+    const { app } = setup();
+    const { cookie } = await signUp(app, 'cook@example.com');
+    const me = await json(await get(app, '/api/me', cookie));
+    expect(me.newRecipeVisibility).toBe('public');
+    expect((await post(app, cookie, {})).visibility).toBe('public');
+
+    // Saying so on the recipe wins.
+    expect(
+      (await post(app, cookie, { visibility: 'unlisted' })).visibility,
+    ).toBe('unlisted');
+
+    await send(app, cookie, 'PATCH', '/api/me', {
+      newRecipeVisibility: 'private',
+    });
+    const secret = await post(app, cookie, {});
+    expect(secret.visibility).toBe('private');
+
+    // Editing without saying keeps what it was.
+    const edited = await json(
+      await send(app, cookie, 'PUT', `/api/recipes/${secret.id}`, {
+        title: 'Better soup',
+      }),
+    );
+    expect(edited.visibility).toBe('private');
+  });
+
+  it("keeps a saved copy of someone else's recipe private", async () => {
+    const { app } = setup();
+    const alice = await signUp(app, 'alice@example.com');
+    const bob = await signUp(app, 'bob@example.com');
+    const theirs = await post(app, alice.cookie, {});
+    expect(theirs.visibility).toBe('public');
+    const copy = await json(
+      await send(app, bob.cookie, 'POST', `/api/recipes/${theirs.id}/fork`),
+    );
+    expect(copy.visibility).toBe('private');
+  });
+});
 
 describe('recipes', () => {
   it('creates a recipe from ingredient lines and links them to items', async () => {

@@ -20,3 +20,25 @@ Feature: Sharing a recipe by link
       When I stop sharing it
       And someone without an account opens the link
       Then they're told the recipe wasn't found
+
+  Rule: WHEN a cook makes a new recipe, THE SYSTEM SHALL show it to anyone, unless they've chosen otherwise in Settings
+    @baseline
+    Scenario: A new recipe is public
+      When I write a recipe "Tomato soup" for 2 with ingredients:
+        """
+        400 g tomatoes
+        """
+      And I save the recipe
+      And someone without an account opens its link
+      Then they see the recipe "Tomato soup" with "400 g"
+
+    @baseline
+    Scenario: Keeping new recipes to myself
+      Given I've chosen "Only me" for new recipes in Settings
+      When I write a recipe "Tomato soup" for 2 with ingredients:
+        """
+        400 g tomatoes
+        """
+      And I save the recipe
+      And someone without an account opens its link
+      Then they're told the recipe wasn't found

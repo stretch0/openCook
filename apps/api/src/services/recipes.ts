@@ -462,6 +462,17 @@ function writeChildren(
   }
 }
 
+/** Who can see a recipe this cook makes, unless they say otherwise. */
+function newRecipeVisibility(db: Db, viewer: Viewer) {
+  return (
+    db
+      .select({ v: schema.user.newRecipeVisibility })
+      .from(schema.user)
+      .where(eq(schema.user.id, viewer.userId))
+      .get()?.v ?? 'private'
+  );
+}
+
 export async function createRecipe(
   db: Db,
   viewer: Viewer,
@@ -476,6 +487,7 @@ export async function createRecipe(
   } = {},
 ): Promise<Recipe> {
   const input = recipeInputSchema.parse(raw);
+  const visibility = input.visibility ?? newRecipeVisibility(db, viewer);
   const imageId = await imageFor(db, viewer, input, fetchImage);
   const ingredients = normaliseIngredients(db, viewer, input.ingredients);
   const steps = normaliseSteps(input.steps);
@@ -491,7 +503,7 @@ export async function createRecipe(
         cookMinutes: input.cookMinutes ?? null,
         cuisine: input.cuisine ?? null,
         tags: cleanTags(input.tags),
-        visibility: input.visibility,
+        visibility,
         sourceUrl: input.sourceUrl ?? null,
         sourceName: input.sourceName ?? null,
         imageId: imageId ?? null,
@@ -507,7 +519,7 @@ export async function createRecipe(
       recipeId: id,
       ownerId: viewer.userId,
       was: null,
-      now: input.visibility,
+      now: visibility,
     });
   }
   return getRecipe(db, viewer, id);
@@ -545,7 +557,7 @@ export async function updateRecipe(
         cookMinutes: input.cookMinutes ?? null,
         cuisine: input.cuisine ?? null,
         tags: cleanTags(input.tags),
-        visibility: input.visibility,
+        visibility: input.visibility ?? current.visibility,
         sourceUrl: input.sourceUrl ?? null,
         sourceName: input.sourceName ?? null,
         ...(imageId === undefined ? {} : { imageId }),
@@ -560,7 +572,7 @@ export async function updateRecipe(
     recipeId: id,
     ownerId: viewer.userId,
     was: current.visibility,
-    now: input.visibility,
+    now: input.visibility ?? current.visibility,
   });
   return getRecipe(db, viewer, id);
 }

@@ -73,7 +73,8 @@ export const recipeInputSchema = z.object({
   cookMinutes: z.number().int().min(0).max(10000).nullish(),
   cuisine: text(100).nullish(),
   tags: z.array(text(50).min(1)).max(30).default([]),
-  visibility: visibilitySchema.default('private'),
+  /** Left out: the owner's choice for new recipes, or unchanged on update. */
+  visibility: visibilitySchema.optional(),
   sourceUrl: z.url().max(2000).nullish(),
   sourceName: text(200).nullish(),
   /** An uploaded image (from POST /api/images). */
