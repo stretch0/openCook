@@ -5,7 +5,7 @@ import { type Db, schema } from '@opencook/db';
 import { handleMcpRequest, type OpenCookServices } from '@opencook/mcp';
 import { today } from '@opencook/domain';
 import { importRecipeFromUrl } from '@opencook/recipe-import';
-import type { Config } from '../config.js';
+import { type Config, forRequest } from '../config.js';
 import type { AppEnv } from '../context.js';
 import {
   addToCollection,
@@ -196,7 +196,7 @@ export const mcpRoutes = (photoFetch?: typeof fetch) =>
       const grant = token ? verifyToken(db, token) : null;
       if (!grant) {
         // Points apps at the discovery document, which leads them to sign-in.
-        const metadata = `${config.origin}/.well-known/oauth-protected-resource/mcp`;
+        const metadata = `${forRequest(config, c.req.url).origin}/.well-known/oauth-protected-resource/mcp`;
         c.header(
           'WWW-Authenticate',
           `Bearer resource_metadata="${metadata}"${token ? ', error="invalid_token"' : ''}`,

@@ -42,6 +42,12 @@ export class OAuthError extends Error {
 
 export const resourceUrl = (config: Config) => `${config.origin}/mcp`;
 
+/** Whether a client's `resource` names this server, at any of its addresses. */
+const isOurResource = (config: Config, resource: string) => {
+  const r = resource.replace(/\/$/, '');
+  return config.origins.some((o) => r === o || r === `${o}/mcp`);
+};
+
 export function protectedResourceMetadata(config: Config) {
   return {
     resource: resourceUrl(config),
@@ -327,11 +333,7 @@ export async function validateAuthorization(
     );
   }
   const resource = resourceUrl(config);
-  if (
-    p.resource &&
-    p.resource.replace(/\/$/, '') !== resource &&
-    p.resource.replace(/\/$/, '') !== config.origin
-  ) {
+  if (p.resource && !isOurResource(config, p.resource)) {
     return back(
       'invalid_target',
       `This server can only issue tokens for ${resource}.`,
@@ -467,11 +469,7 @@ export function exchangeToken(
     .get();
   if (!client)
     throw new OAuthError('invalid_client', 'Unknown client_id.', 401);
-  if (
-    form.resource &&
-    form.resource.replace(/\/$/, '') !== resourceUrl(config) &&
-    form.resource.replace(/\/$/, '') !== config.origin
-  ) {
+  if (form.resource && !isOurResource(config, form.resource)) {
     throw new OAuthError(
       'invalid_target',
       `Tokens here are only for ${resourceUrl(config)}.`,
