@@ -21,6 +21,7 @@ import {
   type FeedQuery,
   type FollowState,
   type RecipeSummary,
+  type RemoteCook,
   feedQuerySchema,
 } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
@@ -407,26 +408,7 @@ export function getFeed(
     ...remote.map(({ recipe: r, actor }) => ({
       at: r.publishedAt,
       id: r.id,
-      summary: (): RecipeSummary => ({
-        id: r.id,
-        title: r.title,
-        description: r.description,
-        servings: r.servings ?? 4,
-        totalMinutes:
-          r.prepMinutes == null && r.cookMinutes == null
-            ? null
-            : (r.prepMinutes ?? 0) + (r.cookMinutes ?? 0),
-        tags: r.tags,
-        visibility: 'public',
-        imageUrl: r.imageUrl,
-        owner: {
-          id: actor.uri,
-          name: actor.name ?? actor.handle ?? new URL(actor.uri).host,
-        },
-        lastCookedAt: null,
-        updatedAt: r.updatedAt.toISOString(),
-        remote: { handle: actor.handle, url: r.url },
-      }),
+      summary: () => remoteSummary(r, actor),
     })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : -1));
   const page = entries.slice(0, q.limit);
@@ -436,4 +418,127 @@ export function getFeed(
     next:
       entries.length > q.limit && last ? feedCursor(last.at, last.id) : null,
   };
+}
+
+type RemoteRecipeRow = typeof schema.remoteRecipe.$inferSelect;
+type RemoteActorRow = typeof schema.remoteActor.$inferSelect;
+
+const actorName = (a: RemoteActorRow) =>
+  a.name ?? a.handle ?? new URL(a.uri).host;
+
+/** A recipe from another server, as it's listed here (open at /remote/:id). */
+function remoteSummary(
+  r: RemoteRecipeRow,
+  actor: RemoteActorRow,
+): RecipeSummary {
+  return {
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    servings: r.servings ?? 4,
+    totalMinutes:
+      r.prepMinutes == null && r.cookMinutes == null
+        ? null
+        : (r.prepMinutes ?? 0) + (r.cookMinutes ?? 0),
+    tags: r.tags,
+    visibility: 'public',
+    imageUrl: r.imageUrl,
+    owner: { id: actor.uri, name: actorName(actor) },
+    lastCookedAt: null,
+    updatedAt: r.updatedAt.toISOString(),
+    remote: { handle: actor.handle, url: r.url },
+  };
+}
+
+const searchWords = (q: string) =>
+  q.trim().replace(/^@/, '').split(/\s+/).filter(Boolean).slice(0, 5);
+
+/**
+ * Recipes from other servers that this server knows: those posted by cooks
+ * someone here follows. Every word typed has to be in the title,
+ * description or tags. ActivityPub has no shared search, so this is as far
+ * as a search reaches.
+ */
+export function searchRemoteRecipes(db: Db, q: string): RecipeSummary[] {
+  const words = searchWords(q);
+  if (!words.length) return [];
+  return db
+    .select({ recipe: schema.remoteRecipe, actor: schema.remoteActor })
+    .from(schema.remoteRecipe)
+    .innerJoin(
+      schema.remoteActor,
+      eq(schema.remoteActor.uri, schema.remoteRecipe.actorUri),
+    )
+    .where(
+      and(
+        ...words.map(
+          (w) =>
+            sql`lower(${schema.remoteRecipe.title} || ' ' || coalesce(${schema.remoteRecipe.description}, '') || ' ' || ${schema.remoteRecipe.tags}) like ${likeAny(w)} escape '\\'`,
+        ),
+      ),
+    )
+    .orderBy(desc(schema.remoteRecipe.publishedAt))
+    .limit(20)
+    .all()
+    .map(({ recipe, actor }) => remoteSummary(recipe, actor));
+}
+
+/**
+ * Cooks on other servers that someone here follows, by name or handle.
+ * Only followed cooks are searched: who follows people here stays private.
+ */
+export function searchKnownRemoteCooks(
+  db: Db,
+  viewer: Viewer,
+  q: string,
+): RemoteCook[] {
+  const words = searchWords(q);
+  if (!words.length) return [];
+  const followedHere = db
+    .select({ uri: schema.follow.followeeActorUri })
+    .from(schema.follow)
+    .where(accepted);
+  const actors = db
+    .select()
+    .from(schema.remoteActor)
+    .where(
+      and(
+        inArray(schema.remoteActor.uri, followedHere),
+        ...words.map(
+          (w) =>
+            sql`(lower(coalesce(${schema.remoteActor.name}, '')) like ${likeAny(w)} escape '\\' or lower(coalesce(${schema.remoteActor.handle}, '')) like ${likeAny(w)} escape '\\')`,
+        ),
+      ),
+    )
+    .orderBy(asc(schema.remoteActor.name))
+    .limit(20)
+    .all();
+  if (!actors.length) return [];
+  const mine = new Map(
+    db
+      .select({
+        uri: schema.follow.followeeActorUri,
+        status: schema.follow.status,
+      })
+      .from(schema.follow)
+      .where(
+        and(
+          eq(schema.follow.followerId, viewer.userId),
+          inArray(
+            schema.follow.followeeActorUri,
+            actors.map((a) => a.uri),
+          ),
+        ),
+      )
+      .all()
+      .map((r) => [r.uri, r.status]),
+  );
+  return actors.map((a) => ({
+    uri: a.uri,
+    name: actorName(a),
+    handle: a.handle,
+    url: a.url,
+    summary: null,
+    status: mine.get(a.uri) ?? null,
+  }));
 }

@@ -1,34 +1,45 @@
-import { useState } from 'react';
-import { FindCooks } from '../components/find-cooks';
-import { FollowedCooksList, followedCooks } from '../components/followed-cooks';
+import { type ReactNode, useDeferredValue, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import type { RecipeSummary } from '@opencook/schemas';
+import { Button, cardClass, cx, Input } from '@opencook/ui';
+import { FindCooks } from '../components/find-cooks';
+import {
+  FollowedCooksList,
+  FollowersList,
+  followedCooks,
+  useFollowers,
+} from '../components/followed-cooks';
 import { RecipeCard } from '../components/recipe-card';
 import { useMe } from '../lib/queries';
 import { useRecipes } from '../lib/recipes';
+import { useRemoteFollowing, useRemoteRecipeSearch } from '../lib/remote';
 import { useFeed, useFollowing } from '../lib/social';
-import { useRemoteFollowing } from '../lib/remote';
-import { Button, cardClass, cx, Input } from '@opencook/ui';
 
-/** How many followed cooks the Following tab shows before "See all". */
+type Tab = 'recipes' | 'people';
+
+/** How many cooks each People list shows before "See all". */
 const PREVIEW = 5;
+/** How many recipes "New on this server" shows before "Show more". */
+const NEWEST = 10;
 
-type Tab = 'everyone' | 'following';
-
-/** Public recipes from everyone on this instance, or from cooks you follow. */
+/**
+ * Recipes: other cooks' recipes, searched or browsed. People: finding
+ * cooks, who you follow and who follows you.
+ */
 export function DiscoverPage() {
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'following' ? 'following' : 'everyone';
+  const tab: Tab = params.get('tab') === 'people' ? 'people' : 'recipes';
   const choose = (t: Tab) =>
-    setParams(t === 'everyone' ? {} : { tab: t }, { replace: true });
+    setParams(t === 'recipes' ? {} : { tab: t }, { replace: true });
   return (
     <>
       <h1 className="sr-only">Discover</h1>
       <div
         role="tablist"
-        aria-label="Whose recipes"
+        aria-label="Discover"
         className="flex gap-1 rounded-xl bg-surface-muted p-1"
       >
-        {(['everyone', 'following'] as const).map((t) => (
+        {(['recipes', 'people'] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -39,105 +50,229 @@ export function DiscoverPage() {
               tab === t ? 'bg-surface text-text shadow-sm' : 'text-muted'
             }`}
           >
-            {t === 'everyone' ? 'Everyone' : 'Following'}
+            {t === 'recipes' ? 'Recipes' : 'People'}
           </button>
         ))}
       </div>
-      {tab === 'everyone' ? <Everyone /> : <Following />}
+      {tab === 'recipes' ? <Recipes /> : <People />}
     </>
   );
 }
 
-function Everyone() {
-  const { data: me } = useMe();
+function Recipes() {
   const [q, setQ] = useState('');
-  const recipes = useRecipes({ q: q.trim() || undefined, scope: 'all' });
-  const others = (recipes.data ?? []).filter((r) => r.owner.id !== me?.id);
+  const query = useDeferredValue(q.trim());
   return (
     <>
-      <p className="text-sm text-muted">
-        Public recipes from other cooks here. Copy one to make it yours.
-      </p>
       <Input
         type="search"
-        placeholder="Search public recipes"
-        aria-label="Search public recipes"
+        placeholder="Search recipes"
+        aria-label="Search recipes"
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      {recipes.isPending ? (
-        <p className="text-muted">Loading…</p>
-      ) : others.length ? (
-        <div className="space-y-2">
-          {others.map((r) => (
-            <RecipeCard key={r.id} recipe={r} showOwner />
-          ))}
-        </div>
-      ) : (
-        <p className="text-muted">
-          Nothing public yet. When someone shares a recipe, it shows up here.
-        </p>
-      )}
+      {query ? <RecipeResults q={query} /> : <Browse />}
     </>
   );
 }
 
-/**
- * The cooks you follow, each a tap from their profile and recipes, then
- * their newest public recipes. Finding more cooks is at the top.
- */
-function Following() {
+/** Public recipes from cooks here, and from cooks elsewhere followed here. */
+function RecipeResults({ q }: { q: string }) {
+  const { data: me } = useMe();
+  const here = useRecipes({ q, scope: 'all' });
+  const elsewhere = useRemoteRecipeSearch(q);
+  const found = [
+    ...(here.data ?? []).filter((r) => r.owner.id !== me?.id),
+    ...(elsewhere.data ?? []),
+  ];
+  if (here.isPending || elsewhere.isPending) {
+    return <p className="text-muted">Searching…</p>;
+  }
+  return found.length ? (
+    <RecipeList recipes={found} label="Recipes found" />
+  ) : (
+    <p className="text-muted">
+      No public recipes match “{q}”, here or from cooks on other servers that
+      people here follow.
+    </p>
+  );
+}
+
+function Browse() {
   const feed = useFeed();
-  const recipes = feed.data?.pages.flatMap((p) => p.recipes) ?? [];
-  const here = useFollowing().data ?? [];
-  const elsewhere = useRemoteFollowing().data ?? [];
-  const cooks = followedCooks(here, elsewhere);
-  const followsAnyone = cooks.length > 0;
+  const followed = feed.data?.pages.flatMap((p) => p.recipes) ?? [];
+  const { data: me } = useMe();
+  const everyone = useRecipes({ scope: 'all' });
+  const others = (everyone.data ?? []).filter((r) => r.owner.id !== me?.id);
+  const [newest, setNewest] = useState(NEWEST);
+  const followingHere = useFollowing();
+  const followingElsewhere = useRemoteFollowing();
+  const followsAnyone =
+    (followingHere.data?.length ?? 0) + (followingElsewhere.data?.length ?? 0) >
+    0;
+  return (
+    <>
+      <Section title="From cooks you follow">
+        {feed.isPending ? (
+          <p className="text-muted">Loading…</p>
+        ) : feed.isError ? (
+          <p className="text-muted">Couldn't load them. Try again.</p>
+        ) : followed.length ? (
+          <>
+            <RecipeList recipes={followed} label="From cooks you follow" />
+            {feed.hasNextPage && (
+              <Button
+                variant="secondary"
+                className="w-full"
+                disabled={feed.isFetchingNextPage}
+                onClick={() => void feed.fetchNextPage()}
+              >
+                {feed.isFetchingNextPage ? 'Loading…' : 'Show more'}
+              </Button>
+            )}
+          </>
+        ) : (
+          <p className="text-muted">
+            {followsAnyone
+              ? 'No recipes yet from the cooks you follow. Their public recipes show up here when they share them.'
+              : 'Follow cooks to see their new recipes here. '}
+            {!followsAnyone && (
+              <Link
+                to="/discover?tab=people"
+                className="text-accent-text underline"
+              >
+                Find people
+              </Link>
+            )}
+          </p>
+        )}
+      </Section>
+      <Section title="New on this server">
+        {everyone.isPending ? (
+          <p className="text-muted">Loading…</p>
+        ) : others.length ? (
+          <>
+            <RecipeList
+              recipes={others.slice(0, newest)}
+              label="New on this server"
+            />
+            {others.length > newest && (
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => setNewest((n) => n + NEWEST)}
+              >
+                Show more
+              </Button>
+            )}
+          </>
+        ) : (
+          <p className="text-muted">
+            Nothing public yet. When someone here shares a recipe, it shows up
+            here.
+          </p>
+        )}
+      </Section>
+    </>
+  );
+}
+
+function People() {
+  const here = useFollowing();
+  const elsewhere = useRemoteFollowing();
+  const following = followedCooks(here.data ?? [], elsewhere.data ?? []);
+  const followers = useFollowers();
   return (
     <>
       <FindCooks />
-      {followsAnyone && (
-        <section className={cx(cardClass('none'), 'p-0')}>
-          <h2 className="px-4 pt-3 font-semibold">Cooks you follow</h2>
-          <FollowedCooksList cooks={cooks.slice(0, PREVIEW)} />
-          {cooks.length > PREVIEW && (
+      <PeopleCard
+        title="Following"
+        count={following.length}
+        seeAll="/following"
+        seeAllLabel={`See all ${following.length} cooks you follow`}
+        empty="You don't follow anyone yet. Find cooks above."
+      >
+        <FollowedCooksList cooks={following.slice(0, PREVIEW)} />
+      </PeopleCard>
+      <PeopleCard
+        title="Followers"
+        count={followers.data.length}
+        seeAll="/followers"
+        seeAllLabel={`See all ${followers.data.length} followers`}
+        empty="Nobody follows you yet."
+      >
+        <FollowersList followers={followers.data.slice(0, PREVIEW)} />
+      </PeopleCard>
+    </>
+  );
+}
+
+function PeopleCard({
+  title,
+  count,
+  seeAll,
+  seeAllLabel,
+  empty,
+  children,
+}: {
+  title: string;
+  count: number;
+  seeAll: string;
+  seeAllLabel: string;
+  empty: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={cx(cardClass('none'), 'p-0')}>
+      <h2 className="px-4 pt-3 font-semibold">
+        {title}
+        {count > 0 && (
+          <span className="font-normal text-muted"> · {count}</span>
+        )}
+      </h2>
+      {count ? (
+        <>
+          {children}
+          {count > PREVIEW && (
             <Link
-              to="/following"
+              to={seeAll}
+              aria-label={seeAllLabel}
               className="flex min-h-12 items-center border-t border-border px-4 font-medium text-accent-text"
             >
-              See all {cooks.length}
+              See all {count}
             </Link>
           )}
-        </section>
-      )}
-      <h2 className="pt-2 font-semibold">New from cooks you follow</h2>
-      {feed.isPending ? (
-        <p className="text-muted">Loading…</p>
-      ) : feed.isError ? (
-        <p className="text-muted">Couldn't load your feed. Try again.</p>
-      ) : recipes.length ? (
-        <div className="space-y-2">
-          {recipes.map((r) => (
-            <RecipeCard key={r.id} recipe={r} showOwner />
-          ))}
-          {feed.hasNextPage && (
-            <Button
-              variant="secondary"
-              className="w-full"
-              disabled={feed.isFetchingNextPage}
-              onClick={() => void feed.fetchNextPage()}
-            >
-              {feed.isFetchingNextPage ? 'Loading…' : 'Show more'}
-            </Button>
-          )}
-        </div>
+        </>
       ) : (
-        <p className="text-muted">
-          {followsAnyone
-            ? 'No recipes yet from the cooks you follow. Their public recipes show up here when they share them.'
-            : "Nothing here yet. Find someone to follow above, or tap a cook's name on a recipe to see their profile."}
-        </p>
+        <p className="px-4 pt-1 pb-3 text-sm text-muted">{empty}</p>
       )}
-    </>
+    </section>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="pt-2 font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function RecipeList({
+  recipes,
+  label,
+}: {
+  recipes: RecipeSummary[];
+  label: string;
+}) {
+  return (
+    <div className="space-y-2" aria-label={label} role="list">
+      {recipes.map((r) => (
+        <div key={r.id} role="listitem">
+          <RecipeCard recipe={r} showOwner />
+        </div>
+      ))}
+    </div>
   );
 }

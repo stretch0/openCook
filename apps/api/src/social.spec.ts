@@ -469,4 +469,76 @@ describe('social MCP tools', () => {
       ),
     ).toEqual({ following: false, followers: 0 });
   });
+
+  it('searches cooks and recipes on other servers that someone here follows', async () => {
+    const { app, db, ada, ben } = await cooks();
+    const sam = 'https://cook.example/users/sam';
+    const kim = 'https://cook.example/users/kim';
+    for (const [uri, name, handle] of [
+      [sam, 'Sam Ortiz', '@sam@cook.example'],
+      [kim, 'Kim Park', '@kim@cook.example'],
+    ]) {
+      db.insert(schema.remoteActor)
+        .values({ uri, inbox: `${uri}/inbox`, name, handle })
+        .run();
+    }
+    // Ben follows Sam; Kim only follows Ada, which stays private.
+    db.insert(schema.follow)
+      .values({ followerId: ben.id, followeeActorUri: sam, status: 'accepted' })
+      .run();
+    db.insert(schema.follow)
+      .values({ followerActorUri: kim, followeeId: ada.id, status: 'accepted' })
+      .run();
+    db.insert(schema.remoteRecipe)
+      .values({
+        uri: 'https://cook.example/notes/1',
+        actorUri: sam,
+        url: 'https://cook.example/r/1',
+        title: 'Green mole',
+        description: 'Pumpkin seeds and tomatillos.',
+        tags: ['mexican'],
+        ingredients: ['100 g pumpkin seeds'],
+        steps: ['Toast the seeds.'],
+        publishedAt: new Date(),
+      })
+      .run();
+
+    const found = await json(
+      await get(app, '/api/remote/cooks?q=ortiz', ada.cookie),
+    );
+    expect(found).toEqual([
+      {
+        uri: sam,
+        name: 'Sam Ortiz',
+        handle: '@sam@cook.example',
+        url: null,
+        summary: null,
+        status: null,
+      },
+    ]);
+    const forBen = (await (
+      await get(app, '/api/remote/cooks?q=sam', ben.cookie)
+    ).json()) as Body[];
+    expect(forBen[0].status).toBe('accepted');
+    expect(
+      await json(await get(app, '/api/remote/cooks?q=kim', ada.cookie)),
+    ).toEqual([]);
+
+    const recipes = await json(
+      await get(app, '/api/remote/recipes?q=mole%20mexican', ada.cookie),
+    );
+    expect(recipes).toMatchObject([
+      {
+        title: 'Green mole',
+        owner: { id: sam, name: 'Sam Ortiz' },
+        remote: {
+          handle: '@sam@cook.example',
+          url: 'https://cook.example/r/1',
+        },
+      },
+    ]);
+    expect(
+      await json(await get(app, '/api/remote/recipes?q=tamales', ada.cookie)),
+    ).toEqual([]);
+  });
 });

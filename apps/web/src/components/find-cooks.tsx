@@ -2,7 +2,11 @@ import { type FormEvent, useDeferredValue, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { RemoteCook } from '@opencook/schemas';
 import { ApiError } from '../lib/api';
-import { useFollowRemote, useLookupCook } from '../lib/remote';
+import {
+  useFollowRemote,
+  useKnownRemoteCooks,
+  useLookupCook,
+} from '../lib/remote';
 import { useFindCooks, useFollow } from '../lib/social';
 import { FormError } from './auth-card';
 import { Button, buttonClass, cardClass, cx, Input } from '@opencook/ui';
@@ -25,6 +29,7 @@ export function FindCooks() {
   const remote = elsewhere(text);
   const query = useDeferredValue(remote ? '' : text);
   const here = useFindCooks(query);
+  const known = useKnownRemoteCooks(query);
   const lookup = useLookupCook();
 
   const onSubmit = (e: FormEvent) => {
@@ -66,28 +71,49 @@ export function FindCooks() {
           {lookup.data && <CookRow cook={lookup.data} />}
         </>
       ) : query ? (
-        here.data?.length ? (
-          <ul aria-label="Cooks here" className="divide-y divide-border">
-            {here.data.map((c) => (
-              <li key={c.id}>
-                <LocalCookRow
-                  cook={c}
-                  detail={[
-                    c.username && `@${c.username}`,
-                    recipeCount(c.publicRecipes),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : here.data ? (
-          <p className="text-sm text-muted">
-            No one here called “{query}”. Someone on another server? Type their
-            handle, like @name@their-server.
-          </p>
-        ) : null
+        <>
+          {!!here.data?.length && (
+            <ul aria-label="Cooks here" className="divide-y divide-border">
+              {here.data.map((c) => (
+                <li key={c.id}>
+                  <LocalCookRow
+                    cook={c}
+                    detail={[
+                      c.username && `@${c.username}`,
+                      recipeCount(c.publicRecipes),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {!!known.data?.length && (
+            <ul
+              aria-label="Cooks on other servers"
+              className={cx(
+                'divide-y divide-border',
+                !!here.data?.length && 'border-t border-border',
+              )}
+            >
+              {known.data.map((c) => (
+                <li key={c.uri}>
+                  <CookRow cook={c} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {here.data &&
+            known.data &&
+            !here.data.length &&
+            !known.data.length && (
+              <p className="text-sm text-muted">
+                No one here called “{query}”. Someone on another server? Type
+                their handle, like @name@their-server.
+              </p>
+            )}
+        </>
       ) : null}
     </section>
   );
@@ -97,12 +123,15 @@ const recipeCount = (n: number) =>
   `${n} public ${n === 1 ? 'recipe' : 'recipes'}`;
 
 /** A cook on this server, with a Follow button that works in place. */
-function LocalCookRow({
+export function LocalCookRow({
   cook,
   detail,
+  followLabel = 'Follow',
 }: {
   cook: { id: string; name: string; followedByMe: boolean };
   detail: string;
+  /** What the button says when you don't follow them yet. */
+  followLabel?: string;
 }) {
   const follow = useFollow(cook.id);
   // What was asked while it's on its way; then what the server says.
@@ -128,7 +157,7 @@ function LocalCookRow({
         disabled={follow.isPending}
         onClick={() => follow.mutate(!following)}
       >
-        {following ? 'Following' : 'Follow'}
+        {following ? 'Following' : followLabel}
       </Button>
     </div>
   );
