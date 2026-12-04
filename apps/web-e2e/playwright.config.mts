@@ -15,8 +15,8 @@ const baseURL = process.env['BASE_URL'] || `http://localhost:${port}`;
 // Each run starts from an empty database.
 const dataDir = mkdtempSync(join(tmpdir(), 'opencook-e2e-'));
 
-// The feature files (requirements, owned by people) and the steps that run
-// them (code, owned by whoever changes the screens). `bddgen` turns them
+// The feature files (requirements) and the steps that run
+// them (code). `bddgen` turns them
 // into Playwright tests in .features-gen. See features/README.md.
 const testDir = defineBddConfig({
   features: 'features/*.feature',

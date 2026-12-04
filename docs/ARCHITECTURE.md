@@ -193,10 +193,9 @@ See [MCP.md](MCP.md) for connecting an assistant.
 - Vitest everywhere; `*.spec.ts` next to the code.
 - API tests run `createApp` against an in-memory database (`apps/api/src/test-utils.ts`). The MCP tests connect the real MCP client to the app through `app.request`.
 - End to end (`apps/web-e2e`), with [playwright-bdd](https://vitalets.github.io/playwright-bdd/):
-  - **Requirements:** feature files in `features/`, one EARS rule per requirement with the scenarios that prove it. People own them; see `features/README.md`.
+  - **Requirements:** feature files in `features/`, one EARS rule per requirement with the scenarios that prove it. See `features/README.md`.
   - **Steps:** step definitions in `steps/`, code that finds things by role and label.
   - **Running:** `bddgen` turns both into Playwright tests, which run against the production bundle with a fresh `DATA_DIR` on port 3100 (or `E2E_PORT`). `0-first-run.feature` runs first and sets up the admin.
   - **Accounts:** every other scenario signs up a fresh cook through the API and seeds what it needs from there. The test server runs with `TRUST_PROXY=true`, and each sign-up comes from a made-up `X-Forwarded-For`, so the per-address sign-up limit doesn't slow the run.
   - **Accessibility:** `accessibility.feature` runs axe (WCAG 2.2 AA) on the main screens in light and dark.
-  - **Checks:** `nx run web-e2e:check` checks the rules' form, each scenario's source tag and `features.lock`.
-  - **The guard:** a Claude Code hook (`.claude/hooks/guard-features.mjs`) puts back any agent edit to an existing feature file or the lock.
+  - **Checks:** `nx run web-e2e:check` checks each rule's form and each scenario's source tag.
