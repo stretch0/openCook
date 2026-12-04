@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator';
 import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
+import { forRequest } from '../config.js';
 import { type AppEnv, type AuthedEnv, requireUser } from '../context.js';
 import {
   type AuthorizeParams,
@@ -63,19 +64,19 @@ async function formOf(c: Context): Promise<Record<string, string | undefined>> {
 export const wellKnownRoutes = new Hono<AppEnv>()
   .use('*', openCors)
   .get('/oauth-protected-resource', (c) =>
-    c.json(protectedResourceMetadata(c.get('config'))),
+    c.json(protectedResourceMetadata(forRequest(c.get('config'), c.req.url))),
   )
   .get('/oauth-protected-resource/mcp', (c) =>
-    c.json(protectedResourceMetadata(c.get('config'))),
+    c.json(protectedResourceMetadata(forRequest(c.get('config'), c.req.url))),
   )
   .get('/oauth-authorization-server', (c) =>
-    c.json(authorizationServerMetadata(c.get('config'))),
+    c.json(authorizationServerMetadata(forRequest(c.get('config'), c.req.url))),
   )
   .get('/oauth-authorization-server/mcp', (c) =>
-    c.json(authorizationServerMetadata(c.get('config'))),
+    c.json(authorizationServerMetadata(forRequest(c.get('config'), c.req.url))),
   )
   .get('/openid-configuration', (c) =>
-    c.json(authorizationServerMetadata(c.get('config'))),
+    c.json(authorizationServerMetadata(forRequest(c.get('config'), c.req.url))),
   );
 
 /** The OAuth endpoints apps call, under /oauth. */
@@ -105,7 +106,11 @@ export function oauthRoutes() {
         try {
           c.header('Cache-Control', 'no-store');
           return c.json(
-            exchangeToken(c.get('db'), c.get('config'), await formOf(c)),
+            exchangeToken(
+              c.get('db'),
+              forRequest(c.get('config'), c.req.url),
+              await formOf(c),
+            ),
           );
         } catch (e) {
           return oauthError(c, e);
@@ -136,7 +141,7 @@ export function consentRoutes(fetchImpl?: ClientFetcher) {
         ) as AuthorizeParams;
         const result = await validateAuthorization(
           c.get('db'),
-          c.get('config'),
+          forRequest(c.get('config'), c.req.url),
           params,
           fetchImpl,
         );
@@ -160,7 +165,7 @@ export function consentRoutes(fetchImpl?: ClientFetcher) {
         const { params, scopes } = c.req.valid('json');
         const result = await validateAuthorization(
           c.get('db'),
-          c.get('config'),
+          forRequest(c.get('config'), c.req.url),
           params,
           fetchImpl,
         );
@@ -171,7 +176,7 @@ export function consentRoutes(fetchImpl?: ClientFetcher) {
           return c.json({
             redirectTo: approveAuthorization(
               c.get('db'),
-              c.get('config'),
+              forRequest(c.get('config'), c.req.url),
               c.get('user').id,
               result.ok,
               scopes ?? result.ok.scopes,
@@ -186,7 +191,7 @@ export function consentRoutes(fetchImpl?: ClientFetcher) {
       .post('/deny', zValidator('json', consentSchema), async (c) => {
         const result = await validateAuthorization(
           c.get('db'),
-          c.get('config'),
+          forRequest(c.get('config'), c.req.url),
           c.req.valid('json').params,
           fetchImpl,
         );
@@ -194,7 +199,10 @@ export function consentRoutes(fetchImpl?: ClientFetcher) {
         if ('redirect' in result)
           return c.json({ redirectTo: result.redirect });
         return c.json({
-          redirectTo: denyAuthorization(c.get('config'), result.ok),
+          redirectTo: denyAuthorization(
+            forRequest(c.get('config'), c.req.url),
+            result.ok,
+          ),
         });
       })
       .get('/grants', (c) => c.json(listGrants(c.get('db'), c.get('user').id)))

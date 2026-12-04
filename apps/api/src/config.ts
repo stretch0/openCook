@@ -12,6 +12,12 @@ const envSchema = z.object({
   ORIGIN: z.url().default('http://localhost:3000'),
   /** Extra origins allowed to call the API, comma separated. */
   TRUSTED_ORIGINS: z.string().default(''),
+  /**
+   * Older addresses this server still answers on, comma separated, e.g. the
+   * Fly address after moving to your own domain. AI assistants connected
+   * through one keep working: sign-in for them names the address they used.
+   */
+  ORIGIN_ALIASES: z.string().default(''),
   /** WebAuthn relying party id. Defaults to the ORIGIN hostname. */
   RP_ID: z.string().optional(),
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
@@ -60,12 +66,23 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     );
   }
   const dataDir = resolve(e.DATA_DIR);
+  const aliases = e.ORIGIN_ALIASES.split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+    .map((o) => {
+      const url = z.url().safeParse(o);
+      if (!url.success) throw new Error(`ORIGIN_ALIASES: ${o} is not a URL`);
+      return new URL(url.data).origin;
+    });
   return {
     production,
     port: e.PORT,
     origin: e.ORIGIN,
+    /** ORIGIN first, then ORIGIN_ALIASES. */
+    origins: [e.ORIGIN, ...aliases],
     trustedOrigins: [
       e.ORIGIN,
+      ...aliases,
       // The Vite dev server, which proxies /api to this server.
       ...(production ? [] : ['http://localhost:4200']),
       ...e.TRUSTED_ORIGINS.split(',')
@@ -89,4 +106,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     pexelsApiKey: e.PEXELS_API_KEY || undefined,
     demo: e.DEMO_MODE,
   };
+}
+
+/**
+ * The config as seen by a request: with `origin` set to the alias the request
+ * came in on, if it came in on one. For OAuth, whose documents must name the
+ * address the AI app used (RFC 9728, RFC 8414).
+ */
+export function forRequest(config: Config, url: string): Config {
+  const host = new URL(url).host;
+  const alias = config.origins.find((o) => new URL(o).host === host);
+  return alias && alias !== config.origin
+    ? { ...config, origin: alias }
+    : config;
 }
