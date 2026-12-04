@@ -1,0 +1,153 @@
+---
+import '@fontsource-variable/fraunces';
+import '../styles/site.css';
+import { themes } from '@opencook/design-tokens';
+import socialPreview from '../../../../docs/images/social-preview.png';
+import { product } from '../content';
+
+interface Props {
+  /** The page's own title; " · openCook" is added except on the home page. */
+  title: string;
+  /** 140–160 characters: what the page answers. */
+  description: string;
+  /** Structured data (schema.org) for this page, beside the site-wide ones. */
+  jsonLd?: Record<string, unknown>[];
+  /** For a breadcrumb under the home page. */
+  crumb?: string;
+  /** Keep out of search results (the 404 page). */
+  noindex?: boolean;
+}
+
+const { title, description, jsonLd = [], crumb, noindex = false } = Astro.props;
+const site = Astro.site as URL;
+const canonical = new URL(Astro.url.pathname, site).href;
+const fullTitle = crumb ? `${title} · openCook` : title;
+const ogImage = new URL(socialPreview.src, site).href;
+
+// The app's own colours, from libs/design-tokens, light and dark.
+const vars = (theme: Record<string, string>) =>
+  Object.entries(theme)
+    .map(([role, value]) => `--oc-${role}:${value};`)
+    .join('');
+const themeCss = `:root{${vars(themes.light)}color-scheme:light dark}@media (prefers-color-scheme:dark){:root{${vars(themes.dark)}}}`;
+
+const website = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: product.name,
+  url: new URL('/', site).href,
+  description: product.summary,
+  inLanguage: 'en',
+};
+const breadcrumb = crumb && {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'openCook', item: new URL('/', site).href },
+    { '@type': 'ListItem', position: 2, name: crumb, item: canonical },
+  ],
+};
+const structured = [website, ...(breadcrumb ? [breadcrumb] : []), ...jsonLd];
+
+const nav = [
+  ['/features/', 'Features'],
+  ['/self-hosting/', 'Self-hosting'],
+  ['/ai-assistant/', 'AI assistant'],
+  ['/fediverse/', 'Fediverse'],
+  ['/faq/', 'FAQ'],
+] as const;
+const here = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="robots" content={noindex ? 'noindex' : 'index, follow, max-image-preview:large'} />
+    <meta name="theme-color" content={themes.light.bg} media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content={themes.dark.bg} media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <link rel="alternate" type="text/plain" title="openCook for language models" href="/llms.txt" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="openCook" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content={String(socialPreview.width)} />
+    <meta property="og:image:height" content={String(socialPreview.height)} />
+    <meta property="og:image:alt" content="openCook: a self-hosted recipe book for home cooks" />
+    <meta property="og:locale" content="en_GB" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <style is:inline set:html={themeCss}></style>
+    {
+      structured.map((data) => (
+        <script type="application/ld+json" is:inline set:html={JSON.stringify(data)} />
+      ))
+    }
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap header-row">
+        <a href="/" class="brand" aria-label="openCook home">
+          <img src="/favicon.svg" alt="" width="32" height="32" />
+          <span>openCook</span>
+        </a>
+        <nav aria-label="Main">
+          <ul>
+            {
+              nav.map(([href, label]) => (
+                <li>
+                  <a href={href} aria-current={here === href ? 'page' : undefined}>
+                    {label}
+                  </a>
+                </li>
+              ))
+            }
+            <li><a href={product.repo} rel="noopener">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap footer-grid">
+        <div>
+          <p class="brand-line"><strong>openCook</strong>: {product.tagline.toLowerCase()}.</p>
+          <p class="muted">
+            Free and open source under the{' '}
+            <a href={product.licenceUrl} rel="noopener">AGPL-3.0 licence</a>.
+          </p>
+        </div>
+        <nav aria-label="Footer">
+          <ul>
+            {nav.map(([href, label]) => <li><a href={href}>{label}</a></li>)}
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <ul>
+            <li><a href={product.demo} rel="noopener">Try the demo</a></li>
+            <li><a href={product.repo} rel="noopener">Source code</a></li>
+            <li><a href={product.issues} rel="noopener">Issues and ideas</a></li>
+            <li><a href="/llms.txt">llms.txt</a></li>
+          </ul>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

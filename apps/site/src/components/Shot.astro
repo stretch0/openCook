@@ -1,0 +1,44 @@
+---
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+  name: 'recipes' | 'recipe' | 'plan' | 'list';
+  alt: string;
+  /** Load straight away (above the fold) or when scrolled to. */
+  eager?: boolean;
+  /** CSS width the image is shown at, for picking a size. */
+  sizes?: string;
+}
+
+const { name, alt, eager = false, sizes = '(min-width: 900px) 260px, 45vw' } = Astro.props;
+// The README's screenshots, in light and dark.
+const all = import.meta.glob<{ default: ImageMetadata }>(
+  '../../../../docs/images/*-{light,dark}.png',
+  { eager: true },
+);
+const pick = (theme: 'light' | 'dark') => {
+  const key = Object.keys(all).find((k) => k.endsWith(`/${name}-${theme}.png`));
+  if (!key) throw new Error(`No screenshot ${name}-${theme}.png`);
+  return all[key].default;
+};
+const widths = [390, 780];
+const light = await getImage({ src: pick('light'), widths, format: 'webp' });
+const dark = await getImage({ src: pick('dark'), widths, format: 'webp' });
+const { width, height } = pick('light');
+---
+
+<picture class="shot">
+  <source media="(prefers-color-scheme: dark)" srcset={dark.srcSet.attribute} sizes={sizes} type="image/webp" />
+  <img
+    src={light.src}
+    srcset={light.srcSet.attribute}
+    sizes={sizes}
+    alt={alt}
+    width={width}
+    height={height}
+    loading={eager ? 'eager' : 'lazy'}
+    decoding="async"
+    fetchpriority={eager ? 'high' : undefined}
+  />
+</picture>

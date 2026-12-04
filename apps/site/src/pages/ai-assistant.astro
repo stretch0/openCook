@@ -1,0 +1,70 @@
+---
+import Base from '../layouts/Base.astro';
+import { assistant, product } from '../content';
+
+const howTo = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: 'Connect Claude, ChatGPT or any MCP client to openCook',
+  about: ['Model Context Protocol', 'Claude', 'ChatGPT', 'recipe manager'],
+  description:
+    'openCook is a self-hosted recipe manager with an MCP server: an AI assistant can save, search, scale and plan recipes, the shopping list and the meal plan, with only the permissions you allow.',
+};
+---
+
+<Base
+  title="Use Claude or ChatGPT with your recipes (MCP)"
+  crumb="AI assistant"
+  description="openCook has an MCP server: connect Claude, ChatGPT or any MCP client to save, find and scale recipes, plan meals and fill the shopping list. You choose the permissions."
+  jsonLd={[howTo]}
+>
+  <section>
+    <div class="narrow">
+      <p class="eyebrow">AI assistant</p>
+      <h1>Your recipes, with an AI assistant</h1>
+      <p class="lede">
+        openCook has a Model Context Protocol (MCP) server. Connect Claude, ChatGPT or any MCP client, and
+        just ask. It's optional: the server holds no AI keys and sends nothing anywhere on its own.
+      </p>
+      <h2>Things to ask</h2>
+      <ul class="ticks">{assistant.examples.map((e) => <li>“{e}”</li>)}</ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="connect">
+    <div class="narrow">
+      <h2 id="connect">Connecting</h2>
+      <p>In openCook, open <strong>Settings → AI assistants</strong>.</p>
+      <ul class="grid" style="grid-template-columns:1fr">
+        {
+          assistant.clients.map((c) => (
+            <li class="card">
+              <h3>{c.name}</h3>
+              <p>{c.how}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="can">
+    <div class="narrow">
+      <h2 id="can">What it can do, and what you allow</h2>
+      <table>
+        <thead><tr><th scope="col">Area</th><th scope="col">What the assistant can do, if you allow it</th></tr></thead>
+        <tbody>{assistant.permissions.map(([area, what]) => <tr><th scope="row">{area}</th><td>{what}</td></tr>)}</tbody>
+      </table>
+      <h2>Safe by design</h2>
+      <ul class="ticks">{assistant.security.map((s) => <li>{s}</li>)}</ul>
+      <p>
+        The <a href={assistant.docs} rel="noopener">MCP documentation</a> lists every tool, the permissions each needs, and
+        personal tokens for scripts.
+      </p>
+      <div class="actions">
+        <a class="button primary" href="/self-hosting/">Host your own openCook</a>
+        <a class="button" href={product.demo} rel="noopener">Try the demo</a>
+      </div>
+    </div>
+  </section>
+</Base>

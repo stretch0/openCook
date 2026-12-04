@@ -1,0 +1,29 @@
+---
+import Base from '../layouts/Base.astro';
+import { faqs } from '../content';
+import { faqPage } from '../structured';
+---
+
+<Base
+  title="openCook questions and answers"
+  crumb="FAQ"
+  description="Answers about openCook, the self-hosted recipe manager: cost, requirements, Raspberry Pi and Docker, importing from Paprika and Mealie, AI assistants, privacy, backups."
+  jsonLd={[faqPage()]}
+>
+  <section>
+    <div class="narrow faq">
+      <p class="eyebrow">FAQ</p>
+      <h1>Questions and answers</h1>
+      {
+        faqs.map((f) => (
+          <details open>
+            <summary>
+              <h2 style="display:inline;font-size:1.1rem;font-family:inherit">{f.q}</h2>
+            </summary>
+            <p>{f.a}</p>
+          </details>
+        ))
+      }
+    </div>
+  </section>
+</Base>
