@@ -166,11 +166,11 @@ function UsernameInput({
   host: string;
 }) {
   return (
-    <label className="flex flex-1 items-center gap-1 rounded-xl border border-border-strong bg-surface px-3 focus-within:border-focus">
+    <label className="flex min-w-0 flex-1 items-center gap-1 rounded-xl border border-border-strong bg-surface px-3 focus-within:border-focus">
       <span className="text-muted">@</span>
       <input
         aria-label="Fediverse username"
-        className="min-w-0 flex-1 bg-transparent py-2 outline-none"
+        className="w-0 min-w-16 flex-1 bg-transparent py-2 outline-none"
         value={value}
         onChange={(e) =>
           onChange(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))
@@ -180,7 +180,7 @@ function UsernameInput({
         autoCorrect="off"
         spellCheck={false}
       />
-      <span className="truncate text-sm text-muted">@{host}</span>
+      <span className="min-w-0 shrink truncate text-sm text-muted">@{host}</span>
     </label>
   );
 }
