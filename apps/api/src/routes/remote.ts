@@ -7,6 +7,7 @@ import {
   type Ingredient,
   type RemoteCook,
   type RemoteRecipe,
+  cookSearchQuerySchema,
   remoteCookRefSchema,
 } from '@opencook/schemas';
 import { type AuthedEnv, requireUser } from '../context.js';
@@ -18,6 +19,10 @@ import {
 } from '../federation/remote.js';
 import { notFound } from '../services/errors.js';
 import { createRecipe } from '../services/recipes.js';
+import {
+  searchKnownRemoteCooks,
+  searchRemoteRecipes,
+} from '../services/social.js';
 import { imageFetcher, viewerOf } from './viewer.js';
 
 type RemoteRecipeRow = typeof schema.remoteRecipe.$inferSelect;
@@ -139,6 +144,20 @@ export const remoteRoutes = (fed: OpenCookFederation) =>
         })),
       );
     })
+    // Search what this server knows of other servers: there's no shared
+    // search across the fediverse.
+    .get('/cooks', zValidator('query', cookSearchQuerySchema), (c) =>
+      c.json(
+        searchKnownRemoteCooks(
+          c.get('db'),
+          viewerOf(c),
+          c.req.valid('query').q,
+        ),
+      ),
+    )
+    .get('/recipes', zValidator('query', cookSearchQuerySchema), (c) =>
+      c.json(searchRemoteRecipes(c.get('db'), c.req.valid('query').q)),
+    )
     .get('/recipes/:id', (c) => {
       const { recipe, actor } = loadRemoteRecipe(
         c.get('db'),

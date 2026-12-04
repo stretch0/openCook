@@ -179,7 +179,7 @@ When(
   'I search Discover for {string}',
   async ({ page, world }, title: string) => {
     await page.goto('/discover');
-    await page.getByLabel('Search public recipes').fill(titled(world, title));
+    await page.getByLabel('Search recipes').fill(titled(world, title));
     await expect(
       page.getByRole('link', { name: titled(world, title) }),
     ).toBeVisible();
@@ -236,21 +236,30 @@ Then(
   },
 );
 
+/** Discover → Recipes, where new recipes from the cooks you follow come first. */
 async function feed(page: Page) {
   await page.goto('/discover');
-  await page.getByRole('tab', { name: 'Following' }).click();
-  await expect(page.getByRole('tab', { name: 'Following' })).toHaveAttribute(
+  await expect(page.getByRole('tab', { name: 'Recipes' })).toHaveAttribute(
     'aria-selected',
     'true',
   );
+  const section = feedSection(page);
+  await expect(section).toBeVisible();
+  await expect(section.getByText('Loading…')).toHaveCount(0);
+  return section;
 }
+
+const feedSection = (page: Page) =>
+  page.locator('section', {
+    has: page.getByRole('heading', { name: 'From cooks you follow' }),
+  });
 
 Then(
   'my Following feed has {string}',
   async ({ page, world }, title: string) => {
-    await feed(page);
+    const section = await feed(page);
     await expect(
-      page.getByRole('link', { name: titled(world, title) }),
+      section.getByRole('link', { name: titled(world, title) }),
     ).toBeVisible();
   },
 );
@@ -260,6 +269,7 @@ Then(
   async ({ page, world }, a: string, b: string) => {
     await feed(page);
     for (const t of [a, b]) {
+      // Not anywhere on the page: not from cooks you follow, nor new here.
       await expect(page.getByText(titled(world, t))).toHaveCount(0);
     }
   },
@@ -274,9 +284,10 @@ When('I unfollow {string}', async ({ page, world }, name: string) => {
 });
 
 Then('my Following feed is empty', async ({ page }) => {
-  await feed(page);
+  const section = await feed(page);
+  await expect(section.getByRole('listitem')).toHaveCount(0);
   await expect(
-    page.getByText('Nothing here yet.', { exact: false }),
+    section.getByText('Follow cooks to see their new recipes here'),
   ).toBeVisible();
 });
 
@@ -414,7 +425,7 @@ Given(
 Then(
   'I see {string} among the cooks I follow',
   async ({ page, world }, name: string) => {
-    await page.goto('/discover?tab=following');
+    await page.goto('/discover?tab=people');
     await expect(
       followed(page).getByRole('link', {
         name: new RegExp(world.others.get(name)?.name ?? name),
@@ -430,7 +441,7 @@ When(
   'I open {string} from the cooks I follow',
   async ({ page, world }, name: string) => {
     const full = world.others.get(name)?.name ?? name;
-    await page.goto('/discover?tab=following');
+    await page.goto('/discover?tab=people');
     await followed(page)
       .getByRole('link', { name: new RegExp(full) })
       .click();
@@ -468,8 +479,9 @@ Then(
 Then(
   'my Following feed says there are no recipes yet from the cooks I follow',
   async ({ page }) => {
+    const section = await feed(page);
     await expect(
-      page.getByText(/No recipes yet from the cooks you follow/),
+      section.getByText(/No recipes yet from the cooks you follow/),
     ).toBeVisible();
   },
 );
@@ -483,7 +495,7 @@ const runTag = (world: World) => {
 When(
   'I search for cooks called {string}',
   async ({ page, world }, q: string) => {
-    await page.goto('/discover?tab=following');
+    await page.goto('/discover?tab=people');
     await findCooks(page)
       .getByLabel('Name or handle')
       .fill(`${q} ${runTag(world)}`);
@@ -541,7 +553,7 @@ When(
 When(
   'I look up the cook {string} on another server',
   async ({ page }, ref: string) => {
-    await page.goto('/discover?tab=following');
+    await page.goto('/discover?tab=people');
     await elsewhere(page).getByLabel('Name or handle').fill(ref);
     await elsewhere(page).getByRole('button', { name: 'Find' }).click();
   },
@@ -574,7 +586,7 @@ Given(
 );
 
 When('I open the cooks I follow', async ({ page }) => {
-  await page.goto('/discover?tab=following');
+  await page.goto('/discover?tab=people');
 });
 
 Then(
@@ -582,13 +594,15 @@ Then(
   async ({ page }, shown: number, all: number) => {
     await expect(followed(page).getByRole('listitem')).toHaveCount(shown);
     await expect(
-      page.getByRole('link', { name: `See all ${all}` }),
+      page.getByRole('link', { name: `See all ${all} cooks you follow` }),
     ).toBeVisible();
   },
 );
 
 When('I see all the cooks I follow', async ({ page }) => {
-  await page.getByRole('link', { name: /^See all/ }).click();
+  await page
+    .getByRole('link', { name: /^See all \d+ cooks you follow$/ })
+    .click();
   await expect(page).toHaveURL(/\/following$/);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Cooks you follow' }),
@@ -607,3 +621,42 @@ Then(
     await expect(rows).toContainText(world.others.get(name)?.name ?? name);
   },
 );
+
+Given('{string} follows me', async ({ origin, world }, name: string) => {
+  const cook = world.others.get(name);
+  if (!cook || !world.me) throw new Error('Who?');
+  await api(
+    cook.context.request,
+    origin,
+    'PUT',
+    `/api/cooks/${world.me.id}/follow`,
+  );
+});
+
+When('I open the people I follow and who follow me', async ({ page }) => {
+  await page.goto('/discover?tab=people');
+});
+
+const followers = (page: Page) =>
+  page.getByRole('list', { name: 'Your followers' });
+
+Then(
+  'I see {string} among my followers',
+  async ({ page, world }, name: string) => {
+    await expect(
+      followers(page).getByRole('link', {
+        name: world.others.get(name)?.name ?? name,
+      }),
+    ).toBeVisible();
+  },
+);
+
+When('I follow {string} back', async ({ page, world }, name: string) => {
+  const full = world.others.get(name)?.name ?? name;
+  await followers(page)
+    .getByRole('button', { name: `Follow ${full}` })
+    .click();
+  await expect(
+    followers(page).getByRole('button', { name: `Unfollow ${full}` }),
+  ).toBeVisible();
+});

@@ -18,7 +18,7 @@ export function FollowingPage() {
   const shown = q.trim() ? all.filter((c) => matchesFilter(c, q)) : all;
   return (
     <>
-      <BackLink to="/discover?tab=following">Discover</BackLink>
+      <BackLink to="/discover?tab=people">People</BackLink>
       <h1 className="text-2xl font-semibold">Cooks you follow</h1>
       {here.isPending || elsewhere.isPending ? (
         <p className="text-muted">Loading…</p>
