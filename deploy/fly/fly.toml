@@ -14,7 +14,10 @@ primary_region = 'lhr'
 [env]
   # The address people use. Passkeys are tied to its hostname, so settle on
   # it before anyone adds one.
-  ORIGIN = 'https://opencook-andrew.fly.dev'
+  ORIGIN = 'https://recipes.stretch.codes'
+  # The address it had before, which Fly still serves. AI assistants connected
+  # through it keep working; passkeys and the fediverse use ORIGIN only.
+  ORIGIN_ALIASES = 'https://opencook-andrew.fly.dev'
   # Fly's proxy sets X-Forwarded-For, so the sign-in rate limit may trust it.
   TRUST_PROXY = 'true'
   # It's on the internet: people sign up with invites you make in the app.
