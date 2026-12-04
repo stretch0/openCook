@@ -11,7 +11,7 @@ Self-hosted recipe app: recipes that scale, cooking mode, an MCP server for AI a
 - Relative imports in Node/TS libs use `.js` extensions (`nodenext`).
 - Fetching anything a user gave us goes through `safeFetch` in `libs/recipe-import`.
 - E2E tests run against the production build; locally pass `CHROMIUM_PATH` if Playwright's bundled browser isn't installed.
-- Feature files in `apps/web-e2e/features/` are requirements, owned by people. You can add a new one to propose a requirement, and change step definitions (`apps/web-e2e/steps/`) freely. Never edit or delete an existing feature file or `features.lock`: a hook puts them back. If one looks wrong, tell the user, and don't work around the hook. See `apps/web-e2e/features/README.md`.
+- Feature files in `apps/web-e2e/features/` are the requirements: one EARS rule per requirement, with scenarios that prove it (see `apps/web-e2e/features/README.md`). When behaviour changes, update or add the feature file with the code, and say in the PR which requirements changed. Step definitions (`apps/web-e2e/steps/`) find things by role and label.
 
 # General Guidelines for working with Nx
 
