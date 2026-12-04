@@ -1,0 +1,128 @@
+---
+import Base from '../layouts/Base.astro';
+import Shot from '../components/Shot.astro';
+import { faqs, features, install, product, screenshots } from '../content';
+import { softwareApplication, sourceCode } from '../structured';
+
+const site = Astro.site as URL;
+const topFaqs = faqs.filter((f) =>
+  [
+    'What is openCook?',
+    'Is openCook free?',
+    'What do I need to self-host openCook?',
+    'Does openCook use AI or send my recipes to an AI company?',
+  ].includes(f.q),
+);
+---
+
+<Base
+  title="openCook: self-hosted recipe manager, meal planner and shopping list"
+  description="openCook is a free, open-source, self-hosted recipe app: recipes that scale, cooking mode, a shared shopping list, meal planning and an AI assistant, in one Docker image."
+  jsonLd={[softwareApplication(site), sourceCode(site)]}
+>
+  <section>
+    <div class="wrap hero">
+      <div>
+        <p class="eyebrow">Free, open source, self-hosted</p>
+        <h1>A recipe book for home cooks, on your own server</h1>
+        <p class="lede">
+          Keep your recipes in one place, scale them to however many people you're feeding, cook
+          from a screen that stays on, and share one shopping list and meal plan with your
+          household. Connect an AI assistant if you like.
+        </p>
+        <div class="actions">
+          <a class="button primary" href={product.demo} rel="noopener">Try the demo</a>
+          <a class="button" href="/self-hosting/">Install with Docker</a>
+          <a class="button" href={product.repo} rel="noopener">View on GitHub</a>
+        </div>
+        <p class="status">
+          <strong>Early development, in daily use.</strong> No tagged release yet. The demo signs
+          you in as Sam, who cooks for two, and resets every night.
+        </p>
+      </div>
+      <div class="hero-shots">
+        <Shot name="recipe" alt={screenshots[1].alt} eager sizes="(min-width: 900px) 250px, 45vw" />
+        <Shot name="list" alt={screenshots[3].alt} eager sizes="(min-width: 900px) 250px, 45vw" />
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="what">
+    <div class="wrap">
+      <h2 id="what">What openCook does</h2>
+      <p class="lede">{product.summary}</p>
+      <ul class="grid">
+        {
+          features.map((f) => (
+            <li class="card">
+              <h3>{f.title}</h3>
+              <p>{f.short}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <p style="margin-top:1.5rem"><a class="more" href="/features/">Every feature in detail →</a></p>
+    </div>
+  </section>
+
+  <section aria-labelledby="look">
+    <div class="wrap">
+      <h2 id="look">What it looks like</h2>
+      <p class="muted">On a phone, where you cook and shop. It installs as an app from the browser, in light and dark.</p>
+      <div class="shots">
+        {
+          screenshots.map((s) => (
+            <figure>
+              <Shot name={s.name} alt={s.alt} />
+              <figcaption>{s.caption}</figcaption>
+            </figure>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="host">
+    <div class="wrap">
+      <h2 id="host">Runs on your own server in minutes</h2>
+      <p class="lede">
+        One Docker image with SQLite built in: no separate database. A home server, a NAS, a
+        Raspberry Pi or a small Fly.io machine is plenty.
+      </p>
+      <pre><code>{install.steps[0].code}
+# set BETTER_AUTH_SECRET and ORIGIN in .env, then
+docker compose up -d</code></pre>
+      <p><a class="more" href="/self-hosting/">The full self-hosting guide: HTTPS, Fly.io, upgrades and backups →</a></p>
+    </div>
+  </section>
+
+  <section aria-labelledby="ai">
+    <div class="wrap">
+      <div class="callout">
+        <h2 id="ai">Just ask your AI assistant</h2>
+        <p>
+          openCook has an MCP server, so Claude, ChatGPT or any MCP client can save, find, scale and
+          plan for you: <em>“save this recipe”</em>, <em>“what can I make with chickpeas?”</em>,
+          <em>“plan dinners this week, then put what we need on the list”</em>. You choose what it may
+          do, and the server holds no AI keys.
+        </p>
+        <p style="margin:0"><a class="more" href="/ai-assistant/">How the AI assistant works →</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="questions">
+    <div class="narrow faq">
+      <h2 id="questions">Questions</h2>
+      {
+        topFaqs.map((f) => (
+          <details>
+            <summary>{f.q}</summary>
+            <p>{f.a}</p>
+          </details>
+        ))
+      }
+      <p><a class="more" href="/faq/">More questions and answers →</a></p>
+    </div>
+  </section>
+</Base>

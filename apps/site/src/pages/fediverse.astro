@@ -1,0 +1,47 @@
+---
+import Base from '../layouts/Base.astro';
+import { fediverse } from '../content';
+
+const article = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: 'openCook and the fediverse (ActivityPub)',
+  about: ['ActivityPub', 'Mastodon', 'fediverse', 'recipes'],
+  description:
+    'openCook speaks ActivityPub: follow cooks on other openCook servers, get their recipes in full, and let people on Mastodon follow your public recipes.',
+};
+---
+
+<Base
+  title="Recipes on the fediverse (ActivityPub, Mastodon)"
+  crumb="Fediverse"
+  description="openCook speaks ActivityPub: follow cooks on other openCook servers and get their recipes in full, and let people on Mastodon follow your public recipes."
+  jsonLd={[article]}
+>
+  <section>
+    <div class="narrow">
+      <p class="eyebrow">Fediverse</p>
+      <h1>Self-hosted, but not on your own</h1>
+      <p class="lede">
+        Every openCook is its own server, and they talk to each other, and to Mastodon, over ActivityPub. Follow
+        cooks wherever they host their recipes.
+      </p>
+      <ul class="grid" style="grid-template-columns:1fr">
+        {
+          fediverse.points.map((p) => (
+            <li class="card">
+              <h3>{p.title}</h3>
+              <p>{p.text}</p>
+            </li>
+          ))
+        }
+      </ul>
+      <h2 style="margin-top:2rem">On your own server, too</h2>
+      <p>
+        Without the fediverse, people on the same openCook can still find each other by name, follow each other
+        for a feed of new public recipes, and save each other's recipes into their own books.
+      </p>
+      <p class="muted">Coming next: likes and replies between servers.</p>
+    </div>
+  </section>
+</Base>
