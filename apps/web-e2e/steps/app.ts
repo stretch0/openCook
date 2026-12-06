@@ -70,6 +70,57 @@ Then(
   },
 );
 
+// Touch emulation: what phones report to `(hover: none) and (pointer: coarse)`.
+Given("I'm using a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 900 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', {
+    enabled: true,
+    maxTouchPoints: 5,
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text: string) => {
+          (window as { __copied?: string }).__copied = text;
+        },
+      },
+    });
+  });
+});
+
+Then(
+  "I'm told to add assistants on the web or a computer",
+  async ({ page }) => {
+    await expect(
+      assistants(page).getByText(/add connectors on the web or a computer/),
+    ).toBeVisible();
+    await expect(
+      assistants(page).getByRole('link', { name: 'Add to Claude' }),
+    ).toHaveCount(0);
+  },
+);
+
+Then(
+  "copying the link for Claude copies Claude's add-connector screen with the assistant address",
+  async ({ page, origin }) => {
+    await assistants(page)
+      .getByRole('button', { name: 'Copy link for Claude' })
+      .click();
+    await expect(
+      assistants(page).getByRole('button', { name: 'Link copied' }),
+    ).toBeVisible();
+    const copied = await page.evaluate(
+      () => (window as { __copied?: string }).__copied,
+    );
+    const link = new URL(copied as string);
+    expect(link.origin + link.pathname).toBe(
+      'https://claude.ai/customize/connectors',
+    );
+    expect(link.searchParams.get('connectorUrl')).toBe(`${origin}/mcp`);
+  },
+);
+
 Then("I'm told nothing is connected yet", async ({ page }) => {
   await expect(
     assistants(page).getByText('Nothing connected yet.'),

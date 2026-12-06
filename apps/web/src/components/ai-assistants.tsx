@@ -38,6 +38,18 @@ export function claudeInstallLink(name: string, url: string) {
  */
 export const CHATGPT_PLUGINS_URL = 'https://chatgpt.com/plugins';
 
+/**
+ * Phones and tablets: Claude's and ChatGPT's apps open their links, and the
+ * apps can't add a custom connector (only the web and desktop can). A link
+ * pasted into the browser's address bar stays in the browser.
+ */
+export function isTouchDevice() {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(hover: none) and (pointer: coarse)').matches
+  );
+}
+
 const grantSchema = z.object({
   id: z.string(),
   clientName: z.string(),
@@ -52,6 +64,8 @@ export function AiAssistants() {
   const { data: instance } = useInstance();
   const [copied, setCopied] = useState(false);
   const [toChatGpt, setToChatGpt] = useState(false);
+  const [claudeCopied, setClaudeCopied] = useState(false);
+  const [onPhone] = useState(isTouchDevice);
   const endpoint = `${useOrigin()}/mcp`;
 
   const grants = useQuery({
@@ -86,6 +100,15 @@ export function AiAssistants() {
     }
   };
   const name = instance?.name ?? 'openCook';
+  const claudeLink = claudeInstallLink(name, endpoint);
+  const copyClaudeLink = async () => {
+    try {
+      await navigator.clipboard.writeText(claudeLink);
+      setClaudeCopied(true);
+    } catch {
+      // Nothing to fall back to but a computer; the note says so.
+    }
+  };
 
   return (
     <section className={cx(cardClass(), 'space-y-3')}>
@@ -94,28 +117,53 @@ export function AiAssistants() {
         Let Claude or ChatGPT find and save recipes, plan meals and do the
         shopping list for you.
       </p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <a
-          className={cx(buttonClass({ variant: 'primary' }), 'text-center')}
-          href={claudeInstallLink(name, endpoint)}
-          target="_blank"
-          rel="noreferrer noopener"
-        >
-          Add to Claude
-        </a>
-        <a
-          className={cx(buttonClass({ variant: 'primary' }), 'text-center')}
-          href={CHATGPT_PLUGINS_URL}
-          target="_blank"
-          rel="noreferrer noopener"
-          onClick={() => {
-            void copy();
-            setToChatGpt(true);
-          }}
-        >
-          Add to ChatGPT
-        </a>
-      </div>
+      {onPhone ? (
+        <div className="space-y-2 rounded-xl bg-surface-muted p-3 text-sm">
+          <p>
+            Claude and ChatGPT add connectors on the web or a computer, not in
+            their phone apps. The easiest way is to open these settings on a
+            computer. Once added, it works in their phone apps too.
+          </p>
+          <p>
+            <b>Claude</b> from this phone: copy the link, paste it into your
+            browser's address bar, and sign in to Claude there.
+          </p>
+          <Button
+            variant="primary"
+            className="w-full"
+            onClick={() => void copyClaudeLink()}
+          >
+            {claudeCopied ? 'Link copied' : 'Copy link for Claude'}
+          </Button>
+          <p>
+            <b>ChatGPT</b>: on chatgpt.com in a browser, choose <b>+</b>, then{' '}
+            <b>Add custom MCP server</b>, and paste the address below.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <a
+            className={cx(buttonClass({ variant: 'primary' }), 'text-center')}
+            href={claudeLink}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            Add to Claude
+          </a>
+          <a
+            className={cx(buttonClass({ variant: 'primary' }), 'text-center')}
+            href={CHATGPT_PLUGINS_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+            onClick={() => {
+              void copy();
+              setToChatGpt(true);
+            }}
+          >
+            Add to ChatGPT
+          </a>
+        </div>
+      )}
       {toChatGpt && (
         <div role="status" className="rounded-xl bg-surface-muted p-3 text-sm">
           <p className="font-medium">

@@ -11,6 +11,14 @@ Feature: Connecting AI assistants
       And "Add to Claude" opens Claude's add-connector screen with that address
       And I'm told nothing is connected yet
 
+  Rule: WHERE the cook is on a phone, THE SYSTEM SHALL say assistants are added on the web, and copy a link to open there instead of in Claude's app
+    @baseline
+    Scenario: Adding Claude from a phone
+      Given I'm using a phone
+      When I open Settings
+      Then I'm told to add assistants on the web or a computer
+      And copying the link for Claude copies Claude's add-connector screen with the assistant address
+
   Rule: WHEN an assistant asks to connect, THE SYSTEM SHALL let the cook choose what it may do, and give it only that
     @baseline
     Scenario: Allowing all but changing the plan
