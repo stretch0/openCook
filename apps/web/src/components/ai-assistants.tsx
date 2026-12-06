@@ -27,9 +27,9 @@ const grantSchema = z.object({
 });
 
 /**
- * Connect Claude or ChatGPT: one address and where to paste it, and the apps
- * you've connected. Their phone apps can't add connectors, so there's no
- * button that would only work on a computer.
+ * Connect an assistant: one address to paste into any of them, and the apps
+ * you've connected. No per-app steps or buttons: their menus change, and
+ * their phone apps can't add connectors anyway.
  */
 export function AiAssistants() {
   const queryClient = useQueryClient();
@@ -70,7 +70,7 @@ export function AiAssistants() {
     <section className={cx(cardClass(), 'space-y-3')}>
       <h2 className="font-semibold">AI assistants</h2>
       <p className="text-sm text-muted">
-        Let Claude or ChatGPT find and save recipes, plan meals and do the
+        Let your AI assistant find and save recipes, plan meals and do the
         shopping list for you.
       </p>
       <div className="flex items-center gap-2 rounded-xl bg-accent-soft p-2 pl-3">
@@ -81,18 +81,10 @@ export function AiAssistants() {
           {copied ? 'Copied' : 'Copy'}
         </Button>
       </div>
-      <p className="text-sm">
-        Add this address as a custom connector in Claude or ChatGPT, on their
-        website (their phone apps can't add one):
+      <p className="text-sm text-muted">
+        Add it as a connector in your assistant’s settings. Do this on its
+        website: most phone apps can’t.
       </p>
-      <ul className="list-disc space-y-1 pl-5 text-sm">
-        <li>
-          <b>Claude:</b> Settings → Connectors → Add custom connector
-        </li>
-        <li>
-          <b>ChatGPT:</b> Plugins → + → Add custom MCP server
-        </li>
-      </ul>
 
       <div>
         <h3 className="oc-label">Connected</h3>

@@ -2,13 +2,9 @@
 
 openCook has an [MCP](https://modelcontextprotocol.io) server, so an AI assistant can find, save and change your recipes for you: "save this recipe", "what can I make with chickpeas?", "scale the dal for 6 and read me the method".
 
-## Connect Claude or ChatGPT
+## Connect an assistant
 
-In openCook, open **Settings → AI assistants** and copy the address (`https://<your openCook>/mcp`). Then, on the assistant's website (their phone apps can't add connectors, but once it's added it works in them too):
-
-- **Claude**: Settings → Connectors → **Add custom connector**. Name it openCook, paste the address, then Connect.
-- **ChatGPT**: Plugins → **+ → Add custom MCP server**. Name it, paste the address, create it and sign in. ChatGPT needs a plan that allows custom MCP servers (in a workspace, an admin may have to allow them).
-- **Anything else** that takes MCP connectors: add a custom connector with the address.
+In openCook, open **Settings → AI assistants** and copy the address (`https://<your openCook>/mcp`). In your assistant (Claude, ChatGPT, or any other that takes MCP connectors), add a custom connector with that address. Most only let you add one on their website, not in their phone app; once it's added, it works in the app too. ChatGPT needs a plan that allows custom MCP servers.
 
 The app then sends you to openCook: sign in if you need to, check what it's asking for (untick anything you don't want it to do), and press **Allow**. You're sent back, connected.
 

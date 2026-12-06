@@ -57,17 +57,10 @@ Then(
   },
 );
 
-Then("I'm told where to add it in Claude and ChatGPT", async ({ page }) => {
+Then("I'm told how to add it to an assistant", async ({ page }) => {
   const section = assistants(page);
-  await expect(section.getByText(/phone apps can't add one/)).toBeVisible();
-  await expect(
-    section.getByText('Settings → Connectors → Add custom connector'),
-  ).toBeVisible();
-  await expect(
-    section.getByText('Plugins → + → Add custom MCP server'),
-  ).toBeVisible();
-  // One way to do it: no buttons that open an app.
-  await expect(section.getByRole('link')).toHaveCount(0);
+  await expect(section.getByText(/connector/)).toBeVisible();
+  await expect(section.getByText(/website/)).toBeVisible();
 });
 
 // Touch emulation: what phones report to `(hover: none) and (pointer: coarse)`.
