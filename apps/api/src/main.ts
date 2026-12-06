@@ -6,6 +6,7 @@ import { resetDemo, scheduleDemoReset } from './demo/reset.js';
 import { loadConfig } from './config.js';
 import { seedCatalogue } from './services/items.js';
 import { tidyIngredients } from './services/tidy.js';
+import { TimerBell } from './services/timers.js';
 import { version } from './version.js';
 
 const config = loadConfig();
@@ -35,7 +36,10 @@ if (config.demo) {
 }
 
 const auth = createAuth(db, config);
-const app = createApp({ db, auth, config });
+// Timers started before a restart still ring (late, if they're overdue).
+const timers = new TimerBell(db, config);
+timers.wake();
+const app = createApp({ db, auth, config, timers });
 
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(
@@ -46,6 +50,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
     stopDemo?.();
+    timers.stop();
     server.close();
     db.$client.close();
     process.exit(0);

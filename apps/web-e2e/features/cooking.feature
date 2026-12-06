@@ -36,3 +36,15 @@ Feature: Cooking from a recipe
     Scenario: Starting a step's timer
       When I start the "20 minutes" timer
       Then a timer for step 2 is running
+
+  Rule: WHILE a timer runs, THE SYSTEM SHALL offer to ring it by notification, so it's heard with the screen locked
+    @baseline
+    Scenario: Offering to ring when locked
+      When I start the "20 minutes" timer
+      Then I'm offered to have it ring when the screen is locked
+
+  Rule: WHERE the cook is on an Android phone, THE SYSTEM SHALL also offer to set a step's timer on the phone's clock
+    @baseline
+    Scenario: A step's timer on the phone's clock
+      Given I'm on an Android phone
+      Then step 2 offers a 20 minute timer on the phone's clock, named after the recipe

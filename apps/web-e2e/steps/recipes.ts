@@ -147,6 +147,42 @@ When('I start the {string} timer', async ({ page }, time: string) => {
   await page.getByRole('button', { name: `Start ${time} timer` }).click();
 });
 
+Then(
+  "I'm offered to have it ring when the screen is locked",
+  async ({ page }) => {
+    await expect(
+      page.getByRole('button', { name: 'Ring when locked' }),
+    ).toBeVisible();
+  },
+);
+
+Given("I'm on an Android phone", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', {
+      get: () =>
+        'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+    });
+  });
+  await page.reload();
+});
+
+Then(
+  "step {int} offers a {int} minute timer on the phone's clock, named after the recipe",
+  async ({ page, world }, n: number, minutes: number) => {
+    const link = page
+      .getByRole('listitem')
+      .filter({ has: page.getByText(/simmer/i) })
+      .getByRole('link', { name: 'On phone clock' });
+    const href = (await link.getAttribute('href')) as string;
+    expect(href).toContain('action=android.intent.action.SET_TIMER');
+    expect(href).toContain(`LENGTH=${minutes * 60};`);
+    const title = [...world.recipes.keys()].at(-1) as string;
+    expect(href).toContain(
+      `MESSAGE=${encodeURIComponent(`${title}, step ${n}`)};`,
+    );
+  },
+);
+
 Then('a timer for step {int} is running', async ({ page }, n: number) => {
   await expect(
     page.getByRole('button', { name: new RegExp(`Step ${n} timer`) }),
