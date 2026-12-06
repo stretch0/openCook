@@ -465,6 +465,8 @@ export async function seedDemo(app: App, origin: string, now = new Date()) {
   const create = async (cookie: string, r: Recipe) =>
     call<{ id: string; title: string }>(cookie, 'POST', '/api/recipes', {
       ...r,
+      // The demo's recipes are private unless marked, whatever the default.
+      visibility: r.visibility ?? 'private',
       ingredients: ingredients(r.ingredients),
       steps: steps(r.steps),
     });

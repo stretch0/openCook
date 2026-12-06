@@ -177,6 +177,7 @@ describe('federation', () => {
     const recipe = await json(
       await send(app, cookie, 'POST', '/api/recipes', {
         title: 'Weeknight dal',
+        visibility: 'private',
         description: 'Quick & cosy.',
         tags: ['vegan', 'one-pot'],
         ingredients: ['200 g red lentils'],

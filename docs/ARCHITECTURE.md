@@ -109,7 +109,8 @@ Matching (`matchItem`, `resolveItems`) looks for an exact key or alias, househol
 
 ## Visibility, notes and copies
 
-- Recipes are `private` (default; the owner and their household), `unlisted` (anyone signed in here with the link) or `public` (listed in Discover). Only the owner can change one.
+- Recipes are `private` (the owner and their household), `unlisted` (anyone signed in here with the link) or `public` (listed in Discover). Only the owner can change one.
+- A recipe the cook writes, imports from a link or adds through MCP starts at their `user.new_recipe_visibility` (Settings → Profile → "Who can see new recipes", `public` by default) when the request doesn't name one. `recipeInputSchema.visibility` is optional: left out on create it means that setting, and on update it keeps the current value. Copies of other cooks' recipes (`forkRecipe`, remote copies) and recipes from an export or another app's file (`services/transfer.ts`) start `private` whatever the setting.
 - `recipe_note` is one private note per person per recipe, including other people's recipes.
 - `cook_log` records each time someone cooked a recipe; it feeds "last cooked".
 - Forking copies a recipe with `forked_from_id` and an `origin` (author, instance, revision), so copies keep their provenance, including, later, across instances.

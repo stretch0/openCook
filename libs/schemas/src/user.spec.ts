@@ -22,7 +22,8 @@ describe('recipe and token schemas', () => {
       steps: ['Simmer.'],
     });
     expect(r.servings).toBe(4);
-    expect(r.visibility).toBe('private');
+    // Left to the owner's setting when it's created.
+    expect(r.visibility).toBeUndefined();
   });
 
   it('only knows real token scopes', () => {

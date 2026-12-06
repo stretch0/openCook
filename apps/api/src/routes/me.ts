@@ -15,6 +15,7 @@ function toMe(u: typeof schema.user.$inferSelect): Me {
     timezone: u.timezone,
     bio: u.bio,
     findable: u.findable,
+    newRecipeVisibility: u.newRecipeVisibility,
   };
 }
 

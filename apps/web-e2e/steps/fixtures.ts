@@ -111,7 +111,8 @@ export async function createRecipe(
     origin,
     'POST',
     '/api/recipes',
-    { servings: 4, ...recipe },
+    // A cook's own test recipe: private unless a scenario says otherwise.
+    { servings: 4, visibility: 'private', ...recipe },
   );
   return created;
 }

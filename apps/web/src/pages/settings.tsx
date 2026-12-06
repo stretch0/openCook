@@ -46,6 +46,9 @@ export function SettingsPage() {
       units: form.get('units') as UpdateMe['units'],
       timezone: String(form.get('timezone')),
       findable: form.get('findable') === 'on',
+      newRecipeVisibility: form.get(
+        'newRecipeVisibility',
+      ) as UpdateMe['newRecipeVisibility'],
     });
   };
 
@@ -112,6 +115,22 @@ export function SettingsPage() {
         >
           Let people here find me
         </Switch>
+        <div>
+          <Label htmlFor="newRecipeVisibility">Who can see new recipes</Label>
+          <Select
+            id="newRecipeVisibility"
+            name="newRecipeVisibility"
+            defaultValue={me.newRecipeVisibility}
+          >
+            <option value="public">Anyone, and listed in Discover</option>
+            <option value="unlisted">Anyone with the link</option>
+            <option value="private">Only me</option>
+          </Select>
+          <p className="mt-1 text-sm text-muted">
+            For recipes you write, import or add from an AI assistant. You can
+            change each one. Recipes you save from other cooks stay private.
+          </p>
+        </div>
         <div>
           <Label htmlFor="units">Show amounts in</Label>
           <Select id="units" name="units" defaultValue={me.units}>
