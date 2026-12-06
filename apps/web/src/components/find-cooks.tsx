@@ -2,6 +2,7 @@ import { type FormEvent, useDeferredValue, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { RemoteCook } from '@opencook/schemas';
 import { ApiError } from '../lib/api';
+import { useOrigin } from '../lib/queries';
 import {
   useFollowRemote,
   useKnownRemoteCooks,
@@ -12,10 +13,10 @@ import { FormError } from './auth-card';
 import { Button, buttonClass, cardClass, cx, Input } from '@opencook/ui';
 
 /** A handle or URL for someone on another server, not this one. */
-function elsewhere(ref: string) {
+function elsewhere(ref: string, host: string) {
   if (/^https?:\/\//i.test(ref)) return true;
   const handle = ref.match(/^@?[^@\s]+@([^@\s]+)$/);
-  return !!handle && handle[1].toLowerCase() !== window.location.host;
+  return !!handle && handle[1].toLowerCase() !== host;
 }
 
 /**
@@ -26,7 +27,7 @@ function elsewhere(ref: string) {
 export function FindCooks() {
   const [ref, setRef] = useState('');
   const text = ref.trim();
-  const remote = elsewhere(text);
+  const remote = elsewhere(text, new URL(useOrigin()).host);
   const query = useDeferredValue(remote ? '' : text);
   const here = useFindCooks(query);
   const known = useKnownRemoteCooks(query);

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { type TokenScope, apiTokenSchema } from '@opencook/schemas';
 import { api } from '../lib/api';
 import { formatAgo } from '../lib/format';
-import { useInstance } from '../lib/queries';
+import { useInstance, useOrigin } from '../lib/queries';
 import { Button, buttonClass, cardClass, cx } from '@opencook/ui';
 
 export const SCOPE_LABELS: Record<TokenScope, string> = {
@@ -52,7 +52,7 @@ export function AiAssistants() {
   const { data: instance } = useInstance();
   const [copied, setCopied] = useState(false);
   const [toChatGpt, setToChatGpt] = useState(false);
-  const endpoint = `${window.location.origin}/mcp`;
+  const endpoint = `${useOrigin()}/mcp`;
 
   const grants = useQuery({
     queryKey: ['grants'],

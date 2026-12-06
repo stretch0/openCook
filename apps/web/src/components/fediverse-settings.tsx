@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { fediverseSettingsSchema } from '@opencook/schemas';
 import { api } from '../lib/api';
+import { useOrigin } from '../lib/queries';
 import { FormError } from './auth-card';
 import { Button, buttonClass, cardClass, cx, useConfirm } from '@opencook/ui';
 
@@ -19,6 +20,7 @@ export function FediverseSettings() {
   // What's typed, once something is; until then, their name or a suggestion.
   const [typed, setUsername] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const host = new URL(useOrigin()).host;
 
   const save = useMutation({
     mutationFn: (body: { enabled: boolean; username?: string }) =>
@@ -31,7 +33,6 @@ export function FediverseSettings() {
 
   if (!data) return null;
   const username = typed ?? data.username ?? data.suggestedUsername;
-  const host = window.location.host;
   // Once people elsewhere follow the name, it stays.
   const locked = data.enabled && data.followers > 0;
 
@@ -180,7 +181,9 @@ function UsernameInput({
         autoCorrect="off"
         spellCheck={false}
       />
-      <span className="min-w-0 shrink truncate text-sm text-muted">@{host}</span>
+      <span className="min-w-0 shrink truncate text-sm text-muted">
+        @{host}
+      </span>
     </label>
   );
 }

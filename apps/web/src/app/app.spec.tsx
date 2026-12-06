@@ -33,6 +33,7 @@ describe('App', () => {
               passwordLogin: true,
               contact: null,
               needsSetup: true,
+              origin: 'http://localhost',
               photoSearch: false,
               demo: null,
             })
