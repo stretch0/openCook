@@ -120,30 +120,28 @@ export function AiAssistants() {
       {onPhone ? (
         <div className="space-y-2 rounded-xl bg-surface-muted p-3 text-sm">
           <p>
-            Claude and ChatGPT add connectors on the web or a computer, not in
-            their phone apps. The easiest way is to open these settings on a
-            computer. Once added, it works in their phone apps too.
+            Their phone apps can't add connectors. Add it on the web; it then
+            works in the apps too.
           </p>
           <p>
-            <b>Claude</b> from this phone: copy the link, paste it into your
-            browser's address bar, and sign in to Claude there.
+            <b>Claude:</b> paste this link into your browser.
           </p>
           <Button
-            variant="primary"
+            variant="secondary"
             className="w-full"
             onClick={() => void copyClaudeLink()}
           >
             {claudeCopied ? 'Link copied' : 'Copy link for Claude'}
           </Button>
           <p>
-            <b>ChatGPT</b>: on chatgpt.com in a browser, choose <b>+</b>, then{' '}
-            <b>Add custom MCP server</b>, and paste the address below.
+            <b>ChatGPT:</b> on chatgpt.com, <b>+</b> →{' '}
+            <b>Add custom MCP server</b>, then paste the address below.
           </p>
         </div>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           <a
-            className={cx(buttonClass({ variant: 'primary' }), 'text-center')}
+            className={cx(buttonClass({ variant: 'secondary' }), 'text-center')}
             href={claudeLink}
             target="_blank"
             rel="noreferrer noopener"
@@ -151,7 +149,7 @@ export function AiAssistants() {
             Add to Claude
           </a>
           <a
-            className={cx(buttonClass({ variant: 'primary' }), 'text-center')}
+            className={cx(buttonClass({ variant: 'secondary' }), 'text-center')}
             href={CHATGPT_PLUGINS_URL}
             target="_blank"
             rel="noreferrer noopener"
@@ -166,19 +164,10 @@ export function AiAssistants() {
       )}
       {toChatGpt && (
         <div role="status" className="rounded-xl bg-surface-muted p-3 text-sm">
-          <p className="font-medium">
-            {copied ? 'Address copied.' : 'Copy the address below.'} Then in
-            ChatGPT:
+          <p>
+            {copied ? 'Address copied. ' : ''}In ChatGPT: <b>+</b> →{' '}
+            <b>Add custom MCP server</b>, name it {name}, paste the address.
           </p>
-          <ol className="mt-1 list-decimal space-y-0.5 pl-5">
-            <li>
-              Choose <b>+</b>, then <b>Add custom MCP server</b>.
-            </li>
-            <li>Name it {name} and paste the address.</li>
-            <li>
-              Create it, then sign in to openCook and choose what it may do.
-            </li>
-          </ol>
         </div>
       )}
       <div className="flex items-center gap-2 rounded-xl bg-accent-soft p-2 pl-3">
@@ -190,9 +179,8 @@ export function AiAssistants() {
         </Button>
       </div>
       <p className="text-sm text-muted">
-        For other assistants, or if a button doesn't open: add a custom
-        connector and paste this address. You'll sign in to openCook and choose
-        what it may do. ChatGPT needs a plan that allows custom MCP servers.
+        Other assistants: add a custom connector with this address. ChatGPT
+        needs a plan that allows custom MCP servers.
       </p>
 
       <div>

@@ -93,7 +93,7 @@ Then(
   "I'm told to add assistants on the web or a computer",
   async ({ page }) => {
     await expect(
-      assistants(page).getByText(/add connectors on the web or a computer/),
+      assistants(page).getByText(/phone apps can't add connectors/),
     ).toBeVisible();
     await expect(
       assistants(page).getByRole('link', { name: 'Add to Claude' }),
