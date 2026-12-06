@@ -175,6 +175,11 @@ describe('ORIGIN_ALIASES', () => {
     expect(await res.json()).toMatchObject({ error: 'invalid_target' });
   });
 
+  it('tells the app at the old address to share links at ORIGIN', async () => {
+    const { app } = setup(env);
+    expect(await getJson(app, `${old}/api/instance`)).toMatchObject({ origin });
+  });
+
   it('answers as ORIGIN when there are no aliases', async () => {
     const { app } = setup({ ORIGIN: origin });
     expect(

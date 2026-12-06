@@ -3,7 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { z } from 'zod';
 import { type CreateInvite, inviteSchema } from '@opencook/schemas';
 import { api } from '../lib/api';
-import { useInstance } from '../lib/queries';
+import { useInstance, useOrigin } from '../lib/queries';
 import { Button, cardClass, cx, Input } from '@opencook/ui';
 
 export function AdminPage() {
@@ -80,7 +80,7 @@ function InviteRow({
   onDelete: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const link = `${window.location.origin}/register?invite=${invite.code}`;
+  const link = `${useOrigin()}/register?invite=${invite.code}`;
   const copy = async () => {
     await navigator.clipboard.writeText(link);
     setCopied(true);

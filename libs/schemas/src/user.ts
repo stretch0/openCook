@@ -38,6 +38,11 @@ export const instanceInfoSchema = z.object({
   contact: z.string().nullable(),
   /** True until the first account has been created. */
   needsSetup: z.boolean(),
+  /**
+   * The address people should use (ORIGIN), for links to share. The app may
+   * be open at an older address the server still answers on.
+   */
+  origin: z.string(),
   /** Whether this server can search a photo library for recipe pictures. */
   photoSearch: z.boolean(),
   /** On a public demo, the login everyone shares; null otherwise. */

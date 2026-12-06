@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import type { HouseholdInvite } from '@opencook/schemas';
-import { useMe } from '../lib/queries';
+import { useMe, useOrigin } from '../lib/queries';
 import {
   createHouseholdInvite,
   useHousehold,
@@ -16,6 +16,7 @@ export function HouseholdSettings() {
   const [confirm, confirming] = useConfirm();
   const { data: me } = useMe();
   const household = useHousehold();
+  const origin = useOrigin();
   const rename = useRenameHousehold();
   const leave = useHouseholdChange();
   const [invite, setInvite] = useState<HouseholdInvite | null>(null);
@@ -23,7 +24,7 @@ export function HouseholdSettings() {
 
   if (!household.data) return null;
   const h = household.data;
-  const link = invite ? `${window.location.origin}/join/${invite.code}` : null;
+  const link = invite ? `${origin}/join/${invite.code}` : null;
 
   const onRename = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
