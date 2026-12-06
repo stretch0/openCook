@@ -36,8 +36,9 @@ primary_region = 'lhr'
 [http_service]
   internal_port = 3000
   force_https = true
-  # Nothing runs in the background yet, so the machine can sleep when idle
-  # and wakes on the next request (from the app or an AI assistant).
+  # The machine sleeps when idle and wakes on the next request (from the app
+  # or an AI assistant). While a kitchen timer waits to ring, the server keeps
+  # a request open to itself so it stays up (see docs/ARCHITECTURE.md).
   auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0

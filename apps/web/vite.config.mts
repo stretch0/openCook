@@ -51,6 +51,8 @@ export default defineConfig(() => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html}'],
+        // Timer notifications: show them, and open the recipe when tapped.
+        importScripts: ['push-sw.js'],
         navigateFallback: '/index.html',
         // Server routes, not pages: the API, MCP, OAuth and discovery.
         navigateFallbackDenylist: [

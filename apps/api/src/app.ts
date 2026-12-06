@@ -45,6 +45,8 @@ import { meRoutes } from './routes/me.js';
 import { recipeRoutes } from './routes/recipes.js';
 import { sectionRoutes, shopRoutes } from './routes/shops.js';
 import { tokenRoutes } from './routes/tokens.js';
+import { awakeRoute, pushRoutes, timerRoutes } from './routes/timers.js';
+import { TimerBell } from './services/timers.js';
 import { transferRoutes } from './routes/transfer.js';
 
 export function createApp({
@@ -54,6 +56,7 @@ export function createApp({
   clientFetch,
   photoFetch,
   federation: federationOptions = {},
+  timers = new TimerBell(db, config),
 }: {
   db: Db;
   auth: Auth;
@@ -69,6 +72,8 @@ export function createApp({
   federation?: Partial<Omit<FederationOptions, 'kv' | 'queue'>> & {
     queue?: false;
   };
+  /** Rings kitchen timers by notification. */
+  timers?: TimerBell;
 }) {
   const app = new Hono<AppEnv>();
   const indexHtml = config.webDir ? readIndexHtml(config.webDir) : undefined;
@@ -149,6 +154,9 @@ export function createApp({
   app.route('/api/plan', planRoutes);
   app.route('/api/pantry', pantryRoutes);
   app.route('/api/tokens', tokenRoutes);
+  app.route('/api/push', pushRoutes);
+  app.route('/api/timers/awake', awakeRoute(timers));
+  app.route('/api/timers', timerRoutes(timers));
   app.route('/api/transfer', transferRoutes);
   app.route('/api/images', imageRoutes);
   app.route('/api/photos', photoRoutes(photoFetch));

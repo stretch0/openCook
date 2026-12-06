@@ -51,6 +51,12 @@ const envSchema = z.object({
    * an instance with real data. See docs/DEMO.md.
    */
   DEMO_MODE: bool.default(false),
+  /**
+   * Set by Fly.io. While a kitchen timer is running, the server keeps a
+   * request open to itself through Fly's proxy, so the machine isn't stopped
+   * for being idle before the timer's notification goes out.
+   */
+  FLY_APP_NAME: z.string().optional(),
 });
 
 export type Config = ReturnType<typeof loadConfig>;
@@ -105,6 +111,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     allowPrivateImports: e.ALLOW_PRIVATE_IMPORTS,
     pexelsApiKey: e.PEXELS_API_KEY || undefined,
     demo: e.DEMO_MODE,
+    /** Where to hold a request open to stay awake for timers; see FLY_APP_NAME. */
+    keepAwakeOrigin: e.FLY_APP_NAME
+      ? `https://${e.FLY_APP_NAME}.fly.dev`
+      : undefined,
   };
 }
 

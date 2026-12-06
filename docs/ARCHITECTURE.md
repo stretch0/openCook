@@ -123,6 +123,16 @@ Recipes without a photo show a drawing chosen by `recipeKind` (in `libs/domain`)
 
 With `PEXELS_API_KEY` set, `GET /api/photos/search` searches [Pexels](https://www.pexels.com/api/) and `POST /api/photos/use` takes a photo id, looks the photo up again (so the browser can't hand us an arbitrary link), downloads it from `images.pexels.com` only, and stores it like an upload with the photographer's name and links, which are shown under it. Pexels' licence allows keeping a copy, so photos keep working offline. (Unsplash was considered, but its API terms require loading photos from its servers.) `PUT /api/recipes/:id/image` changes just a recipe's photo.
 
+## Kitchen timers
+
+Cooking mode's timers run in the page: they count down, vibrate and beep. A page can't start the phone's own Clock timer, and phones pause a page once the screen locks, so a timer started there is also rung by the server:
+
+- **Notifications.** "Ring when locked" asks for notification permission and subscribes the browser with the Push API (`apps/web/src/lib/push.ts`). The server signs pushes with VAPID keys it makes once and keeps in `server_key`; subscriptions are in `push_subscription`, and only browser push services (Google, Apple, Mozilla, Microsoft) are accepted as endpoints, since the server posts to them.
+- **Timers.** With notifications on, starting a timer also posts it to `POST /api/timers`; dismissing it deletes it. `TimerBell` (`apps/api/src/services/timers.ts`) checks every second while any `kitchen_timer` is waiting, sends each due one to all the cook's devices, and forgets devices the push service says are gone. Timers waiting at a restart are picked up on start, late if they're overdue.
+- **The service worker** loads `apps/web/public/push-sw.js` (Workbox `importScripts`): it shows the notification (silent if the page is on screen, since it beeps itself) and opens the recipe when tapped.
+- **Fly.** A Fly machine with no open requests is stopped when idle. While a timer waits, the server holds a request open to itself through Fly's proxy (`/api/timers/awake`, with a key only it knows), so it's still running when the timer ends. It does this only when `FLY_APP_NAME` is set, which Fly does.
+- **Android's clock.** On Android, each step timer also has **On phone clock**: an `intent:` link asking the Clock app for a timer (`AlarmClock.ACTION_SET_TIMER`). It's experimental: browsers may not open it.
+
 ## Collections
 
 `collection` (owner, name) and `collection_recipe` (collection, recipe, position) hold a person's named groups of recipes. Collections are personal, like tags and notes, so they move with their owner between households; names are unique per person, ignoring case. A collection can hold any recipe its owner can open; recipes that stop being visible (say after leaving a household) are hidden on read, not removed. Deleting a recipe removes it from every collection, and deleting a collection never deletes recipes. `reorder` in `libs/domain` applies a new order, keeping ids it doesn't mention after the ones it does. The cover is the first recipe with a photo (`coverRecipe`), else the first recipe's drawing.

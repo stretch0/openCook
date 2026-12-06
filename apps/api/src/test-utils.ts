@@ -7,6 +7,7 @@ import { createApp } from './app.js';
 import { createAuth } from './auth.js';
 import { type Config, loadConfig } from './config.js';
 import { seedCatalogue } from './services/items.js';
+import { type SendPush, TimerBell } from './services/timers.js';
 
 const migrationsDir = fileURLToPath(
   new URL('../../../libs/db-migrations/migrations', import.meta.url),
@@ -19,15 +20,19 @@ export function setup(
     clientFetch,
     photoFetch,
     federation,
+    sendPush = async () => undefined,
   }: {
     clientFetch?: typeof fetch;
     photoFetch?: typeof fetch;
     federation?: Parameters<typeof createApp>[0]['federation'];
+    /** How timer notifications are sent; nothing is sent by default. */
+    sendPush?: SendPush;
   } = {},
 ): {
   app: ReturnType<typeof createApp>;
   db: Db;
   config: Config;
+  timers: TimerBell;
 } {
   const config = loadConfig({
     DATABASE_URL: ':memory:',
@@ -39,6 +44,11 @@ export function setup(
   const db = createDb(config.databasePath);
   runMigrations(db, config.migrationsDir);
   seedCatalogue(db);
+  // Tests ring timers by calling tick(); nothing ticks on its own.
+  const timers = new TimerBell(db, config, {
+    send: sendPush,
+    tickMs: 24 * 3600_000,
+  });
   const app = createApp({
     db,
     auth: createAuth(db, config, { rateLimit: false }),
@@ -47,8 +57,9 @@ export function setup(
     photoFetch,
     // Deliver during the request, so tests can see what was sent.
     federation: { queue: false, ...federation },
+    timers,
   });
-  return { app, db, config };
+  return { app, db, config, timers };
 }
 
 export type App = ReturnType<typeof setup>['app'];
