@@ -57,18 +57,18 @@ Then(
   },
 );
 
-Then(
-  /^"Add to Claude" opens Claude's add-connector screen with that address$/,
-  async ({ page, origin }) => {
-    const add = assistants(page).getByRole('link', { name: 'Add to Claude' });
-    const href = new URL((await add.getAttribute('href')) as string);
-    expect(href.origin + href.pathname).toBe(
-      'https://claude.ai/customize/connectors',
-    );
-    expect(href.searchParams.get('modal')).toBe('add-custom-connector');
-    expect(href.searchParams.get('connectorUrl')).toBe(`${origin}/mcp`);
-  },
-);
+Then("I'm told where to add it in Claude and ChatGPT", async ({ page }) => {
+  const section = assistants(page);
+  await expect(section.getByText(/phone apps can't add one/)).toBeVisible();
+  await expect(
+    section.getByText('Settings → Connectors → Add custom connector'),
+  ).toBeVisible();
+  await expect(
+    section.getByText('Plugins → + → Add custom MCP server'),
+  ).toBeVisible();
+  // One way to do it: no buttons that open an app.
+  await expect(section.getByRole('link')).toHaveCount(0);
+});
 
 // Touch emulation: what phones report to `(hover: none) and (pointer: coarse)`.
 Given("I'm using a phone", async ({ page }) => {
@@ -78,6 +78,9 @@ Given("I'm using a phone", async ({ page }) => {
     enabled: true,
     maxTouchPoints: 5,
   });
+});
+
+When('I copy the assistant address', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
       value: {
@@ -87,39 +90,18 @@ Given("I'm using a phone", async ({ page }) => {
       },
     });
   });
+  await page.reload();
+  await assistants(page).getByRole('button', { name: 'Copy' }).click();
 });
 
-Then(
-  "I'm told to add assistants on the web or a computer",
-  async ({ page }) => {
-    await expect(
-      assistants(page).getByText(/phone apps can't add connectors/),
-    ).toBeVisible();
-    await expect(
-      assistants(page).getByRole('link', { name: 'Add to Claude' }),
-    ).toHaveCount(0);
-  },
-);
-
-Then(
-  "copying the link for Claude copies Claude's add-connector screen with the assistant address",
-  async ({ page, origin }) => {
-    await assistants(page)
-      .getByRole('button', { name: 'Copy link for Claude' })
-      .click();
-    await expect(
-      assistants(page).getByRole('button', { name: 'Link copied' }),
-    ).toBeVisible();
-    const copied = await page.evaluate(
-      () => (window as { __copied?: string }).__copied,
-    );
-    const link = new URL(copied as string);
-    expect(link.origin + link.pathname).toBe(
-      'https://claude.ai/customize/connectors',
-    );
-    expect(link.searchParams.get('connectorUrl')).toBe(`${origin}/mcp`);
-  },
-);
+Then('the assistant address is copied', async ({ page, origin }) => {
+  await expect(
+    assistants(page).getByRole('button', { name: 'Copied' }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as { __copied?: string }).__copied),
+  ).toBe(`${origin}/mcp`);
+});
 
 Then("I'm told nothing is connected yet", async ({ page }) => {
   await expect(

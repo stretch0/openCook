@@ -4,13 +4,13 @@ openCook has an [MCP](https://modelcontextprotocol.io) server, so an AI assistan
 
 ## Connect Claude or ChatGPT
 
-In openCook, open **Settings → AI assistants**.
+In openCook, open **Settings → AI assistants** and copy the address (`https://<your openCook>/mcp`). Then, on the assistant's website (their phone apps can't add connectors, but once it's added it works in them too):
 
-- **Claude**: press **Add to Claude**. It opens Claude's _Add custom connector_ screen with openCook's name and address filled in ([Claude's install link](https://claude.com/docs/connectors/building/directory-vs-custom)). Confirm, then Connect.
-- **ChatGPT**: press **Add to ChatGPT**. ChatGPT has no link that fills in a connector, so the button copies the address (`https://<your openCook>/mcp`) and opens ChatGPT's Plugins page: choose **+ → Add custom MCP server**, name it, paste the address, create it and sign in. ChatGPT needs a plan that allows custom MCP servers (in a workspace, an admin may have to allow them).
-- **Anything else**, or if a button doesn't open: copy the address and add it as a custom connector.
+- **Claude**: Settings → Connectors → **Add custom connector**. Name it openCook, paste the address, then Connect.
+- **ChatGPT**: Plugins → **+ → Add custom MCP server**. Name it, paste the address, create it and sign in. ChatGPT needs a plan that allows custom MCP servers (in a workspace, an admin may have to allow them).
+- **Anything else** that takes MCP connectors: add a custom connector with the address.
 
-Either way the app sends you to openCook: sign in if you need to, check what it's asking for (untick anything you don't want it to do), and press **Allow**. You're sent back, connected.
+The app then sends you to openCook: sign in if you need to, check what it's asking for (untick anything you don't want it to do), and press **Allow**. You're sent back, connected.
 
 Nobody gets in with the address alone: `/mcp` answers 401 without a token, the app only gets one after someone with an account here signs in and allows it, and it only ever sees what that person can. The app gets an access token that lasts an hour and a refresh token it swaps for a new pair each time (a replayed one ends the connection). Disconnect it any time in **Settings → AI assistants**.
 
