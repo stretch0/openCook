@@ -147,6 +147,15 @@ When('I start the {string} timer', async ({ page }, time: string) => {
   await page.getByRole('button', { name: `Start ${time} timer` }).click();
 });
 
+// Browsers differ on what a page that never asked sees (headless Chromium
+// says "denied"), so say it plainly.
+Given("I haven't been asked about notifications", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, 'permission', { get: () => 'default' });
+  });
+  await page.reload();
+});
+
 Then(
   "I'm offered to have it ring when the screen is locked",
   async ({ page }) => {

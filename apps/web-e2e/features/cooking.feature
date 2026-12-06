@@ -40,6 +40,7 @@ Feature: Cooking from a recipe
   Rule: WHILE a timer runs, THE SYSTEM SHALL offer to ring it by notification, so it's heard with the screen locked
     @baseline
     Scenario: Offering to ring when locked
+      Given I haven't been asked about notifications
       When I start the "20 minutes" timer
       Then I'm offered to have it ring when the screen is locked
 
