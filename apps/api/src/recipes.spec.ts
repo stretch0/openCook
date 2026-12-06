@@ -21,10 +21,13 @@ async function createRecipe(app: App, cookie: string, body: object = {}) {
 }
 
 describe('who can see a new recipe', () => {
-  const post = (app: App, cookie: string, body: object) =>
-    send(app, cookie, 'POST', '/api/recipes', { title: 'Soup', ...body }).then(
-      (r) => r.json() as Promise<Record<string, any>>,
-    );
+  const post = async (app: App, cookie: string, body: object) => {
+    const res = await send(app, cookie, 'POST', '/api/recipes', {
+      title: 'Soup',
+      ...body,
+    });
+    return (await res.json()) as Record<string, any>;
+  };
 
   it("follows the cook's setting, public unless they change it", async () => {
     const { app } = setup();
