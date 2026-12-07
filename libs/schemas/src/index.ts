@@ -14,4 +14,3 @@ export * from './collection.js';
 export * from './shops.js';
 export * from './transfer.js';
 export * from './fediverse.js';
-export * from './push.js';

@@ -122,7 +122,7 @@ export function RecipePage() {
   // on when you ask.
   const [screenOn, setScreenOn] = useState(false);
   useWakeLock(screenOn);
-  const timers = useTimers(`/recipes/${id}`);
+  const timers = useTimers();
   const [progress, setProgress] = useCookProgress(id);
   const tickedIngredients = new Set(progress.ingredients);
   const doneSteps = new Set(progress.steps);
@@ -162,8 +162,6 @@ export function RecipePage() {
         timers={timers.timers}
         now={timers.now}
         onDismiss={timers.dismiss}
-        alerts={timers.alerts}
-        onEnableAlerts={() => void timers.enableAlerts()}
       />
       <div className="relative">
         <RecipeThumb
@@ -353,13 +351,8 @@ export function RecipePage() {
                       <StepTimers
                         text={s.text}
                         timerSeconds={s.timerSeconds}
-                        label={`${recipe.title}, step ${n + 1}`}
                         onStart={(seconds) =>
-                          timers.start(
-                            `Step ${n + 1}`,
-                            seconds,
-                            `${recipe.title}, step ${n + 1}`,
-                          )
+                          timers.start(`Step ${n + 1}`, seconds)
                         }
                       />
                     </div>
@@ -569,7 +562,9 @@ function Actions({
               {fork.isPending ? 'Saving…' : 'Save to my recipes'}
             </Button>
             <FormError
-              message={fork.error instanceof Error ? fork.error.message : null}
+              message={
+                fork.error instanceof Error ? fork.error.message : null
+              }
             />
           </>
         )}
