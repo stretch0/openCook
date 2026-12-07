@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { type TokenScope, apiTokenSchema } from '@opencook/schemas';
 import { api } from '../lib/api';
 import { formatAgo } from '../lib/format';
-import { useInstance, useOrigin } from '../lib/queries';
-import { Button, buttonClass, cardClass, cx } from '@opencook/ui';
+import { useOrigin } from '../lib/queries';
+import { Button, cardClass, cx } from '@opencook/ui';
 
 export const SCOPE_LABELS: Record<TokenScope, string> = {
   'recipes:read': 'Read and search my recipes',
@@ -18,38 +18,6 @@ export const SCOPE_LABELS: Record<TokenScope, string> = {
   'pantry:write': 'Change our staples and what’s running low',
 };
 
-/**
- * Claude's "install link": opens Add custom connector with the name and
- * address filled in; the person still confirms.
- * https://claude.com/docs/connectors/building/directory-vs-custom
- */
-export function claudeInstallLink(name: string, url: string) {
-  const params = new URLSearchParams({
-    modal: 'add-custom-connector',
-    connectorName: name,
-    connectorUrl: url,
-  });
-  return `https://claude.ai/customize/connectors?${params}`;
-}
-
-/**
- * ChatGPT has no link that fills in a custom connector, so its button copies
- * the address and opens Plugins, where "+ → Add custom MCP server" takes it.
- */
-export const CHATGPT_PLUGINS_URL = 'https://chatgpt.com/plugins';
-
-/**
- * Phones and tablets: Claude's and ChatGPT's apps open their links, and the
- * apps can't add a custom connector (only the web and desktop can). A link
- * pasted into the browser's address bar stays in the browser.
- */
-export function isTouchDevice() {
-  return (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(hover: none) and (pointer: coarse)').matches
-  );
-}
-
 const grantSchema = z.object({
   id: z.string(),
   clientName: z.string(),
@@ -58,14 +26,14 @@ const grantSchema = z.object({
   lastUsedAt: z.string().nullable(),
 });
 
-/** Connect Claude or ChatGPT: one address, and the apps you've connected. */
+/**
+ * Connect an assistant: one address to paste into any of them, and the apps
+ * you've connected. No per-app steps or buttons: their menus change, and
+ * their phone apps can't add connectors anyway.
+ */
 export function AiAssistants() {
   const queryClient = useQueryClient();
-  const { data: instance } = useInstance();
   const [copied, setCopied] = useState(false);
-  const [toChatGpt, setToChatGpt] = useState(false);
-  const [claudeCopied, setClaudeCopied] = useState(false);
-  const [onPhone] = useState(isTouchDevice);
   const endpoint = `${useOrigin()}/mcp`;
 
   const grants = useQuery({
@@ -93,20 +61,8 @@ export function AiAssistants() {
     try {
       await navigator.clipboard.writeText(endpoint);
       setCopied(true);
-      return true;
     } catch {
       // The address is on screen to copy by hand.
-      return false;
-    }
-  };
-  const name = instance?.name ?? 'openCook';
-  const claudeLink = claudeInstallLink(name, endpoint);
-  const copyClaudeLink = async () => {
-    try {
-      await navigator.clipboard.writeText(claudeLink);
-      setClaudeCopied(true);
-    } catch {
-      // Nothing to fall back to but a computer; the note says so.
     }
   };
 
@@ -114,62 +70,9 @@ export function AiAssistants() {
     <section className={cx(cardClass(), 'space-y-3')}>
       <h2 className="font-semibold">AI assistants</h2>
       <p className="text-sm text-muted">
-        Let Claude or ChatGPT find and save recipes, plan meals and do the
+        Let your AI assistant find and save recipes, plan meals and do the
         shopping list for you.
       </p>
-      {onPhone ? (
-        <div className="space-y-2 rounded-xl bg-surface-muted p-3 text-sm">
-          <p>
-            Their phone apps can't add connectors. Add it on the web; it then
-            works in the apps too.
-          </p>
-          <p>
-            <b>Claude:</b> paste this link into your browser.
-          </p>
-          <Button
-            variant="secondary"
-            className="w-full"
-            onClick={() => void copyClaudeLink()}
-          >
-            {claudeCopied ? 'Link copied' : 'Copy link for Claude'}
-          </Button>
-          <p>
-            <b>ChatGPT:</b> on chatgpt.com, <b>+</b> →{' '}
-            <b>Add custom MCP server</b>, then paste the address below.
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
-          <a
-            className={cx(buttonClass({ variant: 'secondary' }), 'text-center')}
-            href={claudeLink}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            Add to Claude
-          </a>
-          <a
-            className={cx(buttonClass({ variant: 'secondary' }), 'text-center')}
-            href={CHATGPT_PLUGINS_URL}
-            target="_blank"
-            rel="noreferrer noopener"
-            onClick={() => {
-              void copy();
-              setToChatGpt(true);
-            }}
-          >
-            Add to ChatGPT
-          </a>
-        </div>
-      )}
-      {toChatGpt && (
-        <div role="status" className="rounded-xl bg-surface-muted p-3 text-sm">
-          <p>
-            {copied ? 'Address copied. ' : ''}In ChatGPT: <b>+</b> →{' '}
-            <b>Add custom MCP server</b>, name it {name}, paste the address.
-          </p>
-        </div>
-      )}
       <div className="flex items-center gap-2 rounded-xl bg-accent-soft p-2 pl-3">
         <code className="min-w-0 flex-1 break-all text-sm font-medium text-accent-text">
           {endpoint}
@@ -179,8 +82,8 @@ export function AiAssistants() {
         </Button>
       </div>
       <p className="text-sm text-muted">
-        Other assistants: add a custom connector with this address. ChatGPT
-        needs a plan that allows custom MCP servers.
+        Add it as a connector in your assistant’s settings. Do this on its
+        website: most phone apps can’t.
       </p>
 
       <div>
