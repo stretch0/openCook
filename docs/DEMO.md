@@ -5,7 +5,7 @@
 1. Empties the database and the uploaded photos under `DATA_DIR`.
 2. Seeds sample data through the API (`apps/api/src/demo/seed.ts`). The dates follow the day it runs, so the demo always looks current. The sample data is:
    - Sam and Alex, a household of two.
-   - Ten recipes with sections, step timers, notes and a cooking history.
+   - Ten recipes with sections, notes and a cooking history.
    - Two collections.
    - This week's meal plan.
    - A shared shopping list.

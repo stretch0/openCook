@@ -24,7 +24,7 @@ The layout copies [openRun](https://github.com/stretch0/openRun) on purpose: the
 | `libs/schemas`       | Zod schemas and types shared by the API, the web app and the MCP server                        |
 | `libs/db`            | Drizzle schema and database client                                                             |
 | `libs/db-migrations` | Generated SQL migrations and the `generate` / `check` / `migrate` targets                      |
-| `libs/domain`        | Pure, unit-tested cooking logic: units, ingredient parsing, scaling, item identity, timers     |
+| `libs/domain`        | Pure, unit-tested cooking logic: units, ingredient parsing, scaling, item identity             |
 | `libs/recipe-import` | Reads recipes from web pages (schema.org JSON-LD), with a fetch that refuses private networks  |
 | `libs/mcp`           | The MCP server: tools, instructions and the Streamable HTTP handler                            |
 | `libs/design-tokens` | Colours, type, spacing and radii as data; generates the web theme CSS ([DESIGN.md](DESIGN.md)) |
@@ -58,7 +58,7 @@ The part that makes scaling work is how amounts are stored. Each `recipe_ingredi
 
 Showing an amount is `displayAmount(ingredient, factor, preference)`: scale by `target servings ÷ recipe servings`, pick a sensible unit (`bestUnit`: 6 tsp → 2 tbsp, 1500 g → 1.5 kg, metric ↔ US on request) and round to what a cook would write (`⅓ cup`, `235 g`).
 
-**Steps scale too.** `scaleStep` finds weights and volumes written in a step ("add 200 g flour") and scales them, leaving times, temperatures and counts alone. Agents can also write `{{ing:<ingredient id>}}` (shows that ingredient's scaled amount and name) or `{{qty:2 cups}}`. Ingredient ids are kept across edits so these keep pointing at the right thing. `findDurations` spots "simmer for 20 minutes" so cooking mode can offer a timer.
+**Steps scale too.** `scaleStep` finds weights and volumes written in a step ("add 200 g flour") and scales them, leaving times, temperatures and counts alone. Agents can also write `{{ing:<ingredient id>}}` (shows that ingredient's scaled amount and name) or `{{qty:2 cups}}`. Ingredient ids are kept across edits so these keep pointing at the right thing.
 
 Each recipe has a `revision`. Edits may send `expectedRevision`; a mismatch is a 409, so an agent and a person editing at once can't silently overwrite each other.
 
