@@ -90,7 +90,7 @@ It prints a temporary password and signs that person out everywhere. Send it to 
 
 ## Things to know
 
-- **It sleeps when idle.** `auto_stop_machines = 'stop'` lets Fly stop the machine when nobody's using it; the next request (from the app or an AI assistant) wakes it in a second or two. While a kitchen timer is waiting to ring by notification, the server keeps a request open to itself so it isn't stopped first. Set it to `'off'` and `min_machines_running = 1` if you'd rather it stayed up.
+- **It sleeps when idle.** `auto_stop_machines = 'stop'` lets Fly stop the machine when nobody's using it; the next request (from the app or an AI assistant) wakes it in a second or two. Set it to `'off'` and `min_machines_running = 1` if you'd rather it stayed up.
 - **Deploying from GitHub:** set the repository variable `FLY_APP` and the secret `FLY_API_TOKEN`, and every push to `main` deploys the image it builds.
 - **Logs:** `fly logs -a my-opencook`.
 - **Every other setting** in [.env.example](../.env.example) can go under `[env]` in `fly.toml`.

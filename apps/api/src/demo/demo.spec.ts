@@ -1,4 +1,5 @@
 import { schema } from '@opencook/db';
+import { afterEach, beforeEach, vi } from 'vitest';
 import {
   type App,
   get,
@@ -30,6 +31,15 @@ const list = async (app: App, cookie: string, path: string) =>
   >[];
 
 describe('demo mode', () => {
+  // "This week" is the server's week: pin the clock to the week these
+  // dates were written for.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('seeds a household with recipes, a plan and a list, and resets to the same', async () => {
     const { app, db, config } = setup({ DEMO_MODE: 'true' });
     await resetDemo(db, config, NOW);
