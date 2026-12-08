@@ -1,4 +1,9 @@
-import { type Browser, type Page, expect } from '@playwright/test';
+import {
+  type Browser,
+  type Page,
+  expect,
+  type PlaywrightWorkerArgs,
+} from '@playwright/test';
 import { Given, Then, When, type World, quoted } from './fixtures';
 
 const ingredients = (page: Page) =>
@@ -197,7 +202,7 @@ async function share(page: Page, world: World, title: string) {
   await page.getByRole('button', { name: 'Share', exact: true }).click();
   await page.getByRole('button', { name: 'Anyone with the link' }).click();
   const link = await page.getByLabel('Link').inputValue();
-  expect(link).toMatch(/\/r\/[\w-]+$/);
+  expect(link).toMatch(/\/recipes\/[\w-]+$/);
   world.notes.set('link', link);
 }
 
@@ -229,7 +234,7 @@ When('someone without an account opens the link', async ({ browser, world }) =>
   openAsStranger(browser, world, world.notes.get('link') as string),
 );
 
-/** The recipe just saved, at its public address, whether or not it's shared. */
+/** The recipe just saved, at its address, whether or not it's shared. */
 When(
   'someone without an account opens its link',
   async ({ page, browser, world }) => {
@@ -239,7 +244,11 @@ When(
         !url.pathname.endsWith('/new'),
     );
     const id = new URL(page.url()).pathname.split('/').pop();
-    await openAsStranger(browser, world, new URL(`/r/${id}`, page.url()).href);
+    await openAsStranger(
+      browser,
+      world,
+      new URL(`/recipes/${id}`, page.url()).href,
+    );
   },
 );
 
@@ -252,6 +261,45 @@ Given(
       .selectOption({ label: choice });
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  },
+);
+
+Then(
+  'the link is the address of the recipe in the app',
+  async ({ page, world }) => {
+    const recipe = world.recipes.get(world.notes.get('recipe') as string);
+    expect(world.notes.get('link')).toBe(
+      new URL(`/recipes/${recipe?.id}`, page.url()).href,
+    );
+  },
+);
+
+/** What a chat app reads for a link: the page's HTML, fetched signed out. */
+async function previewOf(
+  playwright: PlaywrightWorkerArgs['playwright'],
+  link: string,
+) {
+  const crawler = await playwright.request.newContext();
+  const html = await (await crawler.get(link)).text();
+  await crawler.dispose();
+  return html;
+}
+
+Then(
+  'its link previews as {string}',
+  async ({ playwright, world }, title: string) => {
+    const html = await previewOf(playwright, world.notes.get('link') as string);
+    expect(html).toMatch(
+      new RegExp(`<meta property="og:title" content="${title}"`),
+    );
+  },
+);
+
+Then(
+  'its link previews without {string}',
+  async ({ playwright, world }, title: string) => {
+    const html = await previewOf(playwright, world.notes.get('link') as string);
+    expect(html).not.toContain(title);
   },
 );
 

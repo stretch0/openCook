@@ -42,3 +42,21 @@ Feature: Sharing a recipe by link
       And I save the recipe
       And someone without an account opens its link
       Then they're told the recipe wasn't found
+
+  Rule: THE SYSTEM SHALL give a recipe one address, for the app and for sharing
+    @baseline
+    Scenario: The shared link is the recipe's address
+      When I share "Weeknight dal" with anyone who has the link
+      Then the link is the address of the recipe in the app
+
+  Rule: WHEN a link to a recipe is pasted into a chat, THE SYSTEM SHALL preview it as that recipe if anyone with the link may see it, and show nothing of it otherwise
+    @baseline
+    Scenario: A shared recipe's link
+      When I share "Weeknight dal" with anyone who has the link
+      Then its link previews as "Weeknight dal"
+
+    @baseline
+    Scenario: A private recipe's link
+      Given I've shared "Weeknight dal" with anyone who has the link
+      When I stop sharing it
+      Then its link previews without "Weeknight dal"

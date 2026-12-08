@@ -5,9 +5,9 @@ import { useSetVisibility } from '../lib/recipes';
 import { FormError } from './auth-card';
 import { Button, buttonClass, cx, Input, Sheet } from '@opencook/ui';
 
-/** The page anyone can open, signed in or not (served by the API at /r/:id). */
+/** The recipe's address: the app signed in, a page anyone can read signed out. */
 export function shareLink(origin: string, recipeId: string) {
-  return `${origin}/r/${recipeId}`;
+  return `${origin}/recipes/${recipeId}`;
 }
 
 /**

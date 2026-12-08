@@ -58,7 +58,7 @@ export default defineConfig(() => ({
           /^\/mcp/,
           /^\/oauth\//,
           /^\/\.well-known\//,
-          // Shared recipe pages, rendered by the server.
+          // The old share address, now a redirect.
           /^\/r\//,
           // The fediverse: actors, inboxes, profiles and NodeInfo.
           /^\/ap\//,

@@ -25,7 +25,7 @@ export function sharedRecipe(db: Db, id: string): Recipe {
 }
 
 export function shareUrl(origin: string, id: string) {
-  return `${origin}/r/${id}`;
+  return `${origin}/recipes/${id}`;
 }
 
 export const esc = (s: string) =>
@@ -36,6 +36,14 @@ export const esc = (s: string) =>
         c
       ] as string,
   );
+
+/** One line about a recipe, for search results and link previews. */
+export function recipeSummary(recipe: Recipe) {
+  return (
+    recipe.description?.slice(0, 200) ??
+    `A recipe by ${recipe.owner.name}, for ${recipe.servings}.`
+  );
+}
 
 const iso = (minutes: number | null) => (minutes ? `PT${minutes}M` : undefined);
 
@@ -116,9 +124,7 @@ export function renderRecipePage(
   const factor = servingsFactor(recipe.servings, servings);
   const url = shareUrl(origin, recipe.id);
   const image = recipe.imageUrl ? `${origin}${recipe.imageUrl}` : null;
-  const summary =
-    recipe.description?.slice(0, 200) ??
-    `A recipe by ${recipe.owner.name}, for ${recipe.servings}.`;
+  const summary = recipeSummary(recipe);
   const meta = [
     recipe.prepMinutes ? `Prep ${minutesText(recipe.prepMinutes)}` : null,
     recipe.cookMinutes ? `Cook ${minutesText(recipe.cookMinutes)}` : null,
@@ -128,7 +134,9 @@ export function renderRecipePage(
     .filter(Boolean)
     .join(' · ');
   const servingsLink = (n: number) =>
-    n === recipe.servings ? `/r/${recipe.id}` : `/r/${recipe.id}?servings=${n}`;
+    n === recipe.servings
+      ? `/recipes/${recipe.id}`
+      : `/recipes/${recipe.id}?servings=${n}`;
 
   const ingredients = bySection(recipe.ingredients)
     .map(
@@ -222,7 +230,7 @@ ${ingredients}
 ${steps}
 </section>
 <footer>
-<a class="button" href="/recipes/${recipe.id}">Open in ${esc(instanceName)}</a>
+<a class="button" href="/login?next=${encodeURIComponent(`/recipes/${recipe.id}`)}">Sign in to save it</a>
 <p class="muted">Shared from <a href="/">${esc(instanceName)}</a>, a self-hosted recipe book made with <a href="https://github.com/stretch0/openCook" rel="noopener">openCook</a>. Any recipe app can import this page by its link.</p>
 </footer>
 </main>
@@ -238,14 +246,14 @@ function hostOf(url: string) {
   }
 }
 
-export function renderNotFound(instanceName: string): string {
+export function renderNotFound(instanceName: string, path = '/'): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Recipe not found · ${esc(instanceName)}</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${STYLE}</style></head>
 <body><header class="bar"><a href="/" class="brand"><img src="/favicon.svg" alt="" width="28" height="28"> ${esc(instanceName)}</a></header>
 <main><h1>Recipe not found</h1><p class="muted">This recipe doesn't exist, or its owner hasn't shared it.</p>
-<footer><a class="button" href="/recipes">Sign in to see your recipes</a></footer></main></body></html>`;
+<footer><a class="button" href="/login?next=${encodeURIComponent(path)}">Sign in</a></footer></main></body></html>`;
 }
 
 /** The app's look (Herb garden), without its JavaScript. */
