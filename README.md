@@ -27,13 +27,12 @@ It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.i
 
 ## Why openCook?
 
-There are good self-hosted recipe managers already (Mealie, Tandoor, KitchenOwl). openCook's focus is a household's week of cooking, from planning to the shop:
+There are good self-hosted recipe managers already (Mealie, Tandoor, KitchenOwl). openCook's focus is a household's week of cooking, with an AI assistant that can do the planning and the list for you:
 
-- **The shopping list is the centre.** One live list for the household that works without signal, knows "Mouthwash" and "mouth wash" are the same thing, adds amounts up, follows your shop's layout and learns what you're running low on.
-- **AI assistants are built in.** Connect Claude, ChatGPT or any MCP client and ask it to plan the week, save a recipe from a social media post or put what you need on the list. It only gets what you allow.
+- **Your AI assistant, built in.** Add openCook's address to Claude, ChatGPT or any assistant that takes MCP connectors, sign in, and choose what it may do. Then just ask: _"plan dinners for this week from my recipes and put what we need on the list"_, or _"save this recipe"_ with a link or a social media post. You can disconnect it any time.
+- **From the plan to the shop.** "Shop for this week" turns the meal plan into the shopping list, leaving out what you've probably got and saying why. The household shares one live list that works without signal, merges "Mouthwash" and "mouth wash", adds amounts up, follows each shop's layout and suggests what you're running low on.
 - **It's on the fediverse.** Follow cooks on other openCook servers and copy their recipes into your book; people on Mastodon can follow your public recipes.
 - **Anyone can try it without signing up**, as a guest, and keep everything when they do.
-- **One small Docker image with SQLite**: nothing else to run. Fine on a Raspberry Pi.
 
 ## What it does today
 
