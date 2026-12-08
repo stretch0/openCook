@@ -32,17 +32,17 @@ const page = (app: App, path: string) => app.request(path);
 describe('shared recipe pages', () => {
   it("don't show private recipes", async () => {
     const { app, recipe } = await makeRecipe('private');
-    const res = await page(app, `/r/${recipe.id}`);
+    const res = await page(app, `/recipes/${recipe.id}`);
     expect(res.status).toBe(404);
     const html = await res.text();
     expect(html).toContain('Recipe not found');
     expect(html).not.toContain('Weeknight dal');
-    expect((await page(app, '/r/nope')).status).toBe(404);
+    expect((await page(app, '/recipes/nope')).status).toBe(404);
   });
 
   it('show an unlisted recipe to anyone with the link, kept out of search engines', async () => {
     const { app, recipe } = await makeRecipe('unlisted');
-    const res = await page(app, `/r/${recipe.id}`);
+    const res = await page(app, `/recipes/${recipe.id}`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/html');
     const html = await res.text();
@@ -52,20 +52,22 @@ describe('shared recipe pages', () => {
     expect(html).toContain('<b>200 g</b> red lentils');
     expect(html).toContain('<meta name="robots" content="noindex">');
     expect(html).toContain(
-      `<meta property="og:url" content="http://localhost:3000/r/${recipe.id}">`,
+      `<meta property="og:url" content="http://localhost:3000/recipes/${recipe.id}">`,
     );
     expect(html).toContain('<title>Weeknight dal · Our kitchen</title>');
   });
 
   it('lets search engines index public recipes', async () => {
     const { app, recipe } = await makeRecipe('public');
-    const html = await (await page(app, `/r/${recipe.id}`)).text();
+    const html = await (await page(app, `/recipes/${recipe.id}`)).text();
     expect(html).not.toContain('noindex');
   });
 
   it('scales for more people', async () => {
     const { app, recipe } = await makeRecipe('unlisted');
-    const html = await (await page(app, `/r/${recipe.id}?servings=4`)).text();
+    const html = await (
+      await page(app, `/recipes/${recipe.id}?servings=4`)
+    ).text();
     expect(html).toContain('Serves <b>4</b>');
     expect(html).toContain('<b>400 g</b> red lentils');
     expect(html).toContain('Rinse <b>400 g</b> lentils.');
@@ -74,8 +76,11 @@ describe('shared recipe pages', () => {
 
   it('can be imported by link, by openCook or any app that reads schema.org', async () => {
     const { app, recipe } = await makeRecipe('unlisted');
-    const html = await (await page(app, `/r/${recipe.id}`)).text();
-    const found = parseRecipePage(html, `http://localhost:3000/r/${recipe.id}`);
+    const html = await (await page(app, `/recipes/${recipe.id}`)).text();
+    const found = parseRecipePage(
+      html,
+      `http://localhost:3000/recipes/${recipe.id}`,
+    );
     expect(found.found).toBe(true);
     expect(found.recipe).toMatchObject({
       title: 'Weeknight dal',
@@ -98,7 +103,7 @@ describe('shared recipe pages', () => {
       'unlisted',
       '</script><script>alert(1)</script>',
     );
-    const html = await (await page(app, `/r/${recipe.id}`)).text();
+    const html = await (await page(app, `/recipes/${recipe.id}`)).text();
     expect(html).not.toContain('<script>alert(1)');
     expect(html).toContain('&lt;/script&gt;&lt;script&gt;alert(1)');
     const found = parseRecipePage(html, 'https://cook.example/r/x');
@@ -117,7 +122,7 @@ describe('shared recipe pages', () => {
       }),
     );
     const path = `/api/recipes/${recipe.id}/visibility`;
-    expect((await page(app, `/r/${recipe.id}`)).status).toBe(404);
+    expect((await page(app, `/recipes/${recipe.id}`)).status).toBe(404);
 
     const shared = await send(app, owner.cookie, 'PUT', path, {
       visibility: 'unlisted',
@@ -126,7 +131,7 @@ describe('shared recipe pages', () => {
       visibility: 'unlisted',
       revision: 2,
     });
-    expect((await page(app, `/r/${recipe.id}`)).status).toBe(200);
+    expect((await page(app, `/recipes/${recipe.id}`)).status).toBe(200);
 
     const theirs = await send(app, other.cookie, 'PUT', path, {
       visibility: 'private',
@@ -134,6 +139,23 @@ describe('shared recipe pages', () => {
     expect(theirs.status).toBe(403);
 
     await send(app, owner.cookie, 'PUT', path, { visibility: 'private' });
-    expect((await page(app, `/r/${recipe.id}`)).status).toBe(404);
+    expect((await page(app, `/recipes/${recipe.id}`)).status).toBe(404);
+  });
+
+  it('redirect the old /r/ address, servings and all', async () => {
+    const { app, recipe } = await makeRecipe('unlisted');
+    const res = await page(app, `/r/${recipe.id}?servings=4`);
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe(
+      `/recipes/${recipe.id}?servings=4`,
+    );
+  });
+
+  it('offer to sign in when a recipe is private, in case it is yours', async () => {
+    const { app, recipe } = await makeRecipe('private');
+    const html = await (await page(app, `/recipes/${recipe.id}`)).text();
+    expect(html).toContain(
+      `href="/login?next=${encodeURIComponent(`/recipes/${recipe.id}`)}"`,
+    );
   });
 });

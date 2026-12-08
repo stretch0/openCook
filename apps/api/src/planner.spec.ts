@@ -454,7 +454,10 @@ describe('planning by the week', () => {
   // "This week" is the server's week: pin the clock to the week these
   // dates were written for.
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-02T12:00:00Z') });
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-12-02T12:00:00Z'),
+    });
   });
   afterEach(() => {
     vi.useRealTimers();

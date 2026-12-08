@@ -36,7 +36,7 @@ import { publishRecipes } from './federation/publish.js';
 import { DbKvStore, DbMessageQueue } from './federation/store.js';
 import { fediverseRoutes, profilePageRoutes } from './routes/fediverse.js';
 import { remoteRoutes } from './routes/remote.js';
-import { sharedRecipeRoutes } from './routes/shared.js';
+import { recipePageRoutes } from './routes/shared.js';
 import { instanceRoutes } from './routes/instance.js';
 import { itemRoutes } from './routes/items.js';
 import { mcpRoutes } from './routes/mcp.js';
@@ -97,14 +97,7 @@ export function createApp({
     c.set('config', config);
     await next();
   });
-  for (const path of [
-    '/mcp',
-    '/oauth/*',
-    '/.well-known/*',
-    '/r/*',
-    '/@*',
-    '/ap/*',
-  ]) {
+  for (const path of ['/mcp', '/oauth/*', '/.well-known/*', '/@*', '/ap/*']) {
     app.use(path, async (c, next) => {
       c.set('user', null);
       c.set('db', db);
@@ -156,7 +149,7 @@ export function createApp({
   app.route('/mcp', mcpRoutes(photoFetch));
   app.route('/oauth', oauthRoutes());
   app.route('/.well-known', wellKnownRoutes);
-  app.route('/r', sharedRecipeRoutes);
+  app.route('/', recipePageRoutes(db, config, auth, indexHtml));
   app.route('/api/fediverse', fediverseRoutes);
   app.route('/api/remote', remoteRoutes(fed));
   app.route('/', profilePageRoutes);

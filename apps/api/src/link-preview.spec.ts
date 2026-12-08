@@ -2,6 +2,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { schema } from '@opencook/db';
 import { json, origin, send, setup, signUp } from './test-utils.js';
 
 function webDir() {
@@ -50,5 +52,68 @@ describe('link previews', () => {
     const gone = await (await app.request('/join/not-a-code')).text();
     expect(meta(gone, 'og:title')).toBe('openCook invite');
     expect(meta(gone, 'og:description')).toMatch(/expired/);
+  });
+
+  it('gives the app, previewing a shared recipe as the recipe, to someone signed in', async () => {
+    const { app, db } = setup({ WEB_DIR: webDir() });
+    const { cookie } = await signUp(app, 'alex@example.com');
+    const create = async (body: Record<string, unknown>) =>
+      json(
+        await send(app, cookie, 'POST', '/api/recipes', {
+          servings: 4,
+          ingredients: ['400 g red lentils'],
+          steps: ['Simmer.'],
+          ...body,
+        }),
+      );
+    const open = async (path: string) => {
+      const res = await app.request(path, { headers: { cookie } });
+      expect(res.headers.get('vary')).toContain('Cookie');
+      return res.text();
+    };
+
+    const dal = await create({
+      title: 'Red lentil dal',
+      description: 'Creamy, & quick.',
+      visibility: 'unlisted',
+    });
+    const owner = db.select().from(schema.user).get();
+    const [image] = db
+      .insert(schema.image)
+      .values({ ownerId: owner?.id ?? '', hash: 'abc', width: 1, height: 1 })
+      .returning()
+      .all();
+    db.update(schema.recipe)
+      .set({ imageId: image.id })
+      .where(eq(schema.recipe.id, dal.id as string))
+      .run();
+    const html = await open(`/recipes/${dal.id}`);
+    // The app (index.html), not the server-rendered page.
+    expect(html).toContain('<body></body>');
+    expect(meta(html, 'og:title')).toBe('Red lentil dal');
+    expect(meta(html, 'og:description')).toBe('Creamy, &amp; quick.');
+    expect(meta(html, 'og:type')).toBe('article');
+    expect(meta(html, 'og:url')).toBe(`${origin}/recipes/${dal.id}`);
+    expect(meta(html, 'og:image')).toBe(`${origin}/api/images/${image.id}`);
+    expect(meta(html, 'og:image:width')).toBeUndefined();
+
+    // No photo: the app's picture, but still the recipe's words.
+    const soup = await create({ title: 'Soup', visibility: 'public' });
+    const plain = await open(`/recipes/${soup.id}`);
+    expect(meta(plain, 'og:title')).toBe('Soup');
+    expect(meta(plain, 'og:description')).toBe('A recipe by alex, for 4.');
+    expect(meta(plain, 'og:image')).toBe(`${origin}/og-app.png`);
+
+    // Private, or a screen like /recipes/new: the app, previewed as the app.
+    const secret = await create({
+      title: 'Secret sauce',
+      visibility: 'private',
+    });
+    for (const path of [`/recipes/${secret.id}`, '/recipes/new']) {
+      const html = await open(path);
+      expect(html).toContain('<body></body>');
+      expect(meta(html, 'og:title')).toBe('openCook');
+      expect(html).not.toContain('Secret sauce');
+    }
   });
 });

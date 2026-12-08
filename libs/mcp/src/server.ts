@@ -164,7 +164,7 @@ export function presentRecipe(
     url: `${origin}/recipes/${recipe.id}`,
     /** Opens signed out, for sharing; only when the recipe isn't private. */
     share_url:
-      recipe.visibility === 'private' ? null : `${origin}/r/${recipe.id}`,
+      recipe.visibility === 'private' ? null : `${origin}/recipes/${recipe.id}`,
     title: recipe.title,
     description: recipe.description,
     servings: target,

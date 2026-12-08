@@ -1,11 +1,15 @@
-import { esc } from './public-page.js';
+import type { Recipe } from '@opencook/schemas';
+import { esc, recipeSummary } from './public-page.js';
 
 /** What a chat app or social site shows for a link to one of our pages. */
 export type LinkPreview = {
   title: string;
   description: string;
-  /** Absolute URL of a 1200 × 630 picture. */
+  /** Absolute URL of the picture. */
   image: string;
+  /** Our own pictures are 1200 × 630; a recipe photo is whatever it is. */
+  imageSize?: { width: number; height: number };
+  type?: 'website' | 'article';
   url: string;
 };
 
@@ -18,13 +22,17 @@ export function withLinkPreview(html: string, p: LinkPreview): string {
   const tags = [
     `<title>${esc(p.title)}</title>`,
     `<meta name="description" content="${esc(p.description)}" />`,
-    `<meta property="og:type" content="website" />`,
+    `<meta property="og:type" content="${p.type ?? 'website'}" />`,
     `<meta property="og:site_name" content="openCook" />`,
     `<meta property="og:title" content="${esc(p.title)}" />`,
     `<meta property="og:description" content="${esc(p.description)}" />`,
     `<meta property="og:image" content="${esc(p.image)}" />`,
-    `<meta property="og:image:width" content="1200" />`,
-    `<meta property="og:image:height" content="630" />`,
+    ...(p.imageSize
+      ? [
+          `<meta property="og:image:width" content="${p.imageSize.width}" />`,
+          `<meta property="og:image:height" content="${p.imageSize.height}" />`,
+        ]
+      : []),
     `<meta property="og:url" content="${esc(p.url)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
   ].join('\n    ');
@@ -42,7 +50,27 @@ export function appPreview(origin: string, path = '/'): LinkPreview {
     description:
       'Your self-hosted recipe book: recipes that scale, a shared shopping list and a meal plan.',
     image: `${origin}/og-app.png`,
+    imageSize: OG_SIZE,
     url: `${origin}${path}`,
+  };
+}
+
+const OG_SIZE = { width: 1200, height: 630 };
+
+/**
+ * A recipe in the app: its title, description and photo, like its share
+ * page. Only for recipes anyone with the link may see; a private one
+ * previews as the app, so a link gives nothing away.
+ */
+export function recipePreview(origin: string, recipe: Recipe): LinkPreview {
+  return {
+    title: recipe.title,
+    description: recipeSummary(recipe),
+    ...(recipe.imageUrl
+      ? { image: `${origin}${recipe.imageUrl}` }
+      : { image: `${origin}/og-app.png`, imageSize: OG_SIZE }),
+    type: 'article',
+    url: `${origin}/recipes/${recipe.id}`,
   };
 }
 
@@ -57,6 +85,7 @@ export function invitePreview(
 ): LinkPreview {
   const base = {
     image: `${origin}/og-invite.png`,
+    imageSize: OG_SIZE,
     url: `${origin}/join/${encodeURIComponent(code)}`,
   };
   if (!invite) {
