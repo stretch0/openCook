@@ -71,8 +71,7 @@ export const features: Feature[] = [
   {
     id: 'cooking',
     title: 'Cook from the screen',
-    short:
-      'Keep the screen on and tick off ingredients and steps as you go.',
+    short: 'Keep the screen on and tick off ingredients and steps as you go.',
     detail: [
       'Switch on Keep screen on so the phone or tablet does not go dark while you cook.',
       'Tick off ingredients and steps as you go; they stay ticked if you reload.',

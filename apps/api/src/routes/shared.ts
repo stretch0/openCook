@@ -64,7 +64,10 @@ export function recipePageRoutes(
       const session = await auth.api.getSession({
         headers: c.req.raw.headers,
       });
-      if (!session && recipe) {
+      // Signed out on an instance that lets anyone in as a guest: the app
+      // itself, which reads shared recipes without a session (signed-out.ts).
+      const asApp = indexHtml !== undefined && config.guestAccess;
+      if (!session && recipe && !asApp) {
         const servings = Number(c.req.query('servings')) || undefined;
         return c.html(
           renderRecipePage(recipe, {
@@ -74,7 +77,8 @@ export function recipePageRoutes(
           }),
         );
       }
-      if (!session) {
+      // New recipe (/recipes/new): the app, for a guest-to-be.
+      if (!session && !recipe && !(asApp && id === 'new')) {
         return c.html(renderNotFound(config.instanceName, c.req.path), 404);
       }
       if (indexHtml === undefined) return next();

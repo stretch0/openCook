@@ -14,6 +14,7 @@ import {
 } from '@opencook/schemas';
 import { api } from './api';
 import { applyChanges } from './list-queue';
+import { useMe } from './queries';
 import { useWaitingChanges } from './list-sync';
 
 const json = (body: unknown) => JSON.stringify(body);
@@ -45,11 +46,14 @@ export function useShoppingList(listId: string) {
 /**
  * Refetches the list whenever anyone who can see it changes it, so a
  * partner's ticks show up straight away. EventSource reconnects by itself.
+ * Only once there's a session (a guest's or an account's): before that the
+ * list is empty and nobody else can change it.
  */
 export function useLiveList(listId: string) {
   const queryClient = useQueryClient();
+  const userId = useMe().data?.id;
   useEffect(() => {
-    if (typeof EventSource === 'undefined') return;
+    if (typeof EventSource === 'undefined' || !userId) return;
     const source = new EventSource(`/api/lists/${listId}/events`, {
       withCredentials: true,
     });
@@ -61,7 +65,7 @@ export function useLiveList(listId: string) {
     // After a dropped connection, catch up on anything missed.
     source.addEventListener('ready', refresh);
     return () => source.close();
-  }, [listId, queryClient]);
+  }, [listId, queryClient, userId]);
 }
 
 function useRefresh(listId: string) {

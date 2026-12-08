@@ -5,7 +5,7 @@ import {
   joinHouseholdSchema,
   updateHouseholdSchema,
 } from '@opencook/schemas';
-import { type AuthedEnv, requireUser } from '../context.js';
+import { type AuthedEnv, requireAccount, requireUser } from '../context.js';
 import {
   createHouseholdInvite,
   getAisleOrder,
@@ -45,7 +45,7 @@ export const householdRoutes = new Hono<AuthedEnv>()
       ),
     }),
   )
-  .post('/invites', (c) => {
+  .post('/invites', requireAccount('invite people to your household'), (c) => {
     const v = viewerOf(c);
     return c.json(
       createHouseholdInvite(c.get('db'), v.householdId, v.userId),

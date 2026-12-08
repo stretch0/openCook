@@ -71,6 +71,8 @@ export function useShoppingPreview(selection: ShoppingSelection | null) {
       api('/plan/shopping/preview', z.array(shoppingNeedSchema), {
         method: 'POST',
         body: json(selection),
+        // Works out what the plan needs; saves nothing, so no guest.
+        readOnly: true,
       }),
     enabled: !!selection,
     staleTime: 0,

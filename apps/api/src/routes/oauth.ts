@@ -3,7 +3,7 @@ import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
 import { forRequest } from '../config.js';
-import { type AppEnv, type AuthedEnv, requireUser } from '../context.js';
+import { type AppEnv, type AuthedEnv, requireAccount } from '../context.js';
 import {
   type AuthorizeParams,
   type ClientFetcher,
@@ -133,7 +133,8 @@ const consentSchema = z.object({
 export function consentRoutes(fetchImpl?: ClientFetcher) {
   return (
     new Hono<AuthedEnv>()
-      .use(requireUser)
+      // Connecting an AI assistant: accounts only.
+      .use(requireAccount('connect AI assistants'))
       /** What the app is asking for, checked. */
       .get('/request', async (c) => {
         const params = Object.fromEntries(

@@ -544,9 +544,7 @@ function Actions({
               {fork.isPending ? 'Saving…' : 'Save to my recipes'}
             </Button>
             <FormError
-              message={
-                fork.error instanceof Error ? fork.error.message : null
-              }
+              message={fork.error instanceof Error ? fork.error.message : null}
             />
           </>
         )}

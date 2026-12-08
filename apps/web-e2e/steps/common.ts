@@ -33,8 +33,12 @@ Given(
   },
 );
 
-Given('nobody is signed in', async () => {
-  // A new browser context: nobody is.
+Given('nobody is signed in', async ({ playwright, origin }) => {
+  // A new browser context: nobody is. Someone else has set openCook up,
+  // though (guests come after the admin's account), from outside it.
+  const other = await playwright.request.newContext({ baseURL: origin });
+  await signUp(other, origin, unique('Admin'));
+  await other.dispose();
 });
 
 /** Saves a recipe through the API and remembers it by its title. */

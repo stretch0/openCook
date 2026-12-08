@@ -213,6 +213,8 @@ export function useItemPreview(names: string[]) {
       api('/items/preview', z.array(itemPreviewSchema), {
         method: 'POST',
         body: json({ names: unique.slice(0, 200) }),
+        // Typing a recipe doesn't make anyone a guest; saving it does.
+        readOnly: true,
       }),
     enabled: unique.length > 0,
     placeholderData: keepPreviousData,

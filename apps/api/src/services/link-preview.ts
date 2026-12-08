@@ -1,5 +1,5 @@
 import type { Recipe } from '@opencook/schemas';
-import { esc, recipeSummary } from './public-page.js';
+import { esc, recipeJsonLd, recipeSummary, scriptJson } from './public-page.js';
 
 /** What a chat app or social site shows for a link to one of our pages. */
 export type LinkPreview = {
@@ -11,6 +11,10 @@ export type LinkPreview = {
   imageSize?: { width: number; height: number };
   type?: 'website' | 'article';
   url: string;
+  /** Schema.org data, so recipe importers can read the page. */
+  jsonLd?: unknown;
+  /** Keep it out of search engines (a recipe shared only by link). */
+  noindex?: boolean;
 };
 
 /**
@@ -35,6 +39,13 @@ export function withLinkPreview(html: string, p: LinkPreview): string {
       : []),
     `<meta property="og:url" content="${esc(p.url)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
+    ...(p.noindex ? ['<meta name="robots" content="noindex" />'] : []),
+    ...(p.jsonLd
+      ? [
+          `<link rel="canonical" href="${esc(p.url)}" />`,
+          `<script type="application/ld+json">${scriptJson(p.jsonLd)}</script>`,
+        ]
+      : []),
   ].join('\n    ');
   return html
     .replace(/<title>[^<]*<\/title>\s*/i, '')
@@ -71,6 +82,8 @@ export function recipePreview(origin: string, recipe: Recipe): LinkPreview {
       : { image: `${origin}/og-app.png`, imageSize: OG_SIZE }),
     type: 'article',
     url: `${origin}/recipes/${recipe.id}`,
+    jsonLd: recipeJsonLd(recipe, origin),
+    noindex: recipe.visibility !== 'public',
   };
 }
 

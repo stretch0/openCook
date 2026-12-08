@@ -7,6 +7,7 @@ import { StrictMode } from 'react';
 import * as ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './app/app';
+import { onGuestStarted } from './lib/api';
 import { CACHE_MAX_AGE, afterRestore, persistOptions } from './lib/cache';
 import { registerListChanges } from './lib/list-sync';
 
@@ -25,6 +26,9 @@ const queryClient = new QueryClient({
 });
 // Before anything is restored, so saved changes know how to send.
 registerListChanges(queryClient);
+// Someone just became a guest (their first change, lib/api.ts): what's on
+// screen was fetched signed out, so fetch it again as them.
+onGuestStarted(() => void queryClient.invalidateQueries());
 // Ask the browser rather than trusting the event: TanStack would otherwise
 // assume it's online when the app opens without signal.
 onlineManager.setEventListener((setOnline) => {

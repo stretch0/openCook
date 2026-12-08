@@ -116,4 +116,64 @@ describe('link previews', () => {
       expect(html).not.toContain('Secret sauce');
     }
   });
+
+  it('gives the app to someone signed out, with the recipe for importers', async () => {
+    const { app } = setup({ WEB_DIR: webDir() });
+    const { cookie } = await signUp(app, 'alex@example.com');
+    const create = async (visibility: string) =>
+      json(
+        await send(app, cookie, 'POST', '/api/recipes', {
+          title: `Dal (${visibility})`,
+          servings: 4,
+          ingredients: ['400 g red lentils'],
+          steps: ['Simmer.'],
+          visibility,
+        }),
+      );
+    const unlisted = await create('unlisted');
+    const html = await (await app.request(`/recipes/${unlisted.id}`)).text();
+    expect(html).toContain('<body></body>');
+    expect(meta(html, 'og:title')).toBe('Dal (unlisted)');
+    expect(meta(html, 'robots')).toBe('noindex');
+    const ld = JSON.parse(
+      html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1],
+    );
+    expect(ld).toMatchObject({
+      '@type': 'Recipe',
+      name: 'Dal (unlisted)',
+      recipeIngredient: ['400 g red lentils'],
+    });
+    // The app reads it without a session.
+    const read = await app.request(`/api/recipes/${unlisted.id}`);
+    expect(read.status).toBe(200);
+    expect(await read.json()).toMatchObject({ title: 'Dal (unlisted)' });
+
+    const open = await create('public');
+    const pub = await (await app.request(`/recipes/${open.id}`)).text();
+    expect(meta(pub, 'robots')).toBeUndefined();
+
+    // Private: nothing of it, signed out.
+    const secret = await create('private');
+    const gone = await app.request(`/recipes/${secret.id}`);
+    expect(gone.status).toBe(404);
+    expect(await gone.text()).not.toContain('Dal (private)');
+    expect((await app.request(`/api/recipes/${secret.id}`)).status).toBe(404);
+  });
+
+  it('gives the share page to someone signed out when guests are off', async () => {
+    const { app } = setup({ WEB_DIR: webDir(), GUEST_ACCESS: 'false' });
+    const { cookie } = await signUp(app, 'alex@example.com');
+    const dal = await json(
+      await send(app, cookie, 'POST', '/api/recipes', {
+        title: 'Dal',
+        servings: 4,
+        ingredients: ['400 g red lentils'],
+        steps: ['Simmer.'],
+        visibility: 'unlisted',
+      }),
+    );
+    const html = await (await app.request(`/recipes/${dal.id}`)).text();
+    expect(html).not.toContain('<body></body>');
+    expect(html).toContain('400 g');
+  });
 });

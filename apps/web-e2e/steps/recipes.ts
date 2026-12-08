@@ -311,7 +311,7 @@ When('they make it for {int}', async ({ world }, wanted: number) => {
   const title = world.notes.get('recipe') as string;
   const from = world.recipes.get(title)?.servings ?? 4;
   for (let n = from; n < wanted; n++) {
-    await stranger(world).getByRole('link', { name: 'More servings' }).click();
+    await stranger(world).getByLabel('More servings').click();
   }
 });
 
