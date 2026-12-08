@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9cedbfd8-474d-4e74-bbb2-04ad87043e57",
+  "id": "8fc456bf-612c-4d50-aadc-f3e2338fd68f",
   "prevId": "9564d1da-c98c-40f3-b593-716c44bf1067",
   "tables": {
     "account": {
@@ -661,14 +661,6 @@
         },
         "federated": {
           "name": "federated",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "is_anonymous": {
-          "name": "is_anonymous",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -2199,6 +2191,21 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'named'"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "shared": {
+          "name": "shared",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
         },
         "created_at": {
           "name": "created_at",

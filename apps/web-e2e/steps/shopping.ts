@@ -1,5 +1,7 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 import { Given, Then, When, type World, api, quoted, unique } from './fixtures';
+import { openList, shopView } from './list-pages';
+import { confirmSheet } from './dialogs';
 
 /** A line on the list: each has its own Edit button. */
 const bought = (page: Page, name: string | RegExp) =>
@@ -9,12 +11,6 @@ const bought = (page: Page, name: string | RegExp) =>
 /** A line in shopping mode, ticked as it goes in the trolley. */
 const got = (page: Page, name: string) =>
   page.getByRole('checkbox', { name: `Got ${name}` });
-
-async function openList(page: Page) {
-  if (!new URL(page.url()).pathname.startsWith('/list')) {
-    await page.goto('/list');
-  }
-}
 
 /** Opens something from the list's ⋯ menu. */
 async function listOption(page: Page, label: string) {
@@ -76,7 +72,7 @@ Then('Sam sees {string} on the list', async ({ world }, name: string) => {
 When('Sam ticks off {string}', async ({ world }, name: string) => {
   // In shopping mode; it's bought when Sam finishes the shop.
   const page = sam(world);
-  await page.getByRole('link', { name: 'Start shopping' }).click();
+  await page.getByRole('link', { name: 'Shop', exact: true }).click();
   await got(page, name).check();
   await page.getByRole('button', { name: /^Finish shop/ }).click();
   await expect(page.getByText(/Shop done/)).toBeVisible();
@@ -88,7 +84,7 @@ Then('I no longer see {string} on the list', async ({ page }, name: string) => {
 
 Then('I see {string} under recently bought', async ({ page }, text: string) => {
   // What's been bought is under Regulars, with when and how much.
-  await page.getByRole('link', { name: 'Regulars' }).click();
+  await listOption(page, 'Regulars');
   await expect(
     page
       .getByRole('list', { name: 'Regulars' })
@@ -330,6 +326,7 @@ Given(
   async ({ page }, section: string, item: string) => {
     await addSection(page, section);
     await moveItem(page, item, section);
+    await shopView(page);
     await expect(page.getByRole('region').first()).toHaveAccessibleName(
       section,
     );
@@ -339,6 +336,7 @@ Given(
 Then(
   'the first section on my list is {string}',
   async ({ page }, name: string) => {
+    await shopView(page);
     await expect(page.getByRole('region').first()).toHaveAccessibleName(name);
   },
 );
@@ -351,12 +349,15 @@ When('I add the shop {string}', async ({ page, world }, name: string) => {
   await shops.getByRole('button', { name: 'Add' }).click();
   await expect(shops.getByText(name)).toBeVisible();
   await shops.getByRole('button', { name: 'Done' }).click();
+  // The shop picked is what shopping mode follows.
+  await shopView(page);
   await expect(
     page.getByRole('combobox', { name: 'Shop' }).locator('option:checked'),
   ).toHaveText(name);
 });
 
 When('I pick the shop {string}', async ({ page }, name: string) => {
+  await shopView(page);
   await page
     .getByRole('combobox', { name: 'Shop' })
     .selectOption({ label: name });
@@ -365,19 +366,19 @@ When('I pick the shop {string}', async ({ page }, name: string) => {
 When(
   'I pick the shop {string} and start shopping',
   async ({ page }, name: string) => {
+    await shopView(page);
     await page
       .getByRole('combobox', { name: 'Shop' })
       .selectOption({ label: name });
-    await page.getByRole('link', { name: 'Start shopping' }).click();
   },
 );
 
 When('I remove the section {string}', async ({ page }, name: string) => {
   await listOption(page, 'Section order');
-  page.once('dialog', (d) => void d.accept());
   await orderSheet(page)
     .getByRole('button', { name: `Remove ${name}` })
     .click();
+  await confirmSheet(page).getByRole('button', { name: 'Remove' }).click();
   await expect(
     orderSheet(page).getByRole('button', { name: `Move ${name} up` }),
   ).toBeHidden();
@@ -385,6 +386,7 @@ When('I remove the section {string}', async ({ page }, name: string) => {
 });
 
 Then('my list has no {string} section', async ({ page }, name: string) => {
+  await shopView(page);
   await expect(page.getByRole('region', { name })).toHaveCount(0);
 });
 
@@ -392,7 +394,7 @@ Then('my list has no {string} section', async ({ page }, name: string) => {
 
 When('I start shopping', async ({ page }) => {
   await openList(page);
-  await page.getByRole('link', { name: 'Start shopping' }).click();
+  await page.getByRole('link', { name: 'Shop', exact: true }).click();
 });
 
 const toGet = (page: Page) => page.getByRole('group', { name: 'To get' });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { visibilitySchema } from './recipe.js';
 
 export const unitsSchema = z.enum(['metric', 'imperial']);
 export type Units = z.infer<typeof unitsSchema>;
@@ -20,6 +21,10 @@ export const meSchema = z.object({
    * they saved something. They can sign up and keep everything.
    */
   isAnonymous: z.boolean(),
+  /** Whether people on this server can find them by name. */
+  findable: z.boolean(),
+  /** Who can see a recipe they make, until they change it. */
+  newRecipeVisibility: visibilitySchema,
 });
 export type Me = z.infer<typeof meSchema>;
 
@@ -41,7 +46,13 @@ export type UpgradeGuest = z.infer<typeof upgradeGuestSchema>;
 export const BIO_MAX = 200;
 
 export const updateMeSchema = meSchema
-  .pick({ name: true, units: true, timezone: true })
+  .pick({
+    name: true,
+    units: true,
+    timezone: true,
+    findable: true,
+    newRecipeVisibility: true,
+  })
   .extend({ bio: z.string().trim().max(BIO_MAX).nullable() })
   .partial();
 export type UpdateMe = z.infer<typeof updateMeSchema>;
@@ -61,6 +72,11 @@ export const instanceInfoSchema = z.object({
    * first time they save something.
    */
   guestAccess: z.boolean(),
+  /**
+   * The address people should use (ORIGIN), for links to share. The app may
+   * be open at an older address the server still answers on.
+   */
+  origin: z.string(),
   /** Whether this server can search a photo library for recipe pictures. */
   photoSearch: z.boolean(),
   /** On a public demo, the login everyone shares; null otherwise. */

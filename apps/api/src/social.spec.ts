@@ -202,10 +202,92 @@ describe('following', () => {
     ).toEqual([{ id: ben.id, name: 'Ben', bio: null }]);
     expect(
       await json(await get(app, '/api/cooks/me/following', ben.cookie)),
-    ).toEqual([{ id: ada.id, name: 'Ada', bio: 'Bakes.' }]);
+    ).toEqual([
+      {
+        id: ada.id,
+        name: 'Ada',
+        bio: 'Bakes.',
+        username: null,
+        // How many public recipes they have, for the list of who you follow.
+        publicRecipes: 0,
+        followedByMe: true,
+      },
+    ]);
     // There's no way to list someone else's followers.
     const theirs = await get(app, `/api/cooks/${ada.id}/followers`, ben.cookie);
     expect(theirs.status).toBe(404);
+  });
+});
+
+describe('finding cooks here', () => {
+  async function find(app: App, cookie: string, q: string) {
+    const res = await get(app, `/api/cooks?q=${encodeURIComponent(q)}`, cookie);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Body[];
+  }
+
+  it('finds people by any part of their name, and not yourself', async () => {
+    const { app, db, ada, ben } = await cooks();
+    const danica = await person(app, 'dan@example.com', 'Danica Lopez');
+    await person(app, 'dani@example.com', 'Daniel Okafor');
+    await recipe(app, danica.cookie, 'Mole', 'public');
+    await recipe(app, danica.cookie, 'Family stew', 'private');
+    await send(app, ada.cookie, 'PUT', `/api/cooks/${danica.id}/follow`);
+    db.update(schema.user)
+      .set({ username: 'danica' })
+      .where(eq(schema.user.id, danica.id))
+      .run();
+
+    expect((await find(app, ada.cookie, 'dan')).map((c) => c.name)).toEqual([
+      'Danica Lopez',
+      'Daniel Okafor',
+    ]);
+    // Every word has to match, in any order and case.
+    const [found, ...rest] = await find(app, ada.cookie, 'LOPEZ dan');
+    expect(rest).toEqual([]);
+    expect(found).toEqual({
+      id: danica.id,
+      name: 'Danica Lopez',
+      bio: null,
+      username: 'danica',
+      publicRecipes: 1,
+      followedByMe: true,
+    });
+    expect((await find(app, ben.cookie, 'lopez'))[0].followedByMe).toBe(false);
+    // By username, with or without this server's name.
+    for (const q of ['@danica', '@danica@localhost:3000'])
+      expect((await find(app, ben.cookie, q)).map((c) => c.id)).toEqual([
+        danica.id,
+      ]);
+    // Not yourself, and wildcards are just characters.
+    expect(await find(app, danica.cookie, 'danica')).toEqual([]);
+    expect(await find(app, ada.cookie, '%')).toEqual([]);
+    expect(await find(app, ada.cookie, '_')).toEqual([]);
+  });
+
+  it("doesn't find someone who turned it off, though their profile still opens", async () => {
+    const { app, ada, ben } = await cooks();
+    expect((await json(await get(app, '/api/me', ada.cookie))).findable).toBe(
+      true,
+    );
+    const off = await json(
+      await send(app, ada.cookie, 'PATCH', '/api/me', { findable: false }),
+    );
+    expect(off.findable).toBe(false);
+    expect(await find(app, ben.cookie, 'ada')).toEqual([]);
+    expect((await get(app, `/api/cooks/${ada.id}`, ben.cookie)).status).toBe(
+      200,
+    );
+    await send(app, ada.cookie, 'PATCH', '/api/me', { findable: true });
+    expect((await find(app, ben.cookie, 'ada')).map((c) => c.id)).toEqual([
+      ada.id,
+    ]);
+  });
+
+  it('needs something to search for, and a signed-in cook', async () => {
+    const { app, ada } = await cooks();
+    expect((await get(app, '/api/cooks?q=', ada.cookie)).status).toBe(400);
+    expect((await get(app, '/api/cooks?q=ada', '')).status).toBe(401);
   });
 });
 
@@ -317,6 +399,7 @@ describe('social MCP tools', () => {
     const names = (await reader.listTools()).tools.map((t) => t.name);
     expect(names).toContain('get_feed');
     expect(names).toContain('get_cook');
+    expect(names).toContain('find_cooks');
     expect(names).not.toContain('follow_cook');
 
     const writer = await connect(app, ben.cookie, [
@@ -342,6 +425,25 @@ describe('social MCP tools', () => {
       cook: { id: ada.id, name: 'Ada' },
       url: `http://localhost:3000/recipes/${loaf.id}`,
     });
+
+    expect(
+      data(
+        await reader.callTool({
+          name: 'find_cooks',
+          arguments: { name: 'ad' },
+        }),
+      ),
+    ).toEqual([
+      {
+        id: ada.id,
+        url: `http://localhost:3000/cooks/${ada.id}`,
+        name: 'Ada',
+        username: null,
+        bio: null,
+        public_recipes: 1,
+        following: true,
+      },
+    ]);
 
     const cook = data(
       await reader.callTool({
@@ -369,5 +471,77 @@ describe('social MCP tools', () => {
         }),
       ),
     ).toEqual({ following: false, followers: 0 });
+  });
+
+  it('searches cooks and recipes on other servers that someone here follows', async () => {
+    const { app, db, ada, ben } = await cooks();
+    const sam = 'https://cook.example/users/sam';
+    const kim = 'https://cook.example/users/kim';
+    for (const [uri, name, handle] of [
+      [sam, 'Sam Ortiz', '@sam@cook.example'],
+      [kim, 'Kim Park', '@kim@cook.example'],
+    ]) {
+      db.insert(schema.remoteActor)
+        .values({ uri, inbox: `${uri}/inbox`, name, handle })
+        .run();
+    }
+    // Ben follows Sam; Kim only follows Ada, which stays private.
+    db.insert(schema.follow)
+      .values({ followerId: ben.id, followeeActorUri: sam, status: 'accepted' })
+      .run();
+    db.insert(schema.follow)
+      .values({ followerActorUri: kim, followeeId: ada.id, status: 'accepted' })
+      .run();
+    db.insert(schema.remoteRecipe)
+      .values({
+        uri: 'https://cook.example/notes/1',
+        actorUri: sam,
+        url: 'https://cook.example/r/1',
+        title: 'Green mole',
+        description: 'Pumpkin seeds and tomatillos.',
+        tags: ['mexican'],
+        ingredients: ['100 g pumpkin seeds'],
+        steps: ['Toast the seeds.'],
+        publishedAt: new Date(),
+      })
+      .run();
+
+    const found = await json(
+      await get(app, '/api/remote/cooks?q=ortiz', ada.cookie),
+    );
+    expect(found).toEqual([
+      {
+        uri: sam,
+        name: 'Sam Ortiz',
+        handle: '@sam@cook.example',
+        url: null,
+        summary: null,
+        status: null,
+      },
+    ]);
+    const forBen = (await (
+      await get(app, '/api/remote/cooks?q=sam', ben.cookie)
+    ).json()) as Body[];
+    expect(forBen[0].status).toBe('accepted');
+    expect(
+      await json(await get(app, '/api/remote/cooks?q=kim', ada.cookie)),
+    ).toEqual([]);
+
+    const recipes = await json(
+      await get(app, '/api/remote/recipes?q=mole%20mexican', ada.cookie),
+    );
+    expect(recipes).toMatchObject([
+      {
+        title: 'Green mole',
+        owner: { id: sam, name: 'Sam Ortiz' },
+        remote: {
+          handle: '@sam@cook.example',
+          url: 'https://cook.example/r/1',
+        },
+      },
+    ]);
+    expect(
+      await json(await get(app, '/api/remote/recipes?q=tamales', ada.cookie)),
+    ).toEqual([]);
   });
 });

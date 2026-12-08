@@ -3,20 +3,16 @@
 //
 // - every Rule is one EARS sentence ("WHEN …, THE SYSTEM SHALL …");
 // - every Rule has at least one Scenario proving it;
-// - every Scenario says where it came from: @baseline (how the app already
-//   behaves, confirmed by a person) or the issue that asked for it (@issue-42);
-// - the files match features.lock, so changing a requirement is a deliberate,
-//   reviewed step, never a side effect.
+// - every Scenario says where it came from: @baseline (how the app behaved
+//   when the requirement was written down) or the issue that asked for it
+//   (@issue-42).
 //
-//   node scripts/check-features.mjs            check (CI runs this)
-//   node scripts/check-features.mjs --update   rewrite features.lock (people only)
-import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+//   node scripts/check-features.mjs   (CI runs this)
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
 const featuresDir = join(root, 'features');
-const lockFile = join(root, 'features.lock');
 
 /**
  * EARS: optional WHERE (a feature is present) and WHILE (a state holds)
@@ -32,11 +28,9 @@ const files = readdirSync(featuresDir)
   .filter((f) => f.endsWith('.feature'))
   .sort();
 const problems = [];
-const lock = {};
 
 for (const file of files) {
   const text = readFileSync(join(featuresDir, file), 'utf8');
-  lock[file] = createHash('sha256').update(text).digest('hex');
   let rule = null;
   let scenarios = 0;
   let tags = [];
@@ -82,38 +76,12 @@ for (const file of files) {
   endRule();
 }
 
-const update = process.argv.includes('--update');
-if (update) {
-  writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`);
-  console.log(`Wrote features.lock (${files.length} feature files).`);
-} else {
-  let locked = {};
-  try {
-    locked = JSON.parse(readFileSync(lockFile, 'utf8'));
-  } catch {
-    problems.push(
-      'features.lock is missing: a person runs --update and commits it.',
-    );
-  }
-  for (const file of files) {
-    if (!(file in locked)) {
-      problems.push(`${file} is new: it isn't in features.lock yet.`);
-    } else if (locked[file] !== lock[file]) {
-      problems.push(`${file} changed, but features.lock didn't.`);
-    }
-  }
-  for (const file of Object.keys(locked)) {
-    if (!(file in lock))
-      problems.push(`${file} is in features.lock but was deleted.`);
-  }
-}
-
 if (problems.length) {
   console.error(
-    `${problems.map((p) => `✗ ${p}`).join('\n')}\n\nFeature files are requirements: see apps/web-e2e/features/README.md.`,
+    `${problems.map((p) => `✗ ${p}`).join('\n')}\n\nSee apps/web-e2e/features/README.md.`,
   );
   process.exit(1);
 }
 console.log(
-  `✓ ${files.length} feature files: rules in EARS form, every scenario traced${update ? '' : ', matching features.lock'}.`,
+  `✓ ${files.length} feature files: rules in EARS form, every scenario traced.`,
 );

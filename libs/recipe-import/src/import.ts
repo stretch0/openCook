@@ -34,7 +34,6 @@ export function parseRecipePage(html: string, url: string): ImportResult {
         cookMinutes: r.cookMinutes,
         cuisine: r.cuisine,
         tags: r.tags,
-        visibility: 'private',
         sourceUrl: url,
         sourceName:
           siteName ?? r.author ?? new URL(url).hostname.replace(/^www\./, ''),

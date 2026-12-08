@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { HouseholdInvite } from '@opencook/schemas';
-import { useMe } from '../lib/queries';
+import { useMe, useOrigin } from '../lib/queries';
 import { createHouseholdInvite, useHousehold } from '../lib/shopping';
 import { FormError } from './auth-card';
 import { SignUpPrompt } from './sign-up-prompt';
@@ -17,7 +17,7 @@ function hintDismissed() {
 }
 
 /** "Alex", "Alex and Sam", "Alex, Sam and Jo", "4 others". */
-function othersText(names: string[]) {
+export function othersText(names: string[]) {
   if (names.length > 3) return `${names.length} others`;
   if (names.length === 1) return names[0];
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
@@ -82,6 +82,7 @@ export function inviteMessage(name?: string) {
 /** A household invite link to copy or send, saying what it shares. */
 export function InviteSheet({ onClose }: { onClose: () => void }) {
   const { data: me } = useMe();
+  const origin = useOrigin();
   const [invite, setInvite] = useState<HouseholdInvite | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -102,7 +103,7 @@ export function InviteSheet({ onClose }: { onClose: () => void }) {
     };
   }, [account]);
 
-  const link = invite ? `${window.location.origin}/join/${invite.code}` : null;
+  const link = invite ? `${origin}/join/${invite.code}` : null;
   const copy = async () => {
     if (!link) return;
     try {

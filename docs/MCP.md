@@ -2,15 +2,11 @@
 
 openCook has an [MCP](https://modelcontextprotocol.io) server, so an AI assistant can find, save and change your recipes for you: "save this recipe", "what can I make with chickpeas?", "scale the dal for 6 and read me the method".
 
-## Connect Claude or ChatGPT
+## Connect an assistant
 
-In openCook, open **Settings → AI assistants**.
+In openCook, open **Settings → AI assistants** and copy the address (`https://<your openCook>/mcp`). In your assistant (Claude, ChatGPT, or any other that takes MCP connectors), add a custom connector with that address. Most only let you add one on their website, not in their phone app; once it's added, it works in the app too. ChatGPT needs a plan that allows custom MCP servers.
 
-- **Claude**: press **Add to Claude**. It opens Claude's _Add custom connector_ screen with openCook's name and address filled in ([Claude's install link](https://claude.com/docs/connectors/building/directory-vs-custom)). Confirm, then Connect.
-- **ChatGPT**: press **Add to ChatGPT**. ChatGPT has no link that fills in a connector, so the button copies the address (`https://<your openCook>/mcp`) and opens ChatGPT's Plugins page: choose **+ → Add custom MCP server**, name it, paste the address, create it and sign in. ChatGPT needs a plan that allows custom MCP servers (in a workspace, an admin may have to allow them).
-- **Anything else**, or if a button doesn't open: copy the address and add it as a custom connector.
-
-Either way the app sends you to openCook: sign in if you need to, check what it's asking for (untick anything you don't want it to do), and press **Allow**. You're sent back, connected.
+The app then sends you to openCook: sign in if you need to, check what it's asking for (untick anything you don't want it to do), and press **Allow**. You're sent back, connected.
 
 Nobody gets in with the address alone: `/mcp` answers 401 without a token, the app only gets one after someone with an account here signs in and allows it, and it only ever sees what that person can. The app gets an access token that lasts an hour and a refresh token it swaps for a new pair each time (a replayed one ends the connection). Disconnect it any time in **Settings → AI assistants**.
 
@@ -46,6 +42,7 @@ Both kinds of connection use the same permissions (scopes): `recipes:read`, `rec
 | `add_to_collection`      | Adds recipes to a collection (any recipe you can see)                                                                                                                                                                                                                                                                                                                         | `recipes:write` |
 | `remove_from_collection` | Takes a recipe out of a collection; never deletes the recipe                                                                                                                                                                                                                                                                                                                  | `recipes:write` |
 | `get_feed`               | New public recipes from cooks you follow, here and on other servers, newest first                                                                                                                                                                                                                                                                                             | `recipes:read`  |
+| `find_cooks`             | Cooks on this server by name or username, with ids for `follow_cook`                                                                                                                                                                                                                                                                                                          | `recipes:read`  |
 | `get_cook`               | A cook's bio, counts and public recipes                                                                                                                                                                                                                                                                                                                                       | `recipes:read`  |
 | `follow_cook`            | Follows a cook (by id, or the writer of a recipe); the person followed can see it                                                                                                                                                                                                                                                                                             | `recipes:write` |
 | `unfollow_cook`          | Stops following a cook                                                                                                                                                                                                                                                                                                                                                        | `recipes:write` |

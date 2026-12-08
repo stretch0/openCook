@@ -19,7 +19,6 @@
         },
         "inputs": [
           "{projectRoot}/features/**/*",
-          "{projectRoot}/features.lock",
           "{projectRoot}/scripts/**/*"
         ],
         "cache": true

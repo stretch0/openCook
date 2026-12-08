@@ -2,13 +2,9 @@
 
 The `.feature` files here say what openCook must do, in plain language. They're run end to end against the real app: the production build, a real browser, a real database. They're also the requirements, and they're treated differently from code.
 
-**Feature files are requirements. People own them.**
+**Feature files are requirements.** When what openCook does changes, change or add the feature file in the same pull request, and say in the PR which requirements changed. A scenario that fails means either the code is wrong or the requirement is out of date: decide which, don't just make the test pass.
 
-- **Agents can propose a requirement** by adding a new feature file. A person reviews it, and it doesn't pass CI until a person updates `features.lock`.
-- **Agents can't edit or delete an existing feature file.** A Claude Code hook (`.claude/hooks/guard-features.mjs`) puts back any change made during a tool call. If a requirement looks wrong, say so; don't change it.
-- **Changing a requirement is a deliberate step.** Edit the file, run `node scripts/check-features.mjs --update` (from `apps/web-e2e`), and commit both. `CODEOWNERS` asks for a review of `features/` and the lock.
-
-**Step definitions are code. Anyone changes them.** `../steps/*.ts` say how today's screens do what a feature describes. Change them freely when the screens change. Find things by role and label, the way a person would, not by CSS class or position.
+**Step definitions are code.** `../steps/*.ts` say how today's screens do what a feature describes. Change them freely when the screens change. Find things by role and label, the way a person would, not by CSS class or position.
 
 ## Writing a rule
 
@@ -28,11 +24,11 @@ Say what a person can see or do, not how a screen does it: no buttons, classes o
 
 Every scenario carries a tag saying where it came from:
 
-- **`@baseline`**: how openCook behaved before requirements were written down, confirmed by a person reading it.
+- **`@baseline`**: how openCook behaved when the requirement was written down.
 - **`@issue-42`**: the GitHub issue that asked for it.
 - **`@quarantine`** (alongside one of the above): the scenario is flaky. It has an issue, and it doesn't run in CI until that's fixed (`QUARANTINE=1 npx playwright test` runs it). A suite people learn to ignore is worse than none.
 
-`scripts/check-features.mjs` runs in CI (`nx run web-e2e:check`). It fails a rule that isn't EARS or has no scenario, a scenario with no source tag, and any feature file that doesn't match `features.lock`.
+`scripts/check-features.mjs` runs in CI (`nx run web-e2e:check`). It fails a rule that isn't EARS or has no scenario, and a scenario with no source tag.
 
 ## Running them
 

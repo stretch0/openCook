@@ -34,6 +34,7 @@ describe('App', () => {
               contact: null,
               needsSetup: true,
               guestAccess: false,
+              origin: 'http://localhost',
               photoSearch: false,
               demo: null,
             })
@@ -63,6 +64,7 @@ describe('App', () => {
             contact: null,
             needsSetup: false,
             guestAccess: true,
+            origin: 'http://localhost',
             photoSearch: false,
             demo: null,
           });

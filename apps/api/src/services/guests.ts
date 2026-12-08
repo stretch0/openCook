@@ -263,6 +263,12 @@ function moveUserRows(tx: Tx, from: string, to: string) {
     .set({ ownerId: to })
     .where(eq(s.image.ownerId, from))
     .run();
+  // Who made a list (not a foreign key, so easy to miss): private lists
+  // stay theirs.
+  tx.update(s.shoppingList)
+    .set({ ownerId: to })
+    .where(eq(s.shoppingList.ownerId, from))
+    .run();
   tx.update(s.cookLog)
     .set({ userId: to })
     .where(eq(s.cookLog.userId, from))

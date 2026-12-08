@@ -26,7 +26,7 @@ export function RemoteRecipePage() {
   if (error || !recipe) {
     return (
       <>
-        <BackLink to="/discover?tab=following">Following</BackLink>
+        <BackLink to="/discover">Discover</BackLink>
         <p>This recipe isn't here any more.</p>
       </>
     );
@@ -40,7 +40,7 @@ export function RemoteRecipePage() {
 
   return (
     <>
-      <BackLink to="/discover?tab=following">Following</BackLink>
+      <BackLink to="/discover">Discover</BackLink>
       <RecipeThumb
         url={recipe.imageUrl}
         title={recipe.title}
@@ -100,7 +100,7 @@ export function RemoteRecipePage() {
           })
         }
       >
-        {copy.isPending ? 'Copying…' : 'Copy to my recipes'}
+        {copy.isPending ? 'Saving…' : 'Save to my recipes'}
       </Button>
       <FormError
         message={copy.error instanceof Error ? copy.error.message : null}

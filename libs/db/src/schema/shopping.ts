@@ -1,5 +1,6 @@
 import {
   index,
+  integer,
   primaryKey,
   real,
   sqliteTable,
@@ -12,7 +13,9 @@ import { item } from './items.js';
 
 /**
  * Every household has one ongoing list it keeps adding to and ticking off;
- * named lists ("BBQ Saturday") are optional extras.
+ * named lists ("BBQ Saturday") are optional extras. A named list starts
+ * private to whoever made it; they can share it with the household. The
+ * ongoing list is always shared.
  */
 export const shoppingList = sqliteTable(
   'shopping_list',
@@ -25,6 +28,15 @@ export const shoppingList = sqliteTable(
     kind: text('kind', { enum: ['ongoing', 'named'] })
       .notNull()
       .default('named'),
+    /**
+     * Who made it (a user id). Null for the ongoing list and for lists made
+     * before sharing was a choice. Not a foreign key: SQLite can't add one
+     * with ON DELETE to an existing table, and a plain one would stop a user
+     * being deleted.
+     */
+    ownerId: text('owner_id'),
+    /** Everyone in the household sees it; otherwise only its owner. */
+    shared: integer('shared', { mode: 'boolean' }).notNull().default(true),
     ...timestamps,
   },
   (t) => [index('shopping_list_household_idx').on(t.householdId)],

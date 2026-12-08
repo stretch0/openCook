@@ -164,7 +164,7 @@ export function presentRecipe(
     url: `${origin}/recipes/${recipe.id}`,
     /** Opens signed out, for sharing; only when the recipe isn't private. */
     share_url:
-      recipe.visibility === 'private' ? null : `${origin}/r/${recipe.id}`,
+      recipe.visibility === 'private' ? null : `${origin}/recipes/${recipe.id}`,
     title: recipe.title,
     description: recipe.description,
     servings: target,
@@ -219,7 +219,9 @@ const recipeFields = {
   tags: z.array(z.string().max(50)).max(30).optional(),
   visibility: visibilitySchema
     .optional()
-    .describe('private (default), unlisted (anyone with the link) or public.'),
+    .describe(
+      "private, unlisted (anyone with the link) or public. Leave out for the cook's own setting (public unless they changed it).",
+    ),
   source_url: z.url().optional().describe('Where the recipe came from.'),
   source_name: z.string().max(200).optional(),
   image_url: z

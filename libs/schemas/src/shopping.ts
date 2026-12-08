@@ -29,6 +29,10 @@ export const shoppingListSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
   kind: z.enum(['ongoing', 'named']),
+  /** Everyone in the household sees it; otherwise only the person who made it. */
+  shared: z.boolean(),
+  /** Whether this person can share it or make it private. */
+  canChangeSharing: z.boolean(),
   /** Lines still to buy. */
   remaining: z.number(),
 });
@@ -38,6 +42,10 @@ export const shoppingListSchema = z.object({
   id: z.string(),
   name: z.string(),
   kind: z.enum(['ongoing', 'named']),
+  /** Everyone in the household sees it; otherwise only the person who made it. */
+  shared: z.boolean(),
+  /** Whether this person can share it or make it private. */
+  canChangeSharing: z.boolean(),
   /**
    * The section order of the shop this person is shopping at (or the
    * household's usual one), every section included.
@@ -59,6 +67,17 @@ export type ShoppingList = z.infer<typeof shoppingListSchema>;
 export const createListSchema = z.object({
   name: z.string().trim().min(1).max(100),
 });
+
+/** Rename a list, share it with the household or make it private. */
+export const updateListSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100).optional(),
+    shared: z.boolean().optional(),
+  })
+  .refine((v) => v.name !== undefined || v.shared !== undefined, {
+    message: 'Nothing to change.',
+  });
+export type UpdateList = z.infer<typeof updateListSchema>;
 
 /** Something to add: a line of text ("2 x milk", "500 g mince") or fields. */
 export const listEntrySchema = z.union([

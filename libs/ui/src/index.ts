@@ -7,3 +7,4 @@ export * from './chip.js';
 export * from './sheet.js';
 export * from './notice.js';
 export * from './icons.js';
+export * from './confirm.js';

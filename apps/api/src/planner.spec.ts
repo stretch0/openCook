@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { type Db, schema } from '@opencook/db';
 import { type App, get, json, send, setup, signUp } from './test-utils.js';
 
@@ -13,7 +14,10 @@ type Need = {
 };
 
 async function recipe(app: App, cookie: string, body: object) {
-  const res = await send(app, cookie, 'POST', '/api/recipes', body);
+  const res = await send(app, cookie, 'POST', '/api/recipes', {
+    visibility: 'private',
+    ...body,
+  });
   expect(res.status).toBe(201);
   return (await res.json()) as {
     id: string;
@@ -447,6 +451,18 @@ describe('pantry', () => {
 });
 
 describe('planning by the week', () => {
+  // "This week" is the server's week: pin the clock to the week these
+  // dates were written for.
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-12-02T12:00:00Z'),
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('plans meals for a week without a day, and pins one when it matters', async () => {
     const { app } = setup();
     const { cookie } = await signUp(app, 'cook@example.com');

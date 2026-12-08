@@ -1,0 +1,93 @@
+---
+import Base from '../layouts/Base.astro';
+import { install, product } from '../content';
+import { howToInstall, softwareApplication } from '../structured';
+
+const site = Astro.site as URL;
+---
+
+<Base
+  title="Self-hosting openCook with Docker"
+  crumb="Self-hosting"
+  description="How to self-host openCook, the open-source recipe manager: one Docker image with SQLite, on a home server, NAS, Raspberry Pi or Fly.io, with HTTPS, upgrades and backups."
+  jsonLd={[howToInstall(), softwareApplication(site)]}
+>
+  <section>
+    <div class="narrow">
+      <p class="eyebrow">Self-hosting</p>
+      <h1>Self-host openCook with Docker</h1>
+      <p class="lede">
+        openCook ships as one Docker image, <code>{product.image}</code>, with the database built in.
+        Your recipes stay on a machine you control.
+      </p>
+
+      <h2>What you need</h2>
+      <ul class="ticks">{install.requirements.map((r) => <li>{r}</li>)}</ul>
+
+      <h2>Install in four steps</h2>
+      <ol class="steps">
+        {
+          install.steps.map((s) => (
+            <li>
+              <h3>{s.name}</h3>
+              <p>{s.text}</p>
+              {s.code && (
+                <pre><code>{s.code}</code></pre>
+              )}
+            </li>
+          ))
+        }
+      </ol>
+      <p>
+        Every setting, such as the instance name, invite-only sign-up and password sign-in, is listed in{' '}
+        <a href={`${product.repo}/blob/main/.env.example`} rel="noopener">.env.example</a>.
+      </p>
+    </div>
+  </section>
+
+  <section aria-labelledby="where">
+    <div class="narrow">
+      <h2 id="where">Where to run it</h2>
+      <table>
+        <thead><tr><th scope="col">Where</th><th scope="col">Notes</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Home server or NAS</th><td>Any machine with Docker. Put Caddy or Traefik in front for HTTPS, and set <code>TRUST_PROXY=true</code>.</td></tr>
+          <tr><th scope="row">Raspberry Pi</th><td>Use a 64-bit OS: the image is built for arm64 as well as amd64.</td></tr>
+          <tr><th scope="row">Fly.io</th><td>{install.fly} <a href={install.flyGuide} rel="noopener">Fly.io guide</a>.</td></tr>
+          <tr><th scope="row">A VPS</th><td>A small virtual server with Docker works the same way as a home server.</td></tr>
+        </tbody>
+      </table>
+      <p class="muted">
+        Passkeys need HTTPS (or <code>localhost</code>). An AI assistant also needs an <code>https://</code> address
+        its servers can reach.
+      </p>
+    </div>
+  </section>
+
+  <section aria-labelledby="upgrade">
+    <div class="narrow">
+      <h2 id="upgrade">Upgrading</h2>
+      <p>Back up first, then pull the new image and restart. Database changes are applied when openCook starts.</p>
+      <pre><code>{install.upgrade}</code></pre>
+
+      <h2>Backups</h2>
+      <p>
+        Everything lives in two places: the <code>./data</code> folder (the SQLite database and recipe
+        photos) and your <code>.env</code>. The simplest backup is to stop openCook, archive both, and start it again:
+      </p>
+      <pre><code>{install.backup}</code></pre>
+      <p>
+        To back up without stopping, <code>docker compose exec opencook node backup.js</code> copies the database
+        safely first. Each person can also download their own recipes, with photos and notes, from Settings. See the{' '}
+        <a href={`${product.repo}#backups`} rel="noopener">backup and restore guide</a>.
+      </p>
+
+      <h2>Privacy</h2>
+      <ul class="ticks">
+        <li>Recipes are private to their owner and household unless made unlisted or public.</li>
+        <li>Admins manage invites; they can't see other people's private recipes in the app.</li>
+        <li>Whoever runs the server can read what's stored on it, as with any server: only host data for people who trust you, and set <code>INSTANCE_CONTACT</code> so they know who that is.</li>
+      </ul>
+    </div>
+  </section>
+</Base>

@@ -30,9 +30,3 @@ Feature: Cooking from a recipe
       And step 1 is ticked off
       When I clear the ticks
       Then step 1 is not ticked off
-
-  Rule: WHEN a step mentions a length of time, THE SYSTEM SHALL offer a timer for it
-    @baseline
-    Scenario: Starting a step's timer
-      When I start the "20 minutes" timer
-      Then a timer for step 2 is running

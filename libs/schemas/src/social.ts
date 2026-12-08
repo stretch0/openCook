@@ -31,6 +31,20 @@ export const cookProfileSchema = cookSchema.extend({
 });
 export type CookProfile = z.infer<typeof cookProfileSchema>;
 
+/** Looking for cooks on this server by name or username. */
+export const cookSearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(100),
+});
+
+/** A cook found by name: enough to tell people apart and follow them. */
+export const cookMatchSchema = cookSchema.extend({
+  /** Their fediverse username here, if they've picked one. */
+  username: z.string().nullable(),
+  publicRecipes: z.number().int(),
+  followedByMe: z.boolean(),
+});
+export type CookMatch = z.infer<typeof cookMatchSchema>;
+
 /** After following or unfollowing. */
 export const followStateSchema = z.object({
   followedByMe: z.boolean(),

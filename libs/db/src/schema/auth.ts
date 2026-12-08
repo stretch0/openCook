@@ -34,6 +34,17 @@ export const user = sqliteTable('user', {
    * federation on.
    */
   username: text('username').unique(),
+  /** Whether people on this server can find them by name (Find cooks). */
+  findable: integer('findable', { mode: 'boolean' }).notNull().default(true),
+  /**
+   * Who can see a recipe they write, import or add from an AI assistant, until
+   * they change it. Copies of other cooks' recipes always start private.
+   */
+  newRecipeVisibility: text('new_recipe_visibility', {
+    enum: ['private', 'unlisted', 'public'],
+  })
+    .notNull()
+    .default('public'),
   /** Whether people on other servers (Mastodon…) may follow them. */
   federated: integer('federated', { mode: 'boolean' }).notNull().default(false),
   /**

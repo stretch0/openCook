@@ -1,11 +1,10 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { groupByAisle } from '@opencook/domain';
 import type { AddedListItem, ListItem } from '@opencook/schemas';
 import { FormError } from '../components/auth-card';
 import { EditItemButton, EditSheet, ItemText } from '../components/list-item';
-import { SectionOrderSheet, ShopPicker, ShopsSheet } from '../components/shops';
-import { InviteSheet, SharedWith } from '../components/invite-sheet';
+import { SectionOrderSheet, ShopsSheet } from '../components/shops';
+import { InviteSheet, othersText } from '../components/invite-sheet';
 import { SyncStatus } from '../components/sync-status';
 import { useListChanges } from '../lib/list-sync';
 import { useItemSuggestions } from '../lib/recipes';
@@ -13,12 +12,16 @@ import {
   useAddToList,
   useCreateList,
   useDeleteList,
+  useHousehold,
   useLists,
+  useListSharing,
   useLiveList,
   useMergeItems,
   useShoppingList,
 } from '../lib/shopping';
 import { useRestock } from '../lib/planner';
+import { useMe } from '../lib/queries';
+import { listAsText } from '@opencook/domain';
 import {
   Button,
   buttonClass,
@@ -27,8 +30,9 @@ import {
   Icon,
   Input,
   Notice,
-  Select,
   Sheet,
+  Tag,
+  useConfirm,
 } from '@opencook/ui';
 
 /** Where a list's pages live: /list for the ongoing one, /list/:id otherwise. */
@@ -38,9 +42,10 @@ export function listPath(listId: string, page = '') {
 }
 
 /**
- * The household's shopping list: add things, tidy them up, then start
- * shopping to tick them off in the shop. Sections follow the walk round the
- * shop picked. Changes from anyone else in the household appear live.
+ * A shopping list: one plain list to add things to and tidy up. The ongoing
+ * list is the household's; a named one is private to whoever made it until
+ * they share it. Start shopping shows it by section, in the order of the shop picked,
+ * to tick off. Changes from anyone else in the household appear live.
  */
 export function ListPage() {
   const { listId = 'ongoing' } = useParams();
@@ -56,30 +61,46 @@ export function ListPage() {
   const finished = (useLocation().state as { bought?: number } | null)?.bought;
   const create = useCreateList();
   const remove = useDeleteList();
+  const sharing = useListSharing(listId);
+  const [naming, setNaming] = useState(false);
+  const [shared, setShared] = useState<string | null>(null);
+  const [confirm, confirming] = useConfirm();
 
   if (list.isPending) return <p className="text-muted">Loading…</p>;
-  if (list.error || !list.data) return <p>This list doesn't exist.</p>;
+  if (list.error || !list.data)
+    return (
+      <p>
+        This list doesn't exist, or it's private.{' '}
+        <Link to="/list" className="underline">
+          Back to the shopping list
+        </Link>
+      </p>
+    );
   const data = list.data;
-  const groups = groupByAisle(
-    data.items,
-    data.aisleOrder,
-    data.sections.filter((s) => s.custom),
-  );
+
+  const shareList = async () => {
+    const text = listAsText(data.name, data.items);
+    setShared(null);
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: data.name, text });
+        return;
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return; // closed the sheet
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setShared('List copied. Paste it into a message.');
+    } catch {
+      setShared('Sharing isn’t available in this browser.');
+    }
+  };
 
   const menuItems: { label: string; run: () => void; danger?: boolean }[] = [
-    {
-      label: 'New list',
-      run: () => {
-        const listName = window.prompt(
-          'Name for the new list (e.g. BBQ Saturday)',
-        );
-        if (listName?.trim()) {
-          create.mutate(listName.trim(), {
-            onSuccess: (l) => navigate(`/list/${l.id}`),
-          });
-        }
-      },
-    },
+    ...(data.items.length > 0
+      ? [{ label: 'Share', run: () => void shareList() }]
+      : []),
     { label: 'Regulars', run: () => navigate(listPath(listId, 'regulars')) },
     { label: 'Section order', run: () => setOrdering(true) },
     {
@@ -87,14 +108,37 @@ export function ListPage() {
       run: () => setEditingShops(true),
     },
     { label: 'Pantry', run: () => navigate('/pantry') },
-    { label: 'Share this list', run: () => setInviting(true) },
+    ...(data.canChangeSharing
+      ? [
+          {
+            label: data.shared ? 'Make private' : 'Share with household',
+            run: () =>
+              sharing.mutate(!data.shared, {
+                onSuccess: (l) =>
+                  setShared(
+                    l.shared
+                      ? `Everyone in your household can see “${l.name}” now.`
+                      : `Only you can see “${l.name}” now.`,
+                  ),
+              }),
+          },
+        ]
+      : []),
+    { label: 'Invite someone', run: () => setInviting(true) },
     ...(data.kind === 'named'
       ? [
           {
             label: 'Delete list',
             danger: true,
-            run: () => {
-              if (window.confirm(`Delete “${data.name}”?`)) {
+            run: async () => {
+              if (
+                await confirm({
+                  title: `Delete “${data.name}”?`,
+                  message: 'Everything on it goes too.',
+                  confirmLabel: 'Delete',
+                  danger: true,
+                })
+              ) {
                 remove.mutate(data.id, {
                   onSuccess: () => navigate('/list'),
                 });
@@ -108,11 +152,28 @@ export function ListPage() {
   return (
     <>
       <div className="flex items-center gap-2">
-        <ListSwitcher current={data.id} name={data.name} />
+        <ListPicker
+          current={data.id}
+          name={data.name}
+          onNew={() => setNaming(true)}
+          onInvite={() => setInviting(true)}
+        />
+        {data.items.length > 0 && (
+          <Link
+            to={listPath(listId, 'shop')}
+            className={cx(
+              buttonClass({ variant: 'primary', size: 'sm' }),
+              'ml-auto gap-1.5',
+            )}
+          >
+            <Icon name="list" className="h-4 w-4" />
+            Shop
+          </Link>
+        )}
         <Button
           variant="secondary"
           size="sm"
-          className="ml-auto"
+          className={data.items.length > 0 ? undefined : 'ml-auto'}
           aria-haspopup="dialog"
           aria-label="List options"
           onClick={() => setMenu(true)}
@@ -120,7 +181,7 @@ export function ListPage() {
           <Icon name="more" className="h-5 w-5" />
         </Button>
       </div>
-      <SharedWith what="list" />
+      {shared && <Notice>{shared}</Notice>}
       <SyncStatus />
       {finished ? (
         <Notice>
@@ -128,25 +189,6 @@ export function ListPage() {
         </Notice>
       ) : null}
       <AddBox listId={listId} />
-      <div className="flex flex-wrap items-center gap-2">
-        {data.items.length > 0 && (
-          <Link
-            to={listPath(listId, 'shop')}
-            className={buttonClass({ variant: 'primary' })}
-          >
-            Start shopping
-          </Link>
-        )}
-        <Link
-          to={listPath(listId, 'regulars')}
-          className={buttonClass({ variant: 'secondary' })}
-        >
-          Regulars
-        </Link>
-        {data.shops.length > 0 && (
-          <ShopPicker list={data} className="ml-auto text-sm" />
-        )}
-      </div>
       {data.kind === 'ongoing' && <RestockBanner />}
 
       {data.items.length === 0 ? (
@@ -160,32 +202,21 @@ export function ListPage() {
           </p>
         </div>
       ) : (
-        <div className="space-y-3" aria-label="To get" role="group">
-          {groups.map((g) => (
-            <section
-              key={g.category}
-              className={cx(cardClass('none'), 'p-0')}
-              aria-label={g.name}
-            >
-              <h2 className="border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted">
-                {g.name}
-              </h2>
-              <ul className="divide-y divide-border">
-                {g.items.map((item) => (
-                  <li key={item.id} className="flex items-stretch">
-                    <div className="flex min-h-12 min-w-0 flex-1 items-center py-2.5 pl-4">
-                      <ItemText item={item} />
-                    </div>
-                    <EditItemButton
-                      item={item}
-                      onEdit={() => setEditing(item)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
+        // One plain list, in the order things were added: sections are
+        // for the shop, so they're in shopping mode.
+        <ul
+          aria-label="To get"
+          className={cx(cardClass('none'), 'divide-y divide-border p-0')}
+        >
+          {data.items.map((item) => (
+            <li key={item.id} className="flex items-stretch">
+              <div className="flex min-h-12 min-w-0 flex-1 items-center py-2.5 pl-4">
+                <ItemText item={item} />
+              </div>
+              <EditItemButton item={item} onEdit={() => setEditing(item)} />
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       {menu && (
@@ -228,7 +259,71 @@ export function ListPage() {
           onClose={() => setEditing(null)}
         />
       )}
+      {naming && (
+        <NewListSheet
+          pending={create.isPending}
+          onCreate={(name) =>
+            create.mutate(name, {
+              onSuccess: (l) => {
+                setNaming(false);
+                navigate(`/list/${l.id}`);
+              },
+            })
+          }
+          onClose={() => setNaming(false)}
+        />
+      )}
+      {confirming}
     </>
+  );
+}
+
+/** Names a new list, e.g. for a barbecue, alongside the ongoing one. */
+function NewListSheet({
+  pending,
+  onCreate,
+  onClose,
+}: {
+  pending: boolean;
+  onCreate: (name: string) => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (name.trim()) onCreate(name.trim());
+  };
+  return (
+    <Sheet label="New list" onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">New list</h2>
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          List name
+          <Input
+            autoFocus
+            value={name}
+            placeholder="e.g. BBQ Saturday"
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <p className="text-sm text-muted">
+          Only you can see it until you share it with your household.
+        </p>
+        <div className="flex gap-2">
+          <Button
+            type="submit"
+            variant="primary"
+            className="flex-1"
+            disabled={pending || !name.trim()}
+          >
+            Create list
+          </Button>
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Sheet>
   );
 }
 
@@ -394,40 +489,87 @@ function withAmount(typed: string, name: string) {
   return amount ? `${amount} ${name}` : name;
 }
 
-function ListSwitcher({ current, name }: { current: string; name: string }) {
-  const lists = useLists();
-  const navigate = useNavigate();
-  const others = lists.data ?? [];
+/**
+ * The list's name, which opens the household's lists: switch between them
+ * or start a new one (e.g. for a barbecue). Every list is the household's.
+ */
+function ListPicker({
+  current,
+  name,
+  onNew,
+  onInvite,
+}: {
+  current: string;
+  name: string;
+  onNew: () => void;
+  onInvite: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const lists = useLists().data ?? [];
+  const { data: me } = useMe();
+  const household = useHousehold();
+  const others = (household.data?.members ?? [])
+    .filter((m) => m.id !== me?.id)
+    .map((m) => m.name);
+  const close = (then?: () => void) => {
+    setOpen(false);
+    then?.();
+  };
 
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      {/* The ongoing list is just "the list"; a named one says which. */}
-      <h1
-        className={
-          others.length > 1 ? 'sr-only' : 'truncate text-2xl font-semibold'
-        }
-      >
-        {name}
-      </h1>
-      {others.length > 1 && (
-        <Select
-          className="w-auto py-1.5 text-sm"
-          aria-label="Switch list"
-          value={current}
-          onChange={(e) => {
-            const l = others.find((x) => x.id === e.target.value);
-            navigate(
-              l?.kind === 'ongoing' ? '/list' : `/list/${e.target.value}`,
-            );
-          }}
+    <>
+      <h1 className="min-w-0">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          className="flex min-w-0 max-w-full items-center gap-1 rounded-md text-xl font-semibold"
+          onClick={() => setOpen(true)}
         >
-          {others.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name} ({l.remaining})
-            </option>
-          ))}
-        </Select>
+          <span className="truncate">{name}</span>
+          <Icon name="chevron" className="h-5 w-5 shrink-0 text-muted" />
+        </button>
+      </h1>
+      {open && (
+        <Sheet label="Lists" onClose={() => close()}>
+          <h2 className="text-lg font-semibold">Lists</h2>
+          <ul className="flex flex-col">
+            {lists.map((l) => (
+              <li key={l.id}>
+                <Link
+                  to={l.kind === 'ongoing' ? '/list' : `/list/${l.id}`}
+                  aria-current={l.id === current ? 'page' : undefined}
+                  className={cx(
+                    'flex min-h-12 items-center gap-2 rounded-md px-2',
+                    l.id === current && 'font-semibold',
+                  )}
+                  onClick={() => close()}
+                >
+                  <span className="min-w-0 flex-1 truncate">{l.name}</span>
+                  {!l.shared && <Tag>Only you</Tag>}
+                  <span className="text-sm text-muted">{l.remaining}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Button variant="secondary" onClick={() => close(onNew)}>
+            New list
+          </Button>
+          <p className="text-sm text-muted">
+            {others.length
+              ? `The shopping list is shared with your household: you and ${othersText(others)}.`
+              : 'The shopping list is shared with anyone you invite to your household.'}{' '}
+            New lists are just yours until you share them.{' '}
+            <Button
+              variant="link"
+              size="sm"
+              className="inline p-0"
+              onClick={() => close(onInvite)}
+            >
+              Invite someone
+            </Button>
+          </p>
+        </Sheet>
       )}
-    </div>
+    </>
   );
 }

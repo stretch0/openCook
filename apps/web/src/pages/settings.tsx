@@ -23,6 +23,7 @@ import {
   Input,
   Label,
   Select,
+  Switch,
   Textarea,
 } from '@opencook/ui';
 
@@ -48,6 +49,10 @@ export function SettingsPage() {
       ...(guest ? {} : { bio: String(form.get('bio') ?? '') }),
       units: form.get('units') as UpdateMe['units'],
       timezone: String(form.get('timezone')),
+      findable: form.get('findable') === 'on',
+      newRecipeVisibility: form.get(
+        'newRecipeVisibility',
+      ) as UpdateMe['newRecipeVisibility'],
     });
   };
 
@@ -113,27 +118,55 @@ export function SettingsPage() {
           <Input id="name" name="name" defaultValue={me.name} required />
         </div>
         {!guest && (
-          <div>
-            <Label htmlFor="bio">About you</Label>
-            <Textarea
-              id="bio"
-              name="bio"
-              rows={2}
-              maxLength={BIO_MAX}
-              placeholder="What do you like to cook?"
-              defaultValue={me.bio ?? ''}
-            />
-            <p className="mt-1 text-sm text-muted">
-              Shown on{' '}
-              <Link
-                className={buttonClass({ variant: 'link' })}
-                to={`/cooks/${me.id}`}
+          <>
+            <div>
+              <Label htmlFor="bio">About you</Label>
+              <Textarea
+                id="bio"
+                name="bio"
+                rows={2}
+                maxLength={BIO_MAX}
+                placeholder="What do you like to cook?"
+                defaultValue={me.bio ?? ''}
+              />
+              <p className="mt-1 text-sm text-muted">
+                Shown on{' '}
+                <Link
+                  className={buttonClass({ variant: 'link' })}
+                  to={`/cooks/${me.id}`}
+                >
+                  your profile
+                </Link>
+                , with your public recipes.
+              </p>
+            </div>
+            <Switch
+              name="findable"
+              defaultChecked={me.findable}
+              description="People on this openCook can find you by name in Discover to follow you. They only ever see your public recipes."
+            >
+              Let people here find me
+            </Switch>
+            <div>
+              <Label htmlFor="newRecipeVisibility">
+                Who can see new recipes
+              </Label>
+              <Select
+                id="newRecipeVisibility"
+                name="newRecipeVisibility"
+                defaultValue={me.newRecipeVisibility}
               >
-                your profile
-              </Link>
-              , with your public recipes.
-            </p>
-          </div>
+                <option value="public">Anyone, and listed in Discover</option>
+                <option value="unlisted">Anyone with the link</option>
+                <option value="private">Only me</option>
+              </Select>
+              <p className="mt-1 text-sm text-muted">
+                For recipes you write, import or add from an AI assistant. You
+                can change each one. Recipes you save from other cooks stay
+                private.
+              </p>
+            </div>
+          </>
         )}
         <div>
           <Label htmlFor="units">Show amounts in</Label>

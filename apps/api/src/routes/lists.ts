@@ -10,6 +10,7 @@ import {
   idempotencyKeySchema,
   removeListItemsSchema,
   updateListItemSchema,
+  updateListSchema,
 } from '@opencook/schemas';
 import { type AuthedEnv, requireUser } from '../context.js';
 import { HttpError } from '../services/errors.js';
@@ -25,7 +26,7 @@ import {
   loadList,
   purchaseHistory,
   removeListItems,
-  renameList,
+  updateList,
   updateListItem,
 } from '../services/shopping.js';
 import { viewerOf } from './viewer.js';
@@ -39,12 +40,12 @@ export const listRoutes = new Hono<AuthedEnv>()
   .get('/:id', (c) =>
     c.json(getList(c.get('db'), viewerOf(c), c.req.param('id'))),
   )
-  .patch('/:id', zValidator('json', createListSchema), (c) => {
-    renameList(
+  .patch('/:id', zValidator('json', updateListSchema), (c) => {
+    updateList(
       c.get('db'),
       viewerOf(c),
       c.req.param('id'),
-      c.req.valid('json').name,
+      c.req.valid('json'),
     );
     return c.json(getList(c.get('db'), viewerOf(c), c.req.param('id')));
   })
@@ -109,7 +110,7 @@ export const listRoutes = new Hono<AuthedEnv>()
     );
     return c.json(getList(c.get('db'), viewerOf(c), c.req.param('id')));
   })
-  /** Server-sent events: "changed" whenever anyone in the household edits the list. */
+  /** Server-sent events: "changed" whenever anyone who can see the list edits it. */
   .get('/:id/events', (c) => {
     const list = loadList(c.get('db'), viewerOf(c), c.req.param('id'));
     return streamSSE(c, async (stream) => {

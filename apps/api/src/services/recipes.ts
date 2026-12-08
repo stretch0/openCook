@@ -35,7 +35,7 @@ import {
   updateRecipeSchema,
 } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
-import { assertAccount } from './guests.js';
+import { assertAccount, isGuest } from './guests.js';
 import { imageCredit, imageUrl } from './images.js';
 import { recipeChanged } from './recipe-events.js';
 import { knownItemCheck, resolveItems } from './items.js';
@@ -467,11 +467,26 @@ function writeChildren(
 function assertCanShare(
   db: Db,
   viewer: Viewer,
-  visibility: Recipe['visibility'],
+  visibility: Recipe['visibility'] | undefined,
 ) {
-  if (visibility !== 'private') {
+  if (visibility && visibility !== 'private') {
     assertAccount(db, viewer.userId, 'share recipes by link or in Discover');
   }
+}
+
+/**
+ * Who can see a recipe this cook makes, unless they say otherwise. Guests'
+ * recipes are private: sharing needs an account.
+ */
+function newRecipeVisibility(db: Db, viewer: Viewer) {
+  if (isGuest(db, viewer.userId)) return 'private';
+  return (
+    db
+      .select({ v: schema.user.newRecipeVisibility })
+      .from(schema.user)
+      .where(eq(schema.user.id, viewer.userId))
+      .get()?.v ?? 'private'
+  );
 }
 
 export async function createRecipe(
@@ -488,7 +503,8 @@ export async function createRecipe(
   } = {},
 ): Promise<Recipe> {
   const input = recipeInputSchema.parse(raw);
-  assertCanShare(db, viewer, input.visibility);
+  const visibility = input.visibility ?? newRecipeVisibility(db, viewer);
+  assertCanShare(db, viewer, visibility);
   const imageId = await imageFor(db, viewer, input, fetchImage);
   const ingredients = normaliseIngredients(db, viewer, input.ingredients);
   const steps = normaliseSteps(input.steps);
@@ -504,7 +520,7 @@ export async function createRecipe(
         cookMinutes: input.cookMinutes ?? null,
         cuisine: input.cuisine ?? null,
         tags: cleanTags(input.tags),
-        visibility: input.visibility,
+        visibility,
         sourceUrl: input.sourceUrl ?? null,
         sourceName: input.sourceName ?? null,
         imageId: imageId ?? null,
@@ -520,7 +536,7 @@ export async function createRecipe(
       recipeId: id,
       ownerId: viewer.userId,
       was: null,
-      now: input.visibility,
+      now: visibility,
     });
   }
   return getRecipe(db, viewer, id);
@@ -559,7 +575,7 @@ export async function updateRecipe(
         cookMinutes: input.cookMinutes ?? null,
         cuisine: input.cuisine ?? null,
         tags: cleanTags(input.tags),
-        visibility: input.visibility,
+        visibility: input.visibility ?? current.visibility,
         sourceUrl: input.sourceUrl ?? null,
         sourceName: input.sourceName ?? null,
         ...(imageId === undefined ? {} : { imageId }),
@@ -574,7 +590,7 @@ export async function updateRecipe(
     recipeId: id,
     ownerId: viewer.userId,
     was: current.visibility,
-    now: input.visibility,
+    now: input.visibility ?? current.visibility,
   });
   return getRecipe(db, viewer, id);
 }

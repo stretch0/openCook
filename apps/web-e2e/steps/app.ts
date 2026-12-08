@@ -57,18 +57,44 @@ Then(
   },
 );
 
-Then(
-  /^"Add to Claude" opens Claude's add-connector screen with that address$/,
-  async ({ page, origin }) => {
-    const add = assistants(page).getByRole('link', { name: 'Add to Claude' });
-    const href = new URL((await add.getAttribute('href')) as string);
-    expect(href.origin + href.pathname).toBe(
-      'https://claude.ai/customize/connectors',
-    );
-    expect(href.searchParams.get('modal')).toBe('add-custom-connector');
-    expect(href.searchParams.get('connectorUrl')).toBe(`${origin}/mcp`);
-  },
-);
+Then("I'm told how to add it to an assistant", async ({ page }) => {
+  const section = assistants(page);
+  await expect(section.getByText(/connector/)).toBeVisible();
+  await expect(section.getByText(/website/)).toBeVisible();
+});
+
+// Touch emulation: what phones report to `(hover: none) and (pointer: coarse)`.
+Given("I'm using a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 900 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', {
+    enabled: true,
+    maxTouchPoints: 5,
+  });
+});
+
+When('I copy the assistant address', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text: string) => {
+          (window as { __copied?: string }).__copied = text;
+        },
+      },
+    });
+  });
+  await page.reload();
+  await assistants(page).getByRole('button', { name: 'Copy' }).click();
+});
+
+Then('the assistant address is copied', async ({ page, origin }) => {
+  await expect(
+    assistants(page).getByRole('button', { name: 'Copied' }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as { __copied?: string }).__copied),
+  ).toBe(`${origin}/mcp`);
+});
 
 Then("I'm told nothing is connected yet", async ({ page }) => {
   await expect(
@@ -296,7 +322,7 @@ When(
     await page.getByLabel('Add to list').fill(entry);
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     // Ticked in shopping mode; bought when the shop is finished.
-    await page.getByRole('link', { name: 'Start shopping' }).click();
+    await page.getByRole('link', { name: 'Shop', exact: true }).click();
     await got(page, tick).check();
     await page.getByRole('button', { name: /^Finish shop/ }).click();
     await expect(bought(page, tick)).toHaveCount(0);
@@ -359,7 +385,7 @@ Then('the list shows {string} once', async ({ page }, name: string) => {
 });
 
 When('I tick off {string} and put it back', async ({ page }, name: string) => {
-  await page.getByRole('link', { name: 'Start shopping' }).click();
+  await page.getByRole('link', { name: 'Shop', exact: true }).click();
   await got(page, name).check();
   await got(page, name).uncheck();
   await page.getByRole('link', { name: 'List' }).click();

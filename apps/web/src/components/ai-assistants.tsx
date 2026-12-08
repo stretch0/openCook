@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { type TokenScope, apiTokenSchema } from '@opencook/schemas';
 import { api } from '../lib/api';
 import { formatAgo } from '../lib/format';
-import { useInstance } from '../lib/queries';
-import { Button, buttonClass, cardClass, cx } from '@opencook/ui';
+import { useOrigin } from '../lib/queries';
+import { Button, cardClass, cx } from '@opencook/ui';
 
 export const SCOPE_LABELS: Record<TokenScope, string> = {
   'recipes:read': 'Read and search my recipes',
@@ -18,26 +18,6 @@ export const SCOPE_LABELS: Record<TokenScope, string> = {
   'pantry:write': 'Change our staples and what’s running low',
 };
 
-/**
- * Claude's "install link": opens Add custom connector with the name and
- * address filled in; the person still confirms.
- * https://claude.com/docs/connectors/building/directory-vs-custom
- */
-export function claudeInstallLink(name: string, url: string) {
-  const params = new URLSearchParams({
-    modal: 'add-custom-connector',
-    connectorName: name,
-    connectorUrl: url,
-  });
-  return `https://claude.ai/customize/connectors?${params}`;
-}
-
-/**
- * ChatGPT has no link that fills in a custom connector, so its button copies
- * the address and opens Plugins, where "+ → Add custom MCP server" takes it.
- */
-export const CHATGPT_PLUGINS_URL = 'https://chatgpt.com/plugins';
-
 const grantSchema = z.object({
   id: z.string(),
   clientName: z.string(),
@@ -46,13 +26,15 @@ const grantSchema = z.object({
   lastUsedAt: z.string().nullable(),
 });
 
-/** Connect Claude or ChatGPT: one address, and the apps you've connected. */
+/**
+ * Connect an assistant: one address to paste into any of them, and the apps
+ * you've connected. No per-app steps or buttons: their menus change, and
+ * their phone apps can't add connectors anyway.
+ */
 export function AiAssistants() {
   const queryClient = useQueryClient();
-  const { data: instance } = useInstance();
   const [copied, setCopied] = useState(false);
-  const [toChatGpt, setToChatGpt] = useState(false);
-  const endpoint = `${window.location.origin}/mcp`;
+  const endpoint = `${useOrigin()}/mcp`;
 
   const grants = useQuery({
     queryKey: ['grants'],
@@ -79,60 +61,18 @@ export function AiAssistants() {
     try {
       await navigator.clipboard.writeText(endpoint);
       setCopied(true);
-      return true;
     } catch {
       // The address is on screen to copy by hand.
-      return false;
     }
   };
-  const name = instance?.name ?? 'openCook';
 
   return (
     <section className={cx(cardClass(), 'space-y-3')}>
       <h2 className="font-semibold">AI assistants</h2>
       <p className="text-sm text-muted">
-        Let Claude or ChatGPT find and save recipes, plan meals and do the
+        Let your AI assistant find and save recipes, plan meals and do the
         shopping list for you.
       </p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <a
-          className={cx(buttonClass({ variant: 'primary' }), 'text-center')}
-          href={claudeInstallLink(name, endpoint)}
-          target="_blank"
-          rel="noreferrer noopener"
-        >
-          Add to Claude
-        </a>
-        <a
-          className={cx(buttonClass({ variant: 'primary' }), 'text-center')}
-          href={CHATGPT_PLUGINS_URL}
-          target="_blank"
-          rel="noreferrer noopener"
-          onClick={() => {
-            void copy();
-            setToChatGpt(true);
-          }}
-        >
-          Add to ChatGPT
-        </a>
-      </div>
-      {toChatGpt && (
-        <div role="status" className="rounded-xl bg-surface-muted p-3 text-sm">
-          <p className="font-medium">
-            {copied ? 'Address copied.' : 'Copy the address below.'} Then in
-            ChatGPT:
-          </p>
-          <ol className="mt-1 list-decimal space-y-0.5 pl-5">
-            <li>
-              Choose <b>+</b>, then <b>Add custom MCP server</b>.
-            </li>
-            <li>Name it {name} and paste the address.</li>
-            <li>
-              Create it, then sign in to openCook and choose what it may do.
-            </li>
-          </ol>
-        </div>
-      )}
       <div className="flex items-center gap-2 rounded-xl bg-accent-soft p-2 pl-3">
         <code className="min-w-0 flex-1 break-all text-sm font-medium text-accent-text">
           {endpoint}
@@ -142,9 +82,8 @@ export function AiAssistants() {
         </Button>
       </div>
       <p className="text-sm text-muted">
-        For other assistants, or if a button doesn't open: add a custom
-        connector and paste this address. You'll sign in to openCook and choose
-        what it may do. ChatGPT needs a plan that allows custom MCP servers.
+        Add it as a connector in your assistant’s settings. Do this on its
+        website: most phone apps can’t.
       </p>
 
       <div>

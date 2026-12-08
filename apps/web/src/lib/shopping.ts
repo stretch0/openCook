@@ -44,7 +44,7 @@ export function useShoppingList(listId: string) {
 }
 
 /**
- * Refetches the list whenever anyone in the household changes it, so a
+ * Refetches the list whenever anyone who can see it changes it, so a
  * partner's ticks show up straight away. EventSource reconnects by itself.
  * Only once there's a session (a guest's or an account's): before that the
  * list is empty and nobody else can change it.
@@ -98,6 +98,19 @@ export function useCreateList() {
         body: json({ name }),
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lists'] }),
+  });
+}
+
+/** Shares a named list with the household, or makes it private again. */
+export function useListSharing(listId: string) {
+  const refresh = useRefresh(listId);
+  return useMutation({
+    mutationFn: (shared: boolean) =>
+      api(`/lists/${listId}`, shoppingListSchema, {
+        method: 'PATCH',
+        body: json({ shared }),
+      }),
+    onSuccess: refresh,
   });
 }
 

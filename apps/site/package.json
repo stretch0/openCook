@@ -1,0 +1,68 @@
+{
+  "name": "@opencook/site",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "name": "site",
+    "targets": {
+      "build": {
+        "command": "astro build",
+        "options": {
+          "cwd": "apps/site"
+        },
+        "inputs": [
+          "default",
+          "{workspaceRoot}/docs/images/**/*",
+          "{workspaceRoot}/libs/design-tokens/src/**/*",
+          {
+            "env": "SITE_URL"
+          },
+          {
+            "env": "VERCEL_PROJECT_PRODUCTION_URL"
+          }
+        ],
+        "outputs": [
+          "{projectRoot}/dist"
+        ],
+        "cache": true
+      },
+      "serve": {
+        "command": "astro dev",
+        "options": {
+          "cwd": "apps/site"
+        },
+        "continuous": true
+      },
+      "preview": {
+        "command": "astro preview",
+        "options": {
+          "cwd": "apps/site"
+        },
+        "dependsOn": [
+          "build"
+        ],
+        "continuous": true
+      },
+      "check": {
+        "command": "node scripts/check-site.mjs",
+        "options": {
+          "cwd": "apps/site"
+        },
+        "dependsOn": [
+          "build"
+        ],
+        "inputs": [
+          "{projectRoot}/dist/**/*",
+          "{projectRoot}/scripts/**/*"
+        ],
+        "cache": true
+      }
+    }
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "*",
+    "@opencook/design-tokens": "*",
+    "astro": "*"
+  }
+}

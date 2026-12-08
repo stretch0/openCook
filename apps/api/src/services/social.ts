@@ -1,13 +1,27 @@
-import { type SQL, and, count, desc, eq, lt, or } from 'drizzle-orm';
+import {
+  type SQL,
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { type Db, schema } from '@opencook/db';
 import { feedCursor, parseCookRef, parseFeedCursor } from '@opencook/domain';
 import {
   type Cook,
+  type CookMatch,
   type CookProfile,
   type FeedPage,
   type FeedQuery,
   type FollowState,
   type RecipeSummary,
+  type RemoteCook,
   feedQuerySchema,
 } from '@opencook/schemas';
 import { HttpError, notFound } from './errors.js';
@@ -115,6 +129,91 @@ function followingCount(db: Db, userId: string) {
   return row?.n ?? 0;
 }
 
+/** `%` and `_` typed into a search mean themselves. */
+function likeAny(text: string) {
+  return `%${text.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+/**
+ * Cooks on this server whose name or username has every word typed ("dan
+ * lop" finds Danica Lopez). "@dan" and "@dan@this-server" look for that
+ * username. Anyone signed in here can find anyone here who hasn't turned
+ * that off (user.findable); only public recipes are ever counted.
+ */
+export function searchCooks(
+  db: Db,
+  viewer: Viewer,
+  q: string,
+  localHost: string,
+): CookMatch[] {
+  let text = q.trim();
+  const handle = text.match(/^@?([^@\s]+)@([^@\s]+)$/);
+  if (handle && handle[2].toLowerCase() === localHost.toLowerCase()) {
+    text = handle[1];
+  }
+  text = text.replace(/^@/, '');
+  const words = text.split(/\s+/).filter(Boolean).slice(0, 5);
+  if (!words.length) return [];
+  const rows = db
+    .select({
+      id: schema.user.id,
+      name: schema.user.name,
+      bio: schema.user.bio,
+      username: schema.user.username,
+    })
+    .from(schema.user)
+    .where(
+      and(
+        ne(schema.user.id, viewer.userId),
+        eq(schema.user.findable, true),
+        ...words.map(
+          (w) =>
+            sql`(lower(${schema.user.name}) like ${likeAny(w)} escape '\\' or lower(coalesce(${schema.user.username}, '')) like ${likeAny(w)} escape '\\')`,
+        ),
+      ),
+    )
+    .orderBy(asc(schema.user.name))
+    .limit(20)
+    .all();
+  return withCounts(db, viewer, rows);
+}
+
+type CookRow = Pick<CookMatch, 'id' | 'name' | 'bio' | 'username'>;
+
+/** Adds each cook's public recipe count and whether the viewer follows them. */
+function withCounts(db: Db, viewer: Viewer, rows: CookRow[]): CookMatch[] {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const recipes = new Map(
+    db
+      .select({ id: schema.recipe.ownerId, n: count() })
+      .from(schema.recipe)
+      .where(and(inArray(schema.recipe.ownerId, ids), isPublic))
+      .groupBy(schema.recipe.ownerId)
+      .all()
+      .map((r) => [r.id, r.n]),
+  );
+  const followed = new Set(
+    db
+      .select({ id: schema.follow.followeeId })
+      .from(schema.follow)
+      .where(
+        and(
+          eq(schema.follow.followerId, viewer.userId),
+          inArray(schema.follow.followeeId, ids),
+          accepted,
+        ),
+      )
+      .all()
+      .map((r) => r.id),
+  );
+  return rows.map((r) => ({
+    ...r,
+    publicRecipes: recipes.get(r.id) ?? 0,
+    followedByMe: followed.has(r.id),
+  }));
+}
+
 /** A cook's profile: who they are, follow counts and their public recipes. */
 export function getCookProfile(
   db: Db,
@@ -214,18 +313,20 @@ export function listFollowers(db: Db, viewer: Viewer): Cook[] {
 }
 
 /** Who the viewer follows, newest first. */
-export function listFollowing(db: Db, viewer: Viewer): Cook[] {
-  return db
+export function listFollowing(db: Db, viewer: Viewer): CookMatch[] {
+  const rows = db
     .select({
       id: schema.user.id,
       name: schema.user.name,
       bio: schema.user.bio,
+      username: schema.user.username,
     })
     .from(schema.follow)
     .innerJoin(schema.user, eq(schema.user.id, schema.follow.followeeId))
     .where(and(eq(schema.follow.followerId, viewer.userId), accepted))
     .orderBy(desc(schema.follow.createdAt))
     .all();
+  return withCounts(db, viewer, rows);
 }
 
 /** Public recipes from the cooks the viewer follows, newest first. */
@@ -312,26 +413,7 @@ export function getFeed(
     ...remote.map(({ recipe: r, actor }) => ({
       at: r.publishedAt,
       id: r.id,
-      summary: (): RecipeSummary => ({
-        id: r.id,
-        title: r.title,
-        description: r.description,
-        servings: r.servings ?? 4,
-        totalMinutes:
-          r.prepMinutes == null && r.cookMinutes == null
-            ? null
-            : (r.prepMinutes ?? 0) + (r.cookMinutes ?? 0),
-        tags: r.tags,
-        visibility: 'public',
-        imageUrl: r.imageUrl,
-        owner: {
-          id: actor.uri,
-          name: actor.name ?? actor.handle ?? new URL(actor.uri).host,
-        },
-        lastCookedAt: null,
-        updatedAt: r.updatedAt.toISOString(),
-        remote: { handle: actor.handle, url: r.url },
-      }),
+      summary: () => remoteSummary(r, actor),
     })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : -1));
   const page = entries.slice(0, q.limit);
@@ -341,4 +423,127 @@ export function getFeed(
     next:
       entries.length > q.limit && last ? feedCursor(last.at, last.id) : null,
   };
+}
+
+type RemoteRecipeRow = typeof schema.remoteRecipe.$inferSelect;
+type RemoteActorRow = typeof schema.remoteActor.$inferSelect;
+
+const actorName = (a: RemoteActorRow) =>
+  a.name ?? a.handle ?? new URL(a.uri).host;
+
+/** A recipe from another server, as it's listed here (open at /remote/:id). */
+function remoteSummary(
+  r: RemoteRecipeRow,
+  actor: RemoteActorRow,
+): RecipeSummary {
+  return {
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    servings: r.servings ?? 4,
+    totalMinutes:
+      r.prepMinutes == null && r.cookMinutes == null
+        ? null
+        : (r.prepMinutes ?? 0) + (r.cookMinutes ?? 0),
+    tags: r.tags,
+    visibility: 'public',
+    imageUrl: r.imageUrl,
+    owner: { id: actor.uri, name: actorName(actor) },
+    lastCookedAt: null,
+    updatedAt: r.updatedAt.toISOString(),
+    remote: { handle: actor.handle, url: r.url },
+  };
+}
+
+const searchWords = (q: string) =>
+  q.trim().replace(/^@/, '').split(/\s+/).filter(Boolean).slice(0, 5);
+
+/**
+ * Recipes from other servers that this server knows: those posted by cooks
+ * someone here follows. Every word typed has to be in the title,
+ * description or tags. ActivityPub has no shared search, so this is as far
+ * as a search reaches.
+ */
+export function searchRemoteRecipes(db: Db, q: string): RecipeSummary[] {
+  const words = searchWords(q);
+  if (!words.length) return [];
+  return db
+    .select({ recipe: schema.remoteRecipe, actor: schema.remoteActor })
+    .from(schema.remoteRecipe)
+    .innerJoin(
+      schema.remoteActor,
+      eq(schema.remoteActor.uri, schema.remoteRecipe.actorUri),
+    )
+    .where(
+      and(
+        ...words.map(
+          (w) =>
+            sql`lower(${schema.remoteRecipe.title} || ' ' || coalesce(${schema.remoteRecipe.description}, '') || ' ' || ${schema.remoteRecipe.tags}) like ${likeAny(w)} escape '\\'`,
+        ),
+      ),
+    )
+    .orderBy(desc(schema.remoteRecipe.publishedAt))
+    .limit(20)
+    .all()
+    .map(({ recipe, actor }) => remoteSummary(recipe, actor));
+}
+
+/**
+ * Cooks on other servers that someone here follows, by name or handle.
+ * Only followed cooks are searched: who follows people here stays private.
+ */
+export function searchKnownRemoteCooks(
+  db: Db,
+  viewer: Viewer,
+  q: string,
+): RemoteCook[] {
+  const words = searchWords(q);
+  if (!words.length) return [];
+  const followedHere = db
+    .select({ uri: schema.follow.followeeActorUri })
+    .from(schema.follow)
+    .where(accepted);
+  const actors = db
+    .select()
+    .from(schema.remoteActor)
+    .where(
+      and(
+        inArray(schema.remoteActor.uri, followedHere),
+        ...words.map(
+          (w) =>
+            sql`(lower(coalesce(${schema.remoteActor.name}, '')) like ${likeAny(w)} escape '\\' or lower(coalesce(${schema.remoteActor.handle}, '')) like ${likeAny(w)} escape '\\')`,
+        ),
+      ),
+    )
+    .orderBy(asc(schema.remoteActor.name))
+    .limit(20)
+    .all();
+  if (!actors.length) return [];
+  const mine = new Map(
+    db
+      .select({
+        uri: schema.follow.followeeActorUri,
+        status: schema.follow.status,
+      })
+      .from(schema.follow)
+      .where(
+        and(
+          eq(schema.follow.followerId, viewer.userId),
+          inArray(
+            schema.follow.followeeActorUri,
+            actors.map((a) => a.uri),
+          ),
+        ),
+      )
+      .all()
+      .map((r) => [r.uri, r.status]),
+  );
+  return actors.map((a) => ({
+    uri: a.uri,
+    name: actorName(a),
+    handle: a.handle,
+    url: a.url,
+    summary: null,
+    status: mine.get(a.uri) ?? null,
+  }));
 }

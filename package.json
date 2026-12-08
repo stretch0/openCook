@@ -41,6 +41,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "~5.0.1",
     "@vitest/ui": "~5.0.1",
+    "astro": "7.4.12",
     "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2",
     "eslint": "^9.8.0",

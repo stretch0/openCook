@@ -43,7 +43,8 @@ type Draft = {
   cookMinutes: string;
   cuisine: string;
   tags: string;
-  visibility: Visibility;
+  /** Null on a new recipe until the cook picks: the server uses their setting. */
+  visibility: Visibility | null;
   sourceUrl: string;
   sourceName: string;
   ingredients: string;
@@ -62,7 +63,7 @@ const EMPTY: Draft = {
   cookMinutes: '',
   cuisine: '',
   tags: '',
-  visibility: 'private',
+  visibility: null,
   sourceUrl: '',
   sourceName: '',
   ingredients: '',
@@ -172,7 +173,7 @@ function toInput(d: Draft, previous?: Recipe): RecipeInput {
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean),
-    visibility: d.visibility,
+    ...(d.visibility ? { visibility: d.visibility } : {}),
     sourceUrl: d.sourceUrl.trim() || null,
     sourceName: d.sourceName.trim() || null,
     imageId: d.imageId,
@@ -367,7 +368,10 @@ function RecipeForm({
           <Field label="Who can see it" id="visibility">
             <Select
               id="visibility"
-              value={draft.visibility}
+              value={
+                draft.visibility ??
+                (canShare ? (me?.newRecipeVisibility ?? 'public') : 'private')
+              }
               onChange={(e) => set('visibility', e.target.value as Visibility)}
             >
               <option value="private">Only me</option>

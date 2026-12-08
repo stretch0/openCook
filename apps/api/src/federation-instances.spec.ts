@@ -101,7 +101,7 @@ describe('openCook to openCook', () => {
     expect(first.recipes[0]).toMatchObject({
       title: 'Weeknight dal',
       owner: { name: 'Ada Cook' },
-      remote: { handle: '@ada@a.test', url: `http://a.test/r/${dal.id}` },
+      remote: { handle: '@ada@a.test', url: `http://a.test/recipes/${dal.id}` },
     });
 
     // The whole recipe, parsed so it scales on Bo's server.
@@ -161,7 +161,7 @@ describe('openCook to openCook', () => {
     expect(await copy.json()).toMatchObject({
       title: 'Weeknight dal',
       visibility: 'private',
-      sourceUrl: `http://a.test/r/${dal.id}`,
+      sourceUrl: `http://a.test/recipes/${dal.id}`,
       sourceName: '@ada@a.test',
       mine: true,
     });

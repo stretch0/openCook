@@ -1,0 +1,79 @@
+---
+import Base from '../layouts/Base.astro';
+import Shot from '../components/Shot.astro';
+import { features, product } from '../content';
+import { softwareApplication } from '../structured';
+
+const site = Astro.site as URL;
+// A screenshot beside the features it shows.
+const shotFor: Record<string, 'recipes' | 'recipe' | 'plan' | 'list'> = {
+  scaling: 'recipe',
+  finding: 'recipes',
+  shopping: 'list',
+  planning: 'plan',
+};
+const alts = {
+  recipes: 'The recipe list with search, filters and collections',
+  recipe: 'A recipe scaled to six servings, with ingredients ticked off',
+  plan: 'This week’s meal plan with a button to shop for it',
+  list: 'The shared shopping list sorted by section',
+} as const;
+---
+
+<Base
+  title="Features"
+  crumb="Features"
+  description="Everything openCook does: scaling recipes, importing from links, cooking mode, a shared live shopping list, meal planning, an AI assistant over MCP, and the fediverse."
+  jsonLd={[softwareApplication(site)]}
+>
+  <section>
+    <div class="narrow">
+      <p class="eyebrow">Features</p>
+      <h1>Everything openCook does</h1>
+      <p class="lede">
+        A recipe book, a cooking companion, a shared shopping list and a weekly plan, all on a server
+        you control. {product.status}
+      </p>
+    </div>
+  </section>
+  {
+    features.map((f) => (
+      <section id={f.id} aria-labelledby={`${f.id}-title`}>
+        <div class="narrow">
+          <h2 id={`${f.id}-title`}>{f.title}</h2>
+          <p class="lede">{f.short}</p>
+          <ul class="ticks">
+            {f.detail.map((d) => (
+              <li>{d}</li>
+            ))}
+          </ul>
+          {shotFor[f.id] && (
+            <div style="max-width:280px;margin-top:1.5rem">
+              <Shot name={shotFor[f.id]} alt={alts[shotFor[f.id]]} sizes="280px" />
+            </div>
+          )}
+          {f.id === 'ai' && (
+            <p>
+              <a href="/ai-assistant/">How to connect an AI assistant →</a>
+            </p>
+          )}
+          {f.id === 'sharing' && (
+            <p>
+              <a href="/fediverse/">openCook and the fediverse →</a>
+            </p>
+          )}
+        </div>
+      </section>
+    ))
+  }
+  <section>
+    <div class="narrow callout">
+      <h2>Try it, then host your own</h2>
+      <p>The demo resets every night, so try anything.</p>
+      <div class="actions" style="margin-bottom:0">
+        <a class="button primary" href={product.demo} rel="noopener">Try the demo</a>
+        <a class="button" href="/self-hosting/">Self-hosting guide</a>
+      </div>
+    </div>
+  </section>
+</Base>

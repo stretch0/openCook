@@ -21,6 +21,8 @@ import { ConnectPage } from '../pages/connect';
 import { CookProfilePage } from '../pages/cook-profile';
 import { DesignPage } from '../pages/design';
 import { DiscoverPage } from '../pages/discover';
+import { FollowersPage } from '../pages/followers';
+import { FollowingPage } from '../pages/following';
 import { JoinPage } from '../pages/join';
 import { ListPage } from '../pages/list';
 import { PantryPage } from '../pages/pantry';
@@ -116,6 +118,8 @@ export function App() {
           <Route element={<Layout />}>
             <Route index element={<RecipesPage />} />
             <Route path="discover" element={<DiscoverPage />} />
+            <Route path="following" element={<FollowingPage />} />
+            <Route path="followers" element={<FollowersPage />} />
             <Route path="cooks/:id" element={<CookProfilePage />} />
             <Route path="remote/:id" element={<RemoteRecipePage />} />
             <Route path="plan" element={<PlanPage />} />

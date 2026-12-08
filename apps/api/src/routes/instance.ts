@@ -17,6 +17,7 @@ export const instanceRoutes = new Hono<AppEnv>().get('/', (c) => {
     contact: config.contact,
     needsSetup,
     guestAccess: config.guestAccess && !needsSetup,
+    origin: config.origin,
     photoSearch: Boolean(config.pexelsApiKey),
     demo: config.demo ? DEMO_LOGIN : null,
   });

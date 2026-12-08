@@ -177,6 +177,7 @@ describe('federation', () => {
     const recipe = await json(
       await send(app, cookie, 'POST', '/api/recipes', {
         title: 'Weeknight dal',
+        visibility: 'private',
         description: 'Quick & cosy.',
         tags: ['vegan', 'one-pot'],
         ingredients: ['200 g red lentils'],
@@ -193,7 +194,7 @@ describe('federation', () => {
       object: {
         type: 'Note',
         id: `http://localhost:3000/ap/recipes/${recipe.id}`,
-        url: `http://localhost:3000/r/${recipe.id}`,
+        url: `http://localhost:3000/recipes/${recipe.id}`,
       },
     });
     expect(create.body.object.content).toContain('Weeknight dal');

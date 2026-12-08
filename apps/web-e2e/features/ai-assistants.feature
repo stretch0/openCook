@@ -3,13 +3,21 @@ Feature: Connecting AI assistants
   Background:
     Given I am signed in as a new cook
 
-  Rule: THE SYSTEM SHALL give each cook the address to connect an assistant, and a link that adds it to Claude
+  Rule: THE SYSTEM SHALL give each cook the address to connect an assistant, and say how to add it to an assistant
     @baseline
     Scenario: The connector address
       When I open Settings
       Then I see the assistant address for this openCook
-      And "Add to Claude" opens Claude's add-connector screen with that address
+      And I'm told how to add it to an assistant
       And I'm told nothing is connected yet
+
+  Rule: WHEN a cook copies the assistant address, THE SYSTEM SHALL put it on the clipboard
+    @baseline
+    Scenario: Copying the address on a phone
+      Given I'm using a phone
+      When I open Settings
+      And I copy the assistant address
+      Then the assistant address is copied
 
   Rule: WHEN an assistant asks to connect, THE SYSTEM SHALL let the cook choose what it may do, and give it only that
     @baseline

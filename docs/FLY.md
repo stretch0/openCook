@@ -48,6 +48,15 @@ fly certs add cook.example.com -a my-opencook
 
 Add the DNS records it prints, then set `ORIGIN` to `https://cook.example.com` and run `fly deploy` again. Passkeys are tied to the hostname, so do this before anyone adds a passkey; after a change, everyone adds theirs again.
 
+Moving an instance people already use? Fly keeps serving the old `my-opencook.fly.dev` address. Set `ORIGIN_ALIASES` to it as well, and AI assistants connected through it keep working, refreshing their sign-in as before:
+
+```toml
+ORIGIN = 'https://cook.example.com'
+ORIGIN_ALIASES = 'https://my-opencook.fly.dev'
+```
+
+Passkeys and the fediverse follow `ORIGIN` only: fediverse followers on other servers follow the new address again.
+
 ## Upgrading
 
 `fly.toml` pins a release line, such as `0.1`. Back up first (below), then:

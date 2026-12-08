@@ -19,7 +19,7 @@ openCook is a self-hosted recipe app for home cooks: track, find and create reci
 - ✅ Ingredient model built for scaling: amount, range, unit code, item, preparation, scaling rule; parsing from plain lines
 - ✅ Recipe editor (ingredients and method as text, sections, tags, visibility), photos from camera or files
 - ✅ Servings toggle that rescales ingredients and the amounts in steps; metric/US display
-- ✅ Cooking mode: step by step, wake lock, swipe, timers detected from the text
+- ✅ Cooking mode: step by step, wake lock, swipe
 - ✅ Private notes, "I cooked this" history
 - ✅ Import from a link (schema.org JSON-LD), safe against private-network fetches
 - ✅ Discover public recipes on the instance; copy ("fork") with provenance

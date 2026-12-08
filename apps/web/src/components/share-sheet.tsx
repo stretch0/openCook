@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import type { Recipe } from '@opencook/schemas';
+import { useOrigin } from '../lib/queries';
 import { useSetVisibility } from '../lib/recipes';
 import { useMe } from '../lib/queries';
 import { FormError } from './auth-card';
 import { SignUpPrompt } from './sign-up-prompt';
 import { Button, buttonClass, cx, Input, Sheet } from '@opencook/ui';
 
-/** The page anyone can open, signed in or not (served by the API at /r/:id). */
-export function shareLink(recipeId: string) {
-  return `${window.location.origin}/r/${recipeId}`;
+/** The recipe's address: the app signed in, a page anyone can read signed out. */
+export function shareLink(origin: string, recipeId: string) {
+  return `${origin}/recipes/${recipeId}`;
 }
 
 /**
@@ -25,7 +26,7 @@ export function ShareSheet({
   const setVisibility = useSetVisibility(recipe.id);
   const { data: me } = useMe();
   const [copied, setCopied] = useState(false);
-  const link = shareLink(recipe.id);
+  const link = shareLink(useOrigin(), recipe.id);
   const canShare = typeof navigator.share === 'function';
 
   const copy = async () => {

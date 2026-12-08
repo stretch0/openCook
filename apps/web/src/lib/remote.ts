@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import {
   recipeSchema,
+  recipeSummarySchema,
   remoteCookSchema,
   remoteRecipeSchema,
 } from '@opencook/schemas';
@@ -17,6 +18,34 @@ export function useLookupCook() {
         method: 'POST',
         body: body(ref),
       }),
+  });
+}
+
+/** Cooks on other servers that someone here follows, by name or handle. */
+export function useKnownRemoteCooks(q: string) {
+  return useQuery({
+    queryKey: ['remote', 'cooks', q],
+    queryFn: () =>
+      api(
+        `/remote/cooks?q=${encodeURIComponent(q)}`,
+        z.array(remoteCookSchema),
+      ),
+    enabled: q.length > 0,
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** Recipes from other servers this server knows of, by words in them. */
+export function useRemoteRecipeSearch(q: string) {
+  return useQuery({
+    queryKey: ['remote', 'recipes', 'search', q],
+    queryFn: () =>
+      api(
+        `/remote/recipes?q=${encodeURIComponent(q)}`,
+        z.array(recipeSummarySchema),
+      ),
+    enabled: q.length > 0,
+    placeholderData: (previous) => previous,
   });
 }
 
