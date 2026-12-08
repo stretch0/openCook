@@ -14,7 +14,7 @@ It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.i
 
 **Try it:** [opencook-demo.fly.dev](https://opencook-demo.fly.dev) signs you in as Sam, who cooks for a household of two: recipes, this week's plan and a shared shopping list. It resets every night.
 
-> **Status: early development.** Recipes, cooking, the shared list, meal planning, sharing, the fediverse and the MCP server all work, and it's in daily use. There's no tagged release yet: `latest` follows `main`. See [ROADMAP.md](ROADMAP.md).
+> **Status: early, and in daily use.** Recipes, cooking, the shared list, meal planning, sharing, the fediverse and the MCP server all work. Releases are tagged ([v0.1.0](https://github.com/stretch0/openCook/releases) was the first) and the image is published as `0.1` for each release line; `latest` follows `main`. See [ROADMAP.md](ROADMAP.md).
 
 <table>
   <tr>
@@ -24,6 +24,16 @@ It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.i
     <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/list-dark.png"><img src="docs/images/list-light.png" alt="The shared shopping list, sorted by section, saying which recipe wanted each thing" width="200"></picture></td>
   </tr>
 </table>
+
+## Why openCook?
+
+There are good self-hosted recipe managers already (Mealie, Tandoor, KitchenOwl). openCook's focus is a household's week of cooking, from planning to the shop:
+
+- **The shopping list is the centre.** One live list for the household that works without signal, knows "Mouthwash" and "mouth wash" are the same thing, adds amounts up, follows your shop's layout and learns what you're running low on.
+- **AI assistants are built in.** Connect Claude, ChatGPT or any MCP client and ask it to plan the week, save a recipe from a social media post or put what you need on the list. It only gets what you allow.
+- **It's on the fediverse.** Follow cooks on other openCook servers and copy their recipes into your book; people on Mastodon can follow your public recipes.
+- **Anyone can try it without signing up**, as a guest, and keep everything when they do.
+- **One small Docker image with SQLite**: nothing else to run. Fine on a Raspberry Pi.
 
 ## What it does today
 
@@ -38,7 +48,7 @@ It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.i
 - **A shopping list you share.** Invite your partner into your household and you both see one ongoing list, live. "mouth wash" and "Mouthwash" are the same thing, amounts add up ("200 g" + "1 kg" mince is "1.2 kg"), shopping mode groups everything by section in the order of your shop, and close spellings get a "Did you mean…?". Add your own sections ("Deli counter") and keep a section order for each shop you use; everyone picks the shop they're at. In the shop, Shop turns the list into a checklist with the screen kept on; ticks stay put until you finish the shop, when they're bought. Regulars puts the things you usually buy back on the list in a tap. Make extra lists for a barbecue or a party: they're just yours until you share them with your household. It works without signal: changes are kept on your phone, even if you close the app, and sync when you're back online. Add a recipe's ingredients at the servings you're cooking. Ticking things off builds a history of what you buy and when.
 - **Plan the week, shop for it.** On the Plan tab, pick meals from your recipe book (decide which on the night), then "Shop for this week" adds up everything they need and sorts it into what to buy, what you've probably got (your staples, or something bought recently, with the reason) and what's already on the list. Mark it cooked from the plan.
 - **Knows when you're running low.** From what you tick off, openCook learns how often you buy things and suggests them when they're about due ("milk: every 6 days, it's been 7").
-- **Share and copy.** Share a recipe by link with anyone, no account needed: they get a clean page that scales, prints well, shows a preview in chats, and can be imported into any recipe app (another openCook included). Make recipes public to list them in Discover, find cooks on your server by name and follow them for a feed of their new public recipes, follow cooks on other openCook servers by their handle (their recipes arrive in full, scale on your server and copy into your book), let people on Mastodon and the fediverse follow you (`@you@your-server`) and see your public recipes in their timelines, and copy someone's to make your own variation (it remembers where it came from).
+- **Share and copy.** Share a recipe by link with anyone, no account needed: it opens in openCook, scales, shows a preview in chats, and can be imported into any recipe app (another openCook included). Make recipes public to list them in Discover, find cooks on your server by name and follow them for a feed of their new public recipes, follow cooks on other openCook servers by their handle (their recipes arrive in full, scale on your server and copy into your book), let people on Mastodon and the fediverse follow you (`@you@your-server`) and see your public recipes in their timelines, and copy someone's to make your own variation (it remembers where it came from).
 - **Take your recipes with you.** Download them all, with photos, notes and cooking history, as one file, and import from openCook, Paprika, Mealie or any JSON of schema.org recipes.
 - **AI assistants over MCP.** Search, read (scaled), save, edit, note and import recipes; organise collections, follow cooks; read and change the shopping list, meal plan and pantry ("plan dinners for this week from my recipes, then put what we need on the list"). Add its address from Settings to Claude, ChatGPT or any assistant that takes MCP connectors, and sign in; you choose what it may do and can disconnect it any time. See [docs/MCP.md](docs/MCP.md).
 - **Try it without signing up.** Anyone can open openCook and start saving recipes, list items and plans straight away, as a guest. Sign up later and keep everything; sign in to an account you already have and what you saved as a guest is added to it. Connecting AI assistants, sharing recipes publicly, the fediverse and household invites need an account.
@@ -62,7 +72,7 @@ docker compose up -d
 
 Open the URL. The first account you create becomes the admin. Everything is stored in `./data` (see [Backups](#backups)).
 
-No server of your own? [docs/FLY.md](docs/FLY.md) runs it on Fly.io for a few dollars a month.
+No server of your own? [docs/RAILWAY.md](docs/RAILWAY.md) deploys it on Railway in a few clicks, and [docs/FLY.md](docs/FLY.md) runs it on Fly.io; each costs a few dollars a month.
 
 Anyone who opens your openCook can use it as a guest, without signing up, until they choose to. Guests nobody uses are deleted: after a day if they saved nothing, after 90 days otherwise. Set `GUEST_ACCESS=false` to turn this off. It's off already with `INVITE_ONLY=true`.
 
@@ -162,6 +172,10 @@ The API runs on http://localhost:3000 and the PWA on http://localhost:4200, whic
 The repo is an [Nx](https://nx.dev) monorepo. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together, and [docs/DESIGN.md](docs/DESIGN.md) for the design system (also at `/design` in the app). To retake the screenshots above, run the demo and `node scripts/screenshots.mjs`, then `node scripts/social-preview.mjs` for the repository's social preview card (see [docs/DEMO.md](docs/DEMO.md)).
 
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Supporting openCook
+
+openCook is free and always will be, with every feature in the version you host. If it's useful to you, you can [sponsor it on GitHub](https://github.com/sponsors/stretch0). Deploying through the Railway template also helps: Railway shares part of what it earns from it with the project.
 
 ## Licence
 
