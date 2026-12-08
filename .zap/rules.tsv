@@ -1,0 +1,14 @@
+# ZAP rule configuration for .github/workflows/dast.yml (tab separated:
+# rule id, IGNORE / WARN / FAIL, name). Rules not listed are WARN: they're
+# in the report but don't fail the job. Ids: https://www.zaproxy.org/docs/alerts/
+#
+# Injection found by the full (active) scan fails the job.
+40012	FAIL	(Cross Site Scripting (Reflected))
+40014	FAIL	(Cross Site Scripting (Persistent))
+40018	FAIL	(SQL Injection)
+40024	FAIL	(SQL Injection - SQLite)
+90020	FAIL	(Remote OS Command Injection)
+6	FAIL	(Path Traversal)
+7	FAIL	(Remote File Inclusion)
+90019	FAIL	(Server Side Code Injection)
+40046	FAIL	(Server Side Request Forgery)

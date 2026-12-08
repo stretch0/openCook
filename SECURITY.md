@@ -28,6 +28,14 @@ gh attestation verify oci://ghcr.io/stretch0/opencook:0.1 -R stretch0/openCook
 gh attestation verify opencook-0.1.0.tar.gz -R stretch0/openCook
 ```
 
+## Automated checks
+
+Besides CodeQL, the OpenSSF Scorecard and an image scan (Trivy), every change
+to the app is scanned from outside by [OWASP ZAP](https://www.zaproxy.org/)
+while it runs (`.github/workflows/dast.yml`): passively on each change, and
+with an active attack scan every week. The scan signs in as a seeded account,
+so it covers the signed-in app as well as what anyone can reach.
+
 ## Running your own server
 
 Whoever runs an openCook server can read what's stored on it: accounts,

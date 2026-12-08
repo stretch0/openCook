@@ -1,0 +1,113 @@
+name: DAST
+
+# Dynamic application security testing: runs openCook from its Docker image
+# and attacks it from outside with OWASP ZAP, as a browser would.
+#
+# - Baseline (pushes, pull requests): crawls the app, including the
+#   JavaScript app (AJAX spider), and checks every response passively:
+#   headers, cookies, leaks. Nothing is attacked.
+# - Full (weekly, or by hand): the same, then an active scan that tries
+#   injection, XSS, path traversal and the like against everything found.
+#
+# The scan is signed in as a seeded account (.zap/seed.sh). .zap/rules.tsv
+# says which findings fail the job; everything else is in the report
+# (job summary, and the zap-report artifact). Not a required check.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - apps/api/**
+      - apps/web/**
+      - libs/**
+      - Dockerfile
+      - .zap/**
+      - .github/workflows/dast.yml
+  schedule:
+    - cron: '17 3 * * 3'
+  workflow_dispatch:
+    inputs:
+      scan:
+        description: Which scan
+        type: choice
+        options: [baseline, full]
+        default: full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dast-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # ghcr.io/zaproxy/zaproxy:stable, pinned. Dependabot doesn't update image
+  # digests in workflows: refresh it now and then.
+  ZAP_IMAGE: ghcr.io/zaproxy/zaproxy@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+  TARGET: http://localhost:3000
+
+jobs:
+  zap:
+    name: ZAP scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and start openCook
+        run: |
+          docker build -t opencook:dast .
+          docker run -d --name opencook -p 3000:3000 \
+            -e ORIGIN="$TARGET" \
+            -e BETTER_AUTH_SECRET="$(openssl rand -base64 32)" \
+            opencook:dast
+          for _ in $(seq 60); do
+            curl -fsS "$TARGET/api/health" >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          docker logs opencook
+          exit 1
+
+      - name: Seed an account
+        run: |
+          cookie="$(.zap/seed.sh "$TARGET")"
+          echo "::add-mask::$cookie"
+          echo "ZAP_AUTH_HEADER_VALUE=$cookie" >> "$GITHUB_ENV"
+
+      - name: Scan
+        env:
+          SCAN: ${{ (github.event_name == 'schedule' || inputs.scan == 'full') && 'full' || 'baseline' }}
+        run: |
+          mkdir -p zap && cp .zap/rules.tsv zap/ && chmod -R a+rwX zap
+          if [ "$SCAN" = full ]; then
+            script=zap-full-scan.py
+            extra=(-z "-config scanner.maxScanDurationInMins=30")
+          else
+            script=zap-baseline.py
+            extra=()
+          fi
+          echo "Running the $SCAN scan" >> "$GITHUB_STEP_SUMMARY"
+          set +e
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            -e ZAP_AUTH_HEADER=Cookie -e ZAP_AUTH_HEADER_VALUE \
+            "$ZAP_IMAGE" "$script" -t "$TARGET" -j -m 3 \
+            -c rules.tsv -r report.html -w report.md -J report.json -I \
+            "${extra[@]}"
+          status=$?
+          set -e
+          [ -f zap/report.md ] && cat zap/report.md >> "$GITHUB_STEP_SUMMARY"
+          # 0: clean, 2: warnings only (-I), 1: a FAIL rule matched, 3: error.
+          exit $status
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-report
+          path: zap/report.*
+          if-no-files-found: ignore
+
+      - if: failure()
+        name: openCook's log
+        run: docker logs opencook
