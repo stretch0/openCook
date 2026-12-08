@@ -72,11 +72,10 @@ export const features: Feature[] = [
     id: 'cooking',
     title: 'Cook from the screen',
     short:
-      'Keep the screen on, tick off ingredients and steps as you go, and start timers from the steps.',
+      'Keep the screen on and tick off ingredients and steps as you go.',
     detail: [
       'Switch on Keep screen on so the phone or tablet does not go dark while you cook.',
       'Tick off ingredients and steps as you go; they stay ticked if you reload.',
-      'Start a timer from any step that mentions a time.',
     ],
   },
   {
@@ -162,7 +161,7 @@ export const screenshots = [
   },
   {
     name: 'recipe',
-    alt: 'Cooking a recipe: ingredients ticked off as you go, servings to scale, steps with timers',
+    alt: 'Cooking a recipe: ingredients ticked off as you go, servings to scale, steps ticked off as you go',
     caption: 'Cooking, scaled to six',
   },
   {

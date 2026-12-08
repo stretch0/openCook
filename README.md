@@ -19,7 +19,7 @@ It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.i
 <table>
   <tr>
     <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/recipes-dark.png"><img src="docs/images/recipes-light.png" alt="Your recipes: this week's meals, search, filters, collections and the recipe list" width="200"></picture></td>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/recipe-dark.png"><img src="docs/images/recipe-light.png" alt="Cooking a recipe: ingredients ticked off as you go, servings to scale, steps with timers" width="200"></picture></td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/recipe-dark.png"><img src="docs/images/recipe-light.png" alt="Cooking a recipe: ingredients ticked off as you go, servings to scale, steps ticked off as you go" width="200"></picture></td>
     <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/plan-dark.png"><img src="docs/images/plan-light.png" alt="This week's meal plan, with a button to shop for it" width="200"></picture></td>
     <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/list-dark.png"><img src="docs/images/list-light.png" alt="The shared shopping list, sorted by section, saying which recipe wanted each thing" width="200"></picture></td>
   </tr>
@@ -30,7 +30,7 @@ It runs as one Docker image on your own server, a Raspberry Pi or a small [Fly.i
 - **Recipes that scale.** Ingredients are stored as amounts and units, so changing the servings rescales everything (in the method too) and shows it the way a cook would write it: 6 tsp becomes 2 tbsp, ⅓ cup stays ⅓ cup. Choose metric or US measures once, in Settings.
 - **Write recipes the easy way.** Paste or type ingredients one per line ("2-3 cloves garlic, crushed") and openCook works out the amount, unit and preparation.
 - **Import from a link.** Most recipe sites publish their recipe in a structured form, and openCook reads it directly, photo included. For social media posts, your AI assistant reads the caption and saves the recipe.
-- **Cook from the recipe.** Switch on **Keep screen on** so it doesn't go dark while you cook; tick off ingredients and steps as you go (kept if you reload), and start a timer from any step that has a time.
+- **Cook from the recipe.** Switch on **Keep screen on** so it doesn't go dark while you cook; and tick off ingredients and steps as you go (kept if you reload).
 - **Photos** from your camera or files, resized and stripped of location data. No photo? A drawing that suits the dish stands in, or add a free [Pexels](https://www.pexels.com/api/) key and pick one from "Find a photo" (the photographer is credited).
 - **Find the right recipe.** Search by name or ingredient, and filter by meal (breakfast to desserts), main ingredient (chicken, beef, fish, beans…), diet (from your tags) and time, worked out from each recipe so you don't have to tag everything.
 - **Notes and history.** Private notes on any recipe, and a record of when you cooked it.

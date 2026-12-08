@@ -143,16 +143,6 @@ When('I clear the ticks', async ({ page }) => {
   await page.getByRole('button', { name: 'Clear ticks' }).click();
 });
 
-When('I start the {string} timer', async ({ page }, time: string) => {
-  await page.getByRole('button', { name: `Start ${time} timer` }).click();
-});
-
-Then('a timer for step {int} is running', async ({ page }, n: number) => {
-  await expect(
-    page.getByRole('button', { name: new RegExp(`Step ${n} timer`) }),
-  ).toBeVisible();
-});
-
 // ---- Finding ----
 
 When('I search my recipes for {string}', async ({ page }, text: string) => {

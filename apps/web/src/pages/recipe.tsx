@@ -19,7 +19,6 @@ import { AddToCollectionSheet } from '../components/collection-sheet';
 import { RecipeThumb } from '../components/recipe-card';
 import { formatAgo, formatMinutes } from '../lib/format';
 import { useAddPlanEntry, useShoppingPreview } from '../lib/planner';
-import { StepTimers, TimerBar, useTimers } from '../components/cook-timers';
 import { canKeepScreenOn, useWakeLock } from '../lib/wake-lock';
 import {
   PhotoChoices,
@@ -118,11 +117,10 @@ export function RecipePage() {
     null,
   );
   const [servings, setServings] = useServings(recipe);
-  // Cooking from this page: ticks are kept, timers run, and the screen stays
-  // on when you ask.
+  // Cooking from this page: ticks are kept, and the screen stays on when
+  // you ask.
   const [screenOn, setScreenOn] = useState(false);
   useWakeLock(screenOn);
-  const timers = useTimers();
   const [progress, setProgress] = useCookProgress(id);
   const tickedIngredients = new Set(progress.ingredients);
   const doneSteps = new Set(progress.steps);
@@ -158,11 +156,6 @@ export function RecipePage() {
   return (
     <>
       <BackLink to="/">Recipes</BackLink>
-      <TimerBar
-        timers={timers.timers}
-        now={timers.now}
-        onDismiss={timers.dismiss}
-      />
       <div className="relative">
         <RecipeThumb
           url={recipe.imageUrl}
@@ -346,17 +339,6 @@ export function RecipePage() {
                       />
                     </span>
                   </label>
-                  {!done && (
-                    <div className="mt-2 pl-8">
-                      <StepTimers
-                        text={s.text}
-                        timerSeconds={s.timerSeconds}
-                        onStart={(seconds) =>
-                          timers.start(`Step ${n + 1}`, seconds)
-                        }
-                      />
-                    </div>
-                  )}
                 </li>
               );
             })}
