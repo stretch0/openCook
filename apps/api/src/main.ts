@@ -37,7 +37,7 @@ if (config.demo) {
 
 // Guests who saved nothing, or stopped coming back (services/guests.ts).
 // Runs even with guest access off, for guests made while it was on.
-const stopGuestCleanup = scheduleGuestCleanup(db);
+const stopGuestCleanup = scheduleGuestCleanup(db, config.dataDir);
 
 const auth = createAuth(db, config);
 const app = createApp({ db, auth, config });

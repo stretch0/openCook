@@ -86,7 +86,7 @@ People can use openCook without signing up. Everything lives in `apps/api/src/se
   - Offline list changes wait in their queue. TanStack pauses mutations offline, so no guest is created without signal.
   - Live list updates (SSE) only open once there is a session.
   - When the guest is made, every query is invalidated and refetched as them.
-- **Signed-out reads.** `routes/signed-out.ts` answers the main screens' GETs for a request with no session. These are recipes (Discover still shows public recipes), facets, collections, the feed, lists, the ongoing list, plan, pantry, purchases, shops, sections, aisles and items. The answers are what a new user would see, using an empty viewer. Everything else still goes through `requireUser` and returns 401. The web app lets a signed-out visitor into the pages when `/api/instance` says `guestAccess`. The header shows "Sign in", and guests see a bar asking them to sign up.
+- **Signed-out reads.** `routes/signed-out.ts` answers the main screens' GETs for a request with no session. These are recipes (Discover still shows public recipes), a recipe shared by link, facets, collections, the feed, lists, the ongoing list, plan, pantry, purchases, shops, sections, aisles and items. The answers are what a new user would see, using an empty viewer. Everything else still goes through `requireUser` and returns 401. The web app lets a signed-out visitor into the pages when `/api/instance` says `guestAccess`. The header shows "Sign in", and guests see a bar asking them to sign up.
 - **Signing up upgrades the guest in place** (`POST /api/me/upgrade` → `upgradeGuest`). The same user row gets the name and email. A `credential` account is added, with the password hashed by Better Auth's own `password.hash`, so signing in with it works. Then `is_anonymous` is set to false. If they sign up with a passkey added as a guest, only the flag changes. The id never changes, so nothing has to move, and the household's "Guest’s kitchen" is renamed.
   - _Why not Better Auth's own sign-up?_ The anonymous plugin's sign-up makes a _new_ user and calls `onLinkAccount` to move data from the guest. That would run the whole merge for every guest who signs up, the common case. A before hook on `/sign-up/email` would have to replace Better Auth's handler and fake its response. An explicit endpoint is simple, testable, checks invites and email clashes the same way sign-up does, and covers the passkey-only case. If a guest does call `/sign-up/email`, it still works: the new user gets the guest's things through the merge below.
 - **Signing in to an existing account merges** (`onLinkAccount` → `mergeGuestInto`, one transaction). Then the plugin deletes the guest. Every column that points at a user:
@@ -116,7 +116,7 @@ People can use openCook without signing up. Everything lives in `apps/api/src/se
   A guest's profile is a 404 to everyone else. The web app shows `SignUpPrompt` in place of each of these.
 
 - **Settings.** `GUEST_ACCESS` defaults to on, and to off when `INVITE_ONLY` is set. Demo mode always turns it off. There are no guests before the admin account exists. Creating a guest is limited to 20 an hour per address (`rateLimit.customRules`, Better Auth's in-memory store, active in production).
-- **Cleanup.** `scheduleGuestCleanup` runs at startup and then hourly. It deletes guests over a day old who saved nothing, and any guest unused for 90 days, judged by their latest session. Sharing a household with others counts as having saved something. Better Auth sessions last 7 days, so a guest who doesn't come back within a week has in practice lost their things before then. Photo files of deleted guests stay on disk.
+- **Cleanup.** `scheduleGuestCleanup` runs at startup and then hourly. It deletes guests over a day old who saved nothing, and any guest unused for 90 days, judged by their latest session. Sharing a household with others counts as having saved something. Sessions last 90 days from last use (`session.expiresIn` in `auth.ts`, for accounts too), because a guest whose session ends has no way back to their things. A deleted guest's photo files go too, unless an account saved the same photo (identical photos share one file).
 
 ## Shopping lists
 
@@ -181,7 +181,7 @@ Each person has a profile at `/cooks/:id`: their name, an optional bio (`user.bi
 - **Recipes**: one search box for other cooks' public recipes, here (`GET /api/recipes?scope=all&q=`) and from other servers (`searchRemoteRecipes`, `GET /api/remote/recipes?q=`). With nothing typed it shows new recipes from the cooks you follow (the feed), then new public recipes from everyone here.
 - **People**: one **Find cooks** box. Plain text searches cooks here and, as you type, cooks on other servers that someone here follows (`searchKnownRemoteCooks`, `GET /api/remote/cooks?q=`). A handle (`@name@their-server`) or a profile URL is looked up on that server instead (see Following elsewhere). Below it are **Following** and **Followers**, the five newest of each, with "See all N" links to `/following` and `/followers`. Those pages list everyone, with a filter by name or handle that runs in the browser, since the lists are small. Followers have a **Follow back** button, and only you can see the list.
 
-ActivityPub has no shared search, so searching other servers reaches only what this server already knows: recipes from cooks someone here follows (`remote_recipe`), and those cooks themselves. Cooks elsewhere who only *follow* people here aren't searchable, so who follows whom stays private.
+ActivityPub has no shared search, so searching other servers reaches only what this server already knows: recipes from cooks someone here follows (`remote_recipe`), and those cooks themselves. Cooks elsewhere who only _follow_ people here aren't searchable, so who follows whom stays private.
 
 ## Export and import
 
@@ -206,7 +206,13 @@ openCook speaks ActivityPub through [Fedify](https://fedify.dev) (`apps/api/src/
 
 ## Shared recipe pages
 
-A recipe has one address, `/recipes/:id`, in the app and to share (`routes/shared.ts`). Signed in, it's the app, with the recipe's link preview (Open Graph) when the recipe is unlisted or public. Signed out, `services/public-page.ts` renders an unlisted or public recipe as plain HTML; anything else is a 404 with a link to sign in. `/r/:id`, the old share address, redirects to it. (Once guests can use the app signed out, #49, both will be the app.) It's server-rendered rather than part of the web app so it loads fast, shows link previews (Open Graph) and carries schema.org `Recipe` JSON-LD, which `libs/recipe-import` (and other recipe apps) read back, so another openCook imports it by link; a test checks that round trip. `?servings=` scales it without JavaScript. Unlisted pages send `noindex`. Everything people typed is HTML-escaped, and the JSON-LD escapes `<` so a title can't close its script tag. The response varies by cookie, and the service worker leaves `/r/` to the server.
+A recipe has one address, `/recipes/:id`, in the app and to share (`routes/shared.ts`). `/r/:id`, the old share address, redirects to it.
+
+- **Signed in, or signed out where guests are allowed:** the app. When the recipe is unlisted or public, its HTML carries the recipe's link preview (Open Graph), schema.org `Recipe` JSON-LD and a canonical link, and the app reads it without a session (`signed-out.ts`). So chat apps preview it, `libs/recipe-import` (and other recipe apps) import it by link, and a visitor can save it or add it to their list as a guest. `/recipes/new` is the app too.
+- **Signed out, guests off (`GUEST_ACCESS=false`, invite-only, demo):** `services/public-page.ts` renders an unlisted or public recipe as plain HTML, with the same preview and JSON-LD. `?servings=` scales it without JavaScript.
+- **Private, or no such recipe, signed out:** a 404 with a link to sign in, giving nothing of it away.
+
+Unlisted recipes send `noindex`. Everything people typed is HTML-escaped, and the JSON-LD escapes `<` so a title can't close its script tag. The response varies by cookie, and the service worker leaves `/r/` to the server. A test checks the import round trip.
 
 ## Importing recipes
 

@@ -9,6 +9,7 @@ import { HttpError } from './services/errors.js';
 import {
   GUEST_EMAIL_DOMAIN,
   GUEST_NAME,
+  IDLE_GUEST_TTL_MS,
   accountCount,
   mergeGuestInto,
 } from './services/guests.js';
@@ -40,6 +41,10 @@ export function createAuth(
     basePath: '/api/auth',
     secret: config.authSecret,
     trustedOrigins: config.trustedOrigins,
+    // Signed in for 90 days since last use (Better Auth's default is 7).
+    // Guests have no way back in once their session goes, so it matches
+    // how long an idle guest is kept (IDLE_GUEST_TTL_MS).
+    session: { expiresIn: IDLE_GUEST_TTL_MS / 1000 },
     database: drizzleAdapter(db, {
       provider: 'sqlite',
       schema: {

@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs';
 import { and, count, eq, inArray, lt, max, ne } from 'drizzle-orm';
 import { type Db, schema } from '@opencook/db';
 import { sameCollectionName } from '@opencook/domain';
@@ -5,6 +6,7 @@ import type { UpgradeGuest } from '@opencook/schemas';
 import { HttpError } from './errors.js';
 import { listChanged } from './events.js';
 import { householdMemberIds, householdOf } from './households.js';
+import { imagePath } from './images.js';
 import { findUsableInvite, markInviteUsed } from './invites.js';
 import { relinkRecipeItems } from './items.js';
 
@@ -751,8 +753,17 @@ function hasData(db: Db, userId: string): boolean {
   );
 }
 
-/** Deletes a guest, and their household if nobody else is in it. */
-export function deleteGuest(db: Db, userId: string) {
+/**
+ * Deletes a guest, and their household if nobody else is in it. With
+ * `dataDir`, also deletes their photo files that nobody else uses.
+ */
+export function deleteGuest(db: Db, userId: string, dataDir?: string) {
+  const hashes = db
+    .selectDistinct({ hash: schema.image.hash })
+    .from(schema.image)
+    .where(eq(schema.image.ownerId, userId))
+    .all()
+    .map((i) => i.hash);
   const households = db
     .select({ id: schema.householdMember.householdId })
     .from(schema.householdMember)
@@ -770,13 +781,30 @@ export function deleteGuest(db: Db, userId: string) {
       .where(and(eq(schema.user.id, userId), eq(schema.user.isAnonymous, true)))
       .run();
   });
+  if (!dataDir || !hashes.length) return;
+  // Identical photos share one file (saveImage), so keep those still used.
+  const used = new Set(
+    db
+      .select({ hash: schema.image.hash })
+      .from(schema.image)
+      .where(inArray(schema.image.hash, hashes))
+      .all()
+      .map((i) => i.hash),
+  );
+  for (const hash of hashes) {
+    if (!used.has(hash)) rmSync(imagePath(dataDir, hash), { force: true });
+  }
 }
 
 /**
  * Deletes guests who saved nothing within a day, and any guest who hasn't
  * used openCook for 90 days. Returns how many went.
  */
-export function cleanUpGuests(db: Db, now = new Date()): number {
+export function cleanUpGuests(
+  db: Db,
+  now = new Date(),
+  dataDir?: string,
+): number {
   const s = schema;
   const lastSeen = db
     .select({ userId: s.session.userId, at: max(s.session.updatedAt).as('at') })
@@ -806,7 +834,7 @@ export function cleanUpGuests(db: Db, now = new Date()): number {
       g.seen instanceof Date ? g.seen.getTime() : Number(g.seen ?? 0),
     );
     if (now.getTime() - seen > IDLE_GUEST_TTL_MS || !hasData(db, g.id)) {
-      deleteGuest(db, g.id);
+      deleteGuest(db, g.id, dataDir);
       removed++;
     }
   }
@@ -814,10 +842,14 @@ export function cleanUpGuests(db: Db, now = new Date()): number {
 }
 
 /** Runs `cleanUpGuests` now and every hour. Returns a stop function. */
-export function scheduleGuestCleanup(db: Db, log = console.log) {
+export function scheduleGuestCleanup(
+  db: Db,
+  dataDir: string,
+  log = console.log,
+) {
   const run = () => {
     try {
-      const n = cleanUpGuests(db);
+      const n = cleanUpGuests(db, new Date(), dataDir);
       if (n) log(`Removed ${n} unused guest${n === 1 ? '' : 's'}`);
     } catch (e) {
       console.error('Guest clean-up failed', e);

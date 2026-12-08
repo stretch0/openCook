@@ -1,4 +1,9 @@
 import type { Db } from '@opencook/db';
+import {
+  shoppingListSchema,
+  shoppingListSummarySchema,
+} from '@opencook/schemas';
+import { z } from 'zod';
 import { type App, origin, send, setup, signUp } from './test-utils.js';
 
 /**
@@ -62,7 +67,7 @@ const PUBLIC = [
   /^\/mcp/,
 ];
 /** Reads sent as a POST, answered without a session (routes/signed-out.ts). */
-const SIGNED_OUT_POSTS = ['/api/items/preview'];
+const SIGNED_OUT_POSTS = ['/api/items/preview', '/api/plan/shopping/preview'];
 
 /** What the main screens load: empty, never an error, without a session. */
 const MAIN_SCREENS = [
@@ -148,9 +153,13 @@ describe('every route, without a session', () => {
       const res = await app.request(path);
       expect(res.status, path).toBe(200);
     }
-    const list = (await (await app.request('/api/lists/ongoing')).json()) as {
-      aisleOrder: string[];
-    };
+    // In the shapes the app reads them with, so they can't drift.
+    const list = shoppingListSchema.parse(
+      await (await app.request('/api/lists/ongoing')).json(),
+    );
+    z.array(shoppingListSummarySchema).parse(
+      await (await app.request('/api/lists')).json(),
+    );
     expect(list).toMatchObject({
       id: 'ongoing',
       items: [],

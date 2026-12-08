@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { and, eq } from 'drizzle-orm';
+import sharp from 'sharp';
 import { type Db, schema } from '@opencook/db';
 import { createApp } from './app.js';
 import { GUESTS_PER_HOUR, createAuth } from './auth.js';
@@ -10,6 +12,7 @@ import {
   cleanUpGuests,
 } from './services/guests.js';
 import { householdOf } from './services/households.js';
+import { imagePath } from './services/images.js';
 import {
   type App,
   get,
@@ -91,6 +94,17 @@ describe('guests', () => {
     // Guests don't count as accounts.
     const instance = await json(await get(app, '/api/instance'));
     expect(instance).toMatchObject({ needsSetup: false, guestAccess: true });
+  });
+
+  it('stay signed in for 90 days, as long as an idle guest is kept', async () => {
+    const { db, guest: g } = await world();
+    const session = db
+      .select()
+      .from(schema.session)
+      .where(eq(schema.session.userId, g.id))
+      .get()!;
+    const days = (session.expiresAt.getTime() - Date.now()) / 86_400_000;
+    expect(Math.round(days)).toBe(IDLE_GUEST_TTL_MS / 86_400_000);
   });
 
   it("can't be made before the admin's account exists", async () => {
@@ -904,6 +918,43 @@ describe('cleaning up guests', () => {
         .where(eq(schema.household.id, household))
         .get(),
     ).toBeUndefined();
+  });
+
+  it("deletes a guest's photos, but not one an account also saved", async () => {
+    const { app, db, config, guest: g, ada } = await world();
+    const upload = async (cookie: string, colour: string) => {
+      const png = await sharp({
+        create: { width: 40, height: 40, channels: 3, background: colour },
+      })
+        .png()
+        .toBuffer();
+      const form = new FormData();
+      form.append(
+        'file',
+        new File([new Uint8Array(png)], 'dish.png', { type: 'image/png' }),
+      );
+      const res = await app.request('/api/images', {
+        method: 'POST',
+        headers: { cookie, origin },
+        body: form,
+      });
+      expect(res.status).toBe(201);
+      const { id } = (await res.json()) as { id: string };
+      return db
+        .select({ hash: schema.image.hash })
+        .from(schema.image)
+        .where(eq(schema.image.id, id))
+        .get()!.hash;
+    };
+    const own = await upload(g.cookie, '#c33');
+    const shared = await upload(g.cookie, '#3c3');
+    await upload(ada.cookie, '#3c3');
+    const file = (hash: string) => imagePath(config.dataDir, hash);
+    expect(existsSync(file(own))).toBe(true);
+    const later = new Date(Date.now() + IDLE_GUEST_TTL_MS + 60_000);
+    expect(cleanUpGuests(db, later, config.dataDir)).toBe(1);
+    expect(existsSync(file(own))).toBe(false);
+    expect(existsSync(file(shared))).toBe(true);
   });
 
   it('never deletes accounts', async () => {

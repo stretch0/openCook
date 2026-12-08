@@ -106,7 +106,7 @@ export function recipeJsonLd(recipe: Recipe, origin: string) {
 }
 
 /** JSON inside <script> must not be able to close the tag. */
-const scriptJson = (data: unknown) =>
+export const scriptJson = (data: unknown) =>
   JSON.stringify(data).replace(/</g, '\\u003c');
 
 export function renderRecipePage(
